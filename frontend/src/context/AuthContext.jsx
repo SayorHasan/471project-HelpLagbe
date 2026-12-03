@@ -8,35 +8,78 @@ import {
 
 const AuthContext = createContext(null);
 
+const getStoredUser = () => {
+  const storedUser = localStorage.getItem("user");
+
+  if (!storedUser) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(storedUser);
+  } catch (error) {
+    console.error("Unable to read the saved user profile:", error);
+    localStorage.removeItem("user");
+    return null;
+  }
+};
+
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem("token"));
+  const [token, setToken] = useState(() => localStorage.getItem("token"));
+  const [user, setUser] = useState(() =>
+    localStorage.getItem("token") ? getStoredUser() : null
+  );
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
+
     const checkUser = async () => {
       if (!token) {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
         return;
       }
 
       try {
         const response = await getCurrentUser(token);
+        if (cancelled) {
+          return;
+        }
+
         setUser(response.user);
+        localStorage.setItem("user", JSON.stringify(response.user));
       } catch (error) {
-        localStorage.removeItem("token");
-        setToken(null);
-        setUser(null);
+        if (cancelled) {
+          return;
+        }
+
+        if (error.response?.status === 401 || error.response?.status === 403) {
+          localStorage.removeItem("token");
+          localStorage.removeItem("user");
+          setToken(null);
+          setUser(null);
+        } else {
+          console.error("Unable to verify the saved session:", error);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
     checkUser();
+
+    return () => {
+      cancelled = true;
+    };
   }, [token]);
 
   const saveAuthentication = (data) => {
     localStorage.setItem("token", data.token);
+    localStorage.setItem("user", JSON.stringify(data.user));
     setToken(data.token);
     setUser(data.user);
   };
@@ -55,6 +98,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     localStorage.removeItem("token");
+    localStorage.removeItem("user");
     setToken(null);
     setUser(null);
   };
