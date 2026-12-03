@@ -61,3 +61,24 @@ export const authorizeRoles = (...roles) => {
     next();
   };
 };
+
+export const requireApprovedProvider = (req, res, next) => {
+  if (req.user.role !== "provider") {
+    return res.status(403).json({
+      success: false,
+      message: "Only service providers can access this resource.",
+    });
+  }
+
+  if (req.user.providerVerification !== "approved") {
+    return res.status(403).json({
+      success: false,
+      message:
+        req.user.providerVerification === "rejected"
+          ? "Your provider application was rejected."
+          : "Your provider account is awaiting admin verification.",
+    });
+  }
+
+  next();
+};
