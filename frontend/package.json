@@ -1,6 +1,3 @@
-<<<<<<< Updated upstream
-a
-=======
 {
   "name": "frontend",
   "private": true,
@@ -31,4 +28,3 @@ a
     "vite": "^8.4.0"
   }
 }
->>>>>>> Stashed changes
