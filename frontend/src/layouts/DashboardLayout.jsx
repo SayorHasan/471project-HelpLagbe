@@ -20,17 +20,21 @@ const navigation = {
   customer: [
     { label: "Overview", path: "/customer/dashboard", icon: LayoutDashboard },
     { label: "My Requests", path: "/customer/requests", icon: ClipboardList },
+    { label: "My Bookings", path: "/customer/bookings", icon: BriefcaseBusiness },
     { label: "Messages", path: "/customer/messages", icon: MessageCircle },
     { label: "My Profile", path: "/customer/profile", icon: UserRound },
   ],
 
-  provider: [
-    { label: "Overview", path: "/provider/dashboard", icon: LayoutDashboard },
-    { label: "Find Requests", path: "/provider/requests", icon: ClipboardList },
-    { label: "My Schedule", path: "/provider/schedule", icon: CalendarDays },
-    { label: "Messages", path: "/provider/messages", icon: MessageCircle },
-    { label: "My Profile", path: "/provider/profile", icon: UserRound },
-  ],
+
+provider: [
+  { label: "Overview", path: "/provider/dashboard", icon: LayoutDashboard },
+  { label: "Find Requests", path: "/provider/requests", icon: ClipboardList },
+  { label: "My Bookings", path: "/provider/bookings", icon: BriefcaseBusiness },
+  { label: "My Schedule", path: "/provider/schedule", icon: CalendarDays },
+  { label: "Messages", path: "/provider/messages", icon: MessageCircle },
+  { label: "My Profile", path: "/provider/profile", icon: UserRound },
+],
+
 
   admin: [
     { label: "Overview", path: "/admin/dashboard", icon: LayoutDashboard },
