@@ -10,6 +10,7 @@ import CustomerDashboard from "./pages/customer/Dashboard";
 import ProviderDashboard from "./pages/provider/Dashboard";
 import AdminDashboard from "./pages/admin/Dashboard";
 import DashboardLayout from "./layouts/DashboardLayout";
+import Providers from "./pages/admin/Providers";
 
 function NotFound() {
   return <h1>404 — Page Not Found</h1>;
@@ -51,6 +52,7 @@ function App() {
               path="/admin/dashboard"
               element={<AdminDashboard />}
             />
+            <Route path="/admin/providers" element={<Providers />} />
           </Route>
         </Route>
 
