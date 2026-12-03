@@ -6401,3 +6401,103 @@
     font-size: 17px;
   }
 }
+
+.customer-services {
+  margin-bottom: 32px;
+}
+
+.customer-services-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.customer-service-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 205px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 17px;
+  padding: 21px;
+  border: 1px solid #e8ece9;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 15px rgba(20, 43, 59, 0.035);
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.customer-service-card:hover {
+  transform: translateY(-3px);
+  border-color: #b9e1da;
+  box-shadow: 0 9px 24px rgba(20, 43, 59, 0.07);
+}
+
+.customer-service-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #eaf7f5;
+  color: #159a91;
+  font-size: 23px;
+}
+
+.customer-service-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.customer-service-info > strong {
+  color: #142b3b;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.customer-service-info > span:not(.customer-service-action) {
+  color: #71808a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.customer-service-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+  color: #159a91;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.customer-service-arrow {
+  position: absolute;
+  top: 21px;
+  right: 19px;
+  color: #9aa8a6;
+}
+
+@media (max-width: 1000px) {
+  .customer-services-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .customer-services-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .customer-service-card {
+    min-height: 0;
+  }
+}

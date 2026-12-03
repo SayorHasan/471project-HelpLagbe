@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,6 +14,10 @@ import {
 } from "lucide-react";
 
 import { createServiceRequest } from "../../services/serviceRequestService";
+import {
+  customerServices,
+  serviceRequestCategories,
+} from "../../services/serviceCatalog";
 
 const getMinDateTime = () => {
   const now = new Date();
@@ -24,10 +28,14 @@ const getMinDateTime = () => {
 
 function CreateRequest() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const selectedService = customerServices.find(
+    (service) => service.id === searchParams.get("service")
+  );
 
   const [formData, setFormData] = useState({
-    title: "",
-    category: "",
+    title: selectedService?.name || "",
+    category: selectedService?.category || "",
     description: "",
     address: "",
     preferredStart: "",
@@ -197,13 +205,11 @@ function CreateRequest() {
                   required
                 >
                   <option value="">Select service category</option>
-                  <option value="Plumbing">Plumbing</option>
-                  <option value="Electrical">Electrical</option>
-                  <option value="Cleaning">Cleaning</option>
-                  <option value="Carpentry">Carpentry</option>
-                  <option value="Painting">Painting</option>
-                  <option value="Appliance Repair">Appliance Repair</option>
-                  <option value="Other">Other</option>
+                  {serviceRequestCategories.map((category) => (
+                    <option value={category} key={category}>
+                      {category}
+                    </option>
+                  ))}
                 </select>
               </div>
 

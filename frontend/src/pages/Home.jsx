@@ -8,21 +8,7 @@ import HowItWorks from "../components/home/HowItWorks";
 import WhyHelpLagbe from "../components/home/WhyHelpLagbe";
 import ProviderCTA from "../components/home/ProviderCTA";
 import Services from "../components/home/Services";
-
-
-
-const services = [
-  { name: "Plumbing", icon: "🔧", description: "Pipes, taps & repairs" },
-  { name: "Electrical", icon: "⚡", description: "Wiring & installations" },
-  { name: "Cleaning", icon: "✨", description: "Home & office cleaning" },
-  { name: "Tutoring", icon: "📚", description: "Personal learning support" },
-  { name: "Photography", icon: "📷", description: "Events & portraits" },
-  { name: "Driving", icon: "🚗", description: "Personal driving services" },
-  { name: "Carpentry", icon: "🪚", description: "Furniture & woodwork" },
-  { name: "Painting", icon: "🖌️", description: "Interior & exterior painting" },
-];
-
-
+import { customerServices } from "../services/serviceCatalog";
 
 function Home() {
   const [selectedService, setSelectedService] = useState("");
@@ -57,7 +43,7 @@ function Home() {
       <main>
         {/* Hero */}
         <Hero
-          services={services}
+          services={customerServices}
           selectedService={selectedService}
           setSelectedService={setSelectedService}
           location={location}
@@ -67,7 +53,7 @@ function Home() {
 
         {/* Services */}
        <Services
-          services={services}
+          services={customerServices}
           selectedService={selectedService}
           selectCategory={selectCategory}
         />

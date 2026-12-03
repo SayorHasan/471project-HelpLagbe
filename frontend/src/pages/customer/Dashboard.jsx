@@ -13,11 +13,11 @@ import {
   Wrench,
   Snowflake,
   ArrowUpRight,
-  Users,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
 import { getMyServiceRequests } from "../../services/serviceRequestService";
+import { customerServices } from "../../services/serviceCatalog";
 
 function CustomerDashboard() {
   const { user } = useAuth();
@@ -114,6 +114,42 @@ function CustomerDashboard() {
           <Plus size={18} />
           Find a Service
         </Link>
+      </section>
+
+      <section className="customer-services" id="available-services">
+        <div className="customer-section-heading">
+          <div>
+            <h2>Available home services</h2>
+            <p>Choose a service to tell us what you need help with.</p>
+          </div>
+        </div>
+
+        <div className="customer-services-grid">
+          {customerServices.map((service) => {
+            return (
+              <Link
+                to={`/customer/requests/new?service=${service.id}`}
+                className="customer-service-card"
+                key={service.id}
+              >
+                <span className="customer-service-icon" aria-hidden="true">
+                  {service.icon}
+                </span>
+                <span className="customer-service-info">
+                  <strong>{service.name}</strong>
+                  <span>{service.description}</span>
+                  <span className="customer-service-action">
+                    Request service <ArrowRight size={15} />
+                  </span>
+                </span>
+                <ArrowUpRight
+                  className="customer-service-arrow"
+                  size={18}
+                />
+              </Link>
+            );
+          })}
+        </div>
       </section>
 
       {/* Statistics */}
