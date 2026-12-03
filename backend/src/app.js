@@ -3,6 +3,13 @@ import express from "express";
 import cors from "cors";
 import authRoutes from "./routes/authRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import availabilityRoutes from "./routes/availabilityRoutes.js";
+import serviceRequestRoutes from "./routes/serviceRequestRoutes.js";
+import "./models/Quotation.js";
+import "./models/Booking.js";
+import quotationRoutes from "./routes/quotationRoutes.js";
+import bookingRoutes from "./routes/bookingRoutes.js";
+
 
 const app = express();
 
@@ -31,6 +38,10 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/availability", availabilityRoutes);
+app.use("/api/service-requests", serviceRequestRoutes);
+app.use("/api/quotations", quotationRoutes);
+app.use("/api/bookings", bookingRoutes);
 
 
 export default app;

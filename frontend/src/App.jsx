@@ -11,6 +11,14 @@ import ProviderDashboard from "./pages/provider/Dashboard";
 import AdminDashboard from "./pages/admin/Dashboard";
 import DashboardLayout from "./layouts/DashboardLayout";
 import Providers from "./pages/admin/Providers";
+import Schedule from "./pages/provider/Schedule";
+import CreateRequest from "./pages/customer/CreateRequest";
+import RequestQuotations from "./pages/customer/RequestQuotations";
+import MyBookings from "./pages/customer/MyBookings";
+import ProviderBookings from "./pages/provider/Bookings";
+import FindRequests from "./pages/provider/FindRequests";
+import MyRequests from "./pages/customer/MyRequests";
+
 
 function NotFound() {
   return <h1>404 — Page Not Found</h1>;
@@ -32,7 +40,23 @@ function App() {
               path="/customer/dashboard"
               element={<CustomerDashboard />}
             />
-          </Route>
+            <Route
+              path="/customer/requests/new"
+              element={<CreateRequest />}
+            />
+            <Route
+                path="/customer/requests/:requestId/quotations"
+                element={<RequestQuotations />}
+              />
+              <Route
+                path="/customer/bookings"
+                element={<MyBookings />}
+              />
+              <Route
+                path="/customer/requests"
+                element={<MyRequests />}
+              />
+                        </Route>
         </Route>
 
         {/* Provider routes */}
@@ -41,6 +65,19 @@ function App() {
             <Route
               path="/provider/dashboard"
               element={<ProviderDashboard />}
+            />
+
+            <Route
+              path="/provider/schedule"
+              element={<Schedule />}
+            />
+            <Route
+              path="/provider/bookings"
+              element={<ProviderBookings />}
+            />
+            <Route
+              path="/provider/requests"
+              element={<FindRequests />}
             />
           </Route>
         </Route>
