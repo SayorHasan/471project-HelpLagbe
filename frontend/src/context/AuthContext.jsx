@@ -84,6 +84,16 @@ export const AuthProvider = ({ children }) => {
     setUser(data.user);
   };
 
+  const updateUser = (updatedUser, updatedToken) => {
+    const nextUser = { ...user, ...updatedUser };
+    if (updatedToken) {
+      localStorage.setItem("token", updatedToken);
+      setToken(updatedToken);
+    }
+    localStorage.setItem("user", JSON.stringify(nextUser));
+    setUser(nextUser);
+  };
+
   const register = async (userData) => {
     const data = await registerUser(userData);
     saveAuthentication(data);
@@ -110,6 +120,7 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated: Boolean(user && token),
     register,
     login,
+    updateUser,
     logout,
   };
 

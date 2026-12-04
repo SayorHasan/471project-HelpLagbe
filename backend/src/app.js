@@ -9,6 +9,7 @@ import "./models/Quotation.js";
 import "./models/Booking.js";
 import quotationRoutes from "./routes/quotationRoutes.js";
 import bookingRoutes from "./routes/bookingRoutes.js";
+import userRoutes from "./routes/userRoutes.js";
 
 
 const app = express();
@@ -20,7 +21,7 @@ app.use(
   })
 );
 
-app.use(express.json());
+app.use(express.json({ limit: "8mb" }));
 
 app.get("/", (req, res) => {
   res.status(200).json({
@@ -42,6 +43,7 @@ app.use("/api/availability", availabilityRoutes);
 app.use("/api/service-requests", serviceRequestRoutes);
 app.use("/api/quotations", quotationRoutes);
 app.use("/api/bookings", bookingRoutes);
+app.use("/api/users", userRoutes);
 
 
 export default app;

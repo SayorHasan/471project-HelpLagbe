@@ -16,24 +16,6 @@ function Home() {
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
   const [selectedService, setSelectedService] = useState("");
-  const [location, setLocation] = useState("");
-
-  const handleSearch = (event) => {
-    event.preventDefault();
-
-    if (!selectedService) {
-      alert("Please select a service first.");
-      return;
-    }
-
-    if (!location.trim()) {
-      alert("Please enter your location.");
-      return;
-    }
-
-    // We will connect this search to the backend later.
-    alert(`Searching for ${selectedService} services in ${location}`);
-  };
 
   const selectCategory = (serviceName) => {
     const service = customerServices.find(
@@ -54,14 +36,7 @@ function Home() {
       <Navbar />
       <main>
         {/* Hero */}
-        <Hero
-          services={customerServices}
-          selectedService={selectedService}
-          setSelectedService={setSelectedService}
-          location={location}
-          setLocation={setLocation}
-          handleSearch={handleSearch}
-        />
+        <Hero />
 
         {/* Services */}
        <Services
