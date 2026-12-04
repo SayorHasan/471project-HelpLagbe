@@ -1,10 +1,10 @@
-
 import express from "express";
 
 import {
   acceptQuotation,
   getCustomerBookings,
   getProviderBookings,
+  getBookingById,
   updateBookingStatus,
 } from "../controllers/bookingController.js";
 
@@ -38,6 +38,13 @@ router.get(
   authorizeRoles("provider"),
   requireApprovedProvider,
   getProviderBookings
+);
+
+// Customer, provider or admin views one booking.
+router.get(
+  "/:bookingId",
+  authorizeRoles("customer", "provider", "admin"),
+  getBookingById
 );
 
 // Customer or provider updates booking status.

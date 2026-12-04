@@ -1,4 +1,4 @@
-
+ 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -17,31 +17,31 @@ import {
   AlertCircle,
   ShieldCheck,
 } from "lucide-react";
-
+ 
 import {
   getCustomerBookings,
   updateBookingStatus,
 } from "../../services/bookingService";
 import { getMyServiceRequests } from "../../services/serviceRequestService";
-
+ 
 const loadCustomerBookingData = () =>
   Promise.all([getCustomerBookings(), getMyServiceRequests()]);
-
+ 
 function MyBookings() {
   const [bookings, setBookings] = useState([]);
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionLoading, setActionLoading] = useState("");
-
+ 
   // Booking filter
   const [activeFilter, setActiveFilter] = useState("all");
-
+ 
   const fetchBookings = async () => {
     try {
       setLoading(true);
       setError("");
-
+ 
       const [bookingData, requestData] = await loadCustomerBookingData();
       setBookings(bookingData.bookings || []);
       setRequests(requestData.serviceRequests || []);
@@ -54,7 +54,7 @@ function MyBookings() {
       setLoading(false);
     }
   };
-
+ 
   useEffect(() => {
     let active = true;
     loadCustomerBookingData()
@@ -74,12 +74,12 @@ function MyBookings() {
       .finally(() => {
         if (active) setLoading(false);
       });
-
+ 
     return () => {
       active = false;
     };
   }, []);
-
+ 
   const formatDate = (date) => {
     return new Date(date).toLocaleDateString("en-GB", {
       timeZone: "Asia/Dhaka",
@@ -88,7 +88,7 @@ function MyBookings() {
       year: "numeric",
     });
   };
-
+ 
   const formatTime = (date) => {
     return new Date(date).toLocaleTimeString("en-US", {
       timeZone: "Asia/Dhaka",
@@ -97,11 +97,11 @@ function MyBookings() {
       hour12: true,
     });
   };
-
+ 
   const formatPrice = (price) => {
     return `৳${Number(price).toLocaleString("en-BD")}`;
   };
-
+ 
   const getStatusLabel = (status) => {
     const labels = {
       confirmed: "Confirmed",
@@ -109,10 +109,10 @@ function MyBookings() {
       completed: "Completed",
       cancelled: "Cancelled",
     };
-
+ 
     return labels[status] || status;
   };
-
+ 
   const getStatusIcon = (status) => {
     const icons = {
       confirmed: ShieldCheck,
@@ -120,30 +120,30 @@ function MyBookings() {
       completed: CheckCircle2,
       cancelled: XCircle,
     };
-
+ 
     return icons[status] || AlertCircle;
   };
-
+ 
   const handleCancel = async (bookingId) => {
     const reason = window.prompt(
       "Please enter the reason for cancelling this booking:"
     );
-
+ 
     if (reason === null) return;
-
+ 
     if (!reason.trim()) {
       alert("Please provide a cancellation reason.");
       return;
     }
-
+ 
     try {
       setActionLoading(bookingId);
-
+ 
       await updateBookingStatus(bookingId, {
         status: "cancelled",
         cancellationReason: reason.trim(),
       });
-
+ 
       await fetchBookings();
       alert("Booking cancelled successfully.");
     } catch (error) {
@@ -155,24 +155,24 @@ function MyBookings() {
       setActionLoading("");
     }
   };
-
+ 
   const getStatusClass = (status) => {
     return `booking-status status-${status}`;
   };
-
+ 
   // Booking statistics
   const activeRequests = requests.filter(
     (request) => request.status === "active"
   ).length;
-
+ 
   const completedBookings = bookings.filter(
     (booking) => booking.status === "completed"
   ).length;
-
+ 
   const cancelledRequests = requests.filter(
     (request) => request.status === "cancelled"
   ).length;
-
+ 
   // Filter bookings according to selected statistic
   const filteredBookings = bookings.filter((booking) => {
     switch (activeFilter) {
@@ -181,35 +181,35 @@ function MyBookings() {
           booking.status === "confirmed" ||
           booking.status === "in-progress"
         );
-
+ 
       case "completed":
         return booking.status === "completed";
-
+ 
       case "cancelled":
         return booking.status === "cancelled";
-
+ 
       case "all":
       default:
         return true;
     }
   });
-
+ 
   // Update selected filter
   const handleFilterChange = (filter) => {
     setActiveFilter(filter);
   };
-
+ 
   const filterLabels = {
     all: "All Bookings",
     active: "Active Bookings",
     completed: "Completed Bookings",
     cancelled: "Cancelled Bookings",
   };
-
+ 
   return (
     <div className="my-bookings-page">
       {/* Page heading */}
-
+ 
       <div className="bookings-page-header">
         <Link
           to="/customer/dashboard"
@@ -218,33 +218,33 @@ function MyBookings() {
           <ArrowLeft size={17} />
           Back to Dashboard
         </Link>
-
+ 
         <div className="bookings-heading-content">
           <div>
             <span className="dashboard-eyebrow">
               CUSTOMER WORKSPACE
             </span>
-
+ 
             <h1>My Bookings</h1>
-
+ 
             <p>
               Manage your hired professionals and keep track of
               your service bookings.
             </p>
           </div>
-
+ 
           <div className="bookings-heading-icon">
             <BriefcaseBusiness size={34} />
           </div>
         </div>
       </div>
-
+ 
       {/* Booking statistics - CLICKABLE FILTERS */}
-
+ 
       <section className="bookings-summary">
-
+ 
         {/* Total Bookings */}
-
+ 
         <button
           type="button"
           className={`booking-summary-card booking-summary-card-button ${
@@ -256,15 +256,15 @@ function MyBookings() {
           <div className="booking-summary-icon summary-total-icon">
             <BriefcaseBusiness size={21} />
           </div>
-
+ 
           <div>
             <span>Total Bookings</span>
             <h3>{loading ? "..." : requests.length}</h3>
           </div>
         </button>
-
+ 
         {/* Active Bookings */}
-
+ 
         <button
           type="button"
           className={`booking-summary-card booking-summary-card-button ${
@@ -276,15 +276,15 @@ function MyBookings() {
           <div className="booking-summary-icon summary-active-icon">
             <Clock3 size={21} />
           </div>
-
+ 
           <div>
             <span>Active Bookings</span>
             <h3>{loading ? "..." : activeRequests}</h3>
           </div>
         </button>
-
+ 
         {/* Completed Bookings */}
-
+ 
         <button
           type="button"
           className={`booking-summary-card booking-summary-card-button ${
@@ -296,15 +296,15 @@ function MyBookings() {
           <div className="booking-summary-icon summary-completed-icon">
             <CheckCircle2 size={21} />
           </div>
-
+ 
           <div>
             <span>Completed</span>
             <h3>{loading ? "..." : completedBookings}</h3>
           </div>
         </button>
-
+ 
         {/* Cancelled Bookings */}
-
+ 
         <button
           type="button"
           className={`booking-summary-card booking-summary-card-button ${
@@ -316,33 +316,33 @@ function MyBookings() {
           <div className="booking-summary-icon summary-cancelled-icon">
             <XCircle size={21} />
           </div>
-
+ 
           <div>
             <span>Cancelled</span>
             <h3>{loading ? "..." : cancelledRequests}</h3>
           </div>
         </button>
-
+ 
       </section>
-
+ 
       {/* Booking history */}
-
+ 
       <section className="bookings-list-section">
         <div className="bookings-section-heading">
           <div>
             <span className="bookings-section-eyebrow">
               YOUR SERVICE ACTIVITY
             </span>
-
+ 
             <h2>Booking History</h2>
-
+ 
             <p>
               {activeFilter === "all"
                 ? "Your current and previous service bookings."
                 : `Showing ${filterLabels[activeFilter].toLowerCase()}.`}
             </p>
           </div>
-
+ 
           {!loading && !error && bookings.length > 0 && (
             <span className="bookings-total-label">
               {filteredBookings.length}{" "}
@@ -352,7 +352,7 @@ function MyBookings() {
             </span>
           )}
         </div>
-
+ 
         {loading ? (
           <div className="bookings-message">
             <LoaderCircle size={27} />
@@ -363,7 +363,7 @@ function MyBookings() {
             <XCircle size={28} />
             <h3>Something went wrong</h3>
             <p>{error}</p>
-
+ 
             <button onClick={fetchBookings}>
               Try Again
             </button>
@@ -372,12 +372,12 @@ function MyBookings() {
           <div className="bookings-message">
             <BriefcaseBusiness size={35} />
             <h3>No bookings yet</h3>
-
+ 
             <p>
               Once you hire a professional, your bookings will
               appear here.
             </p>
-
+ 
             <Link to="/customer/requests/new">
               Find a Service
               <ArrowRight size={16} />
@@ -386,13 +386,13 @@ function MyBookings() {
         ) : filteredBookings.length === 0 ? (
           <div className="bookings-message">
             <BriefcaseBusiness size={35} />
-
+ 
             <h3>No {filterLabels[activeFilter].toLowerCase()} found</h3>
-
+ 
             <p>
               There are no bookings in this category right now.
             </p>
-
+ 
             <button
               type="button"
               onClick={() => handleFilterChange("all")}
@@ -404,55 +404,55 @@ function MyBookings() {
           <div className="bookings-list">
             {filteredBookings.map((booking) => {
               const StatusIcon = getStatusIcon(booking.status);
-
+ 
               return (
                 <article
                   className={`booking-card booking-card-${booking.status}`}
                   key={booking._id}
                 >
                   {/* Card heading */}
-
+ 
                   <div className="booking-card-header">
                     <div className="booking-title-group">
                       <span className="booking-category">
                         {booking.request?.category || "Service"}
                       </span>
-
+ 
                       <h3>
                         {booking.request?.title || "Service Booking"}
                       </h3>
                     </div>
-
+ 
                     <span className={getStatusClass(booking.status)}>
                       <StatusIcon size={14} />
                       {getStatusLabel(booking.status)}
                     </span>
                   </div>
-
+ 
                   {/* Active booking indicator */}
-
+ 
                   {booking.status === "confirmed" && (
                     <div className="booking-active-indicator">
                       <span className="booking-active-dot" />
                       Your booking is confirmed
                     </div>
                   )}
-
+ 
                   {booking.status === "in-progress" && (
                     <div className="booking-progress-indicator">
                       <Clock3 size={15} />
                       This service is currently in progress
                     </div>
                   )}
-
+ 
                   {/* Schedule and location */}
-
+ 
                   <div className="booking-card-details">
                     <div className="booking-info-item">
                       <div className="booking-info-icon">
                         <CalendarDays size={17} />
                       </div>
-
+ 
                       <div>
                         <span>Service date</span>
                         <strong>
@@ -460,12 +460,12 @@ function MyBookings() {
                         </strong>
                       </div>
                     </div>
-
+ 
                     <div className="booking-info-item">
                       <div className="booking-info-icon">
                         <Clock3 size={17} />
                       </div>
-
+ 
                       <div>
                         <span>Scheduled time</span>
                         <strong>
@@ -474,12 +474,12 @@ function MyBookings() {
                         </strong>
                       </div>
                     </div>
-
+ 
                     <div className="booking-info-item booking-location-item">
                       <div className="booking-info-icon">
                         <MapPin size={17} />
                       </div>
-
+ 
                       <div>
                         <span>Service location</span>
                         <strong>
@@ -489,21 +489,21 @@ function MyBookings() {
                       </div>
                     </div>
                   </div>
-
+ 
                   {/* Provider information */}
-
+ 
                   <div className="booking-provider">
                     <div className="booking-provider-icon">
                       <UserRound size={22} />
                     </div>
-
+ 
                     <div className="booking-provider-info">
                       <span>Service Professional</span>
-
+ 
                       <strong>
                         {booking.provider?.name || "Professional"}
                       </strong>
-
+ 
                       {booking.provider?.phone && (
                         <small>
                           <Phone size={13} />
@@ -512,9 +512,9 @@ function MyBookings() {
                       )}
                     </div>
                   </div>
-
+ 
                   {/* Price and action */}
-
+ 
                   <div className="booking-card-footer">
                     <div className="booking-price">
                       <span>Agreed Price</span>
@@ -522,7 +522,7 @@ function MyBookings() {
                         {formatPrice(booking.agreedPrice)}
                       </strong>
                     </div>
-
+ 
                     {booking.status === "confirmed" && (
                       <button
                         className="booking-cancel-button"
@@ -535,16 +535,16 @@ function MyBookings() {
                       </button>
                     )}
                   </div>
-
+ 
                   {/* Cancellation details */}
-
+ 
                   {booking.status === "cancelled" && (
                     <div className="booking-cancellation-info">
                       <XCircle size={18} />
-
+ 
                       <div>
                         <strong>Booking cancelled</strong>
-
+ 
                         <p>
                           {booking.cancellationReason ||
                             "No cancellation reason was provided."}
@@ -552,12 +552,18 @@ function MyBookings() {
                       </div>
                     </div>
                   )}
-
+ 
                   {/* Reference */}
-
+ 
                   <div className="booking-reference">
                     <Receipt size={14} />
                     <span>Booking ID: {booking._id}</span>
+                    <Link
+                      to={`/customer/bookings/${booking._id}`}
+                      className="booking-details-link"
+                    >
+                      View details
+                    </Link>
                   </div>
                 </article>
               );
@@ -565,15 +571,15 @@ function MyBookings() {
           </div>
         )}
       </section>
-
+ 
       {/* Bottom navigation */}
-
+ 
       <div className="bookings-bottom-link">
         <Link to="/customer/dashboard">
           <ArrowLeft size={15} />
           Return to dashboard
         </Link>
-
+ 
         <Link to="/customer/requests/new">
           Find another service
           <ArrowRight size={15} />
@@ -582,5 +588,6 @@ function MyBookings() {
     </div>
   );
 }
-
+ 
 export default MyBookings;
+ 

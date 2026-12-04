@@ -1,4 +1,3 @@
-
 import api from "./api";
 
 export const getCustomerBookings = async () => {
@@ -8,6 +7,11 @@ export const getCustomerBookings = async () => {
 
 export const getProviderBookings = async () => {
   const response = await api.get("/bookings/provider");
+  return response.data;
+};
+
+export const getBookingById = async (bookingId) => {
+  const response = await api.get(`/bookings/${bookingId}`);
   return response.data;
 };
 
