@@ -1,11 +1,11 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-
+ 
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
-
+ 
 import ProtectedRoute from "./layouts/ProtectedRoute";
-
+ 
 import CustomerDashboard from "./pages/customer/Dashboard";
 import ProviderDashboard from "./pages/provider/Dashboard";
 import AdminDashboard from "./pages/admin/Dashboard";
@@ -20,12 +20,13 @@ import FindRequests from "./pages/provider/FindRequests";
 import MyRequests from "./pages/customer/MyRequests";
 import CustomerProfile from "./pages/customer/Profile";
 import ProviderProfile from "./pages/provider/Profile";
-
-
+import BookingDetails from "./pages/booking/BookingDetails";
+ 
+ 
 function NotFound() {
   return <h1>404 — Page Not Found</h1>;
 }
-
+ 
 function App() {
   return (
     <BrowserRouter>
@@ -34,7 +35,7 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-
+ 
         {/* Customer routes */}
         <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
           <Route element={<DashboardLayout />}>
@@ -59,6 +60,10 @@ function App() {
                 element={<MyBookings />}
               />
               <Route
+                path="/customer/bookings/:bookingId"
+                element={<BookingDetails />}
+              />
+              <Route
                 path="/customer/profile"
                 element={<CustomerProfile />}
               />
@@ -68,7 +73,7 @@ function App() {
               />
                         </Route>
         </Route>
-
+ 
                 {/* Provider routes */}
         <Route element={<ProtectedRoute allowedRoles={["provider"]} />}>
           <Route element={<DashboardLayout />}>
@@ -76,7 +81,7 @@ function App() {
               path="/provider/dashboard"
               element={<ProviderDashboard />}
             />
-
+ 
             <Route
               path="/provider/schedule"
               element={<Schedule />}
@@ -84,6 +89,10 @@ function App() {
             <Route
               path="/provider/bookings"
               element={<ProviderBookings />}
+            />
+            <Route
+              path="/provider/bookings/:bookingId"
+              element={<BookingDetails />}
             />
             <Route
               path="/provider/requests"
@@ -95,7 +104,7 @@ function App() {
             />
           </Route>
         </Route>
-
+ 
         {/* Admin routes */}
         <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
           <Route element={<DashboardLayout />}>
@@ -106,11 +115,11 @@ function App() {
             <Route path="/admin/providers" element={<Providers />} />
           </Route>
         </Route>
-
+ 
         <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
   );
 }
-
+ 
 export default App;
