@@ -12,6 +12,7 @@ import userRoutes from "./routes/userRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
 import marketplaceRoutes from "./routes/marketplaceRoutes.js";
 import professionalRoutes from "./routes/professionalRoutes.js";
+import workspaceRoutes from "./routes/workspaceRoutes.js";
 
 const app = express();
 
@@ -50,5 +51,6 @@ app.use("/api/users", userRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/marketplace", marketplaceRoutes);
 app.use("/api/professionals", professionalRoutes);
+app.use("/api/workspaces", workspaceRoutes);
 
 export default app;
