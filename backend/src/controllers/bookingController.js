@@ -168,6 +168,11 @@ export const acceptQuotation = async (req, res) => {
             startTime,
             endTime,
             agreedPrice: quotation.price,
+            jobTitle: serviceRequest.title || serviceRequest.category,
+            jobCategory: serviceRequest.category,
+            jobDescription: serviceRequest.description,
+            serviceAddress: serviceRequest.address,
+            serviceArea: serviceRequest.area || "",
           },
         ],
         { session }
@@ -313,6 +318,61 @@ export const getProviderBookings = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to retrieve provider bookings.",
+    });
+  }
+};
+
+// Get one booking. Only its customer, its provider or an admin can view it.
+export const getBookingById = async (req, res) => {
+  try {
+    const { bookingId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(bookingId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid booking ID.",
+      });
+    }
+
+    const booking = await Booking.findById(bookingId)
+      .populate("customer", "name email phone")
+      .populate("provider", "name email phone")
+      .populate(
+        "request",
+        "requestId title category description address area preferredStart estimatedDurationMinutes"
+      )
+      .populate("quotation", "price estimatedDurationMinutes proposal")
+      .populate("cancelledBy", "name role");
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found.",
+      });
+    }
+
+    const userId = req.user._id.toString();
+    const isCustomer = booking.customer._id.toString() === userId;
+    const isProvider = booking.provider._id.toString() === userId;
+    const isAdmin = req.user.role === "admin";
+
+    if (!isCustomer && !isProvider && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not allowed to view this booking.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      booking,
+    });
+  } catch (error) {
+    console.error("Get booking error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve booking.",
     });
   }
 };
