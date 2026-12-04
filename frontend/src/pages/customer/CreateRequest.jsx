@@ -10,7 +10,7 @@ import {
   Plus,
   X,
 } from "lucide-react";
-
+ 
 import LocationPicker from "../../components/customer/LocationPicker";
 import {
   cancelServiceRequest,
@@ -22,19 +22,20 @@ import {
   customerServices,
   serviceRequestCategories,
 } from "../../services/serviceCatalog";
-
+import { SERVICE_AREAS } from "../../constants/serviceOptions";
+ 
 const getMinDateTime = () => {
   const now = new Date();
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
   return now.toISOString().slice(0, 16);
 };
-
+ 
 const toLocalDateTime = (date) => {
   const value = new Date(date);
   value.setMinutes(value.getMinutes() - value.getTimezoneOffset());
   return value.toISOString().slice(0, 16);
 };
-
+ 
 const readImageFile = (file) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -42,19 +43,20 @@ const readImageFile = (file) =>
     reader.onerror = () => reject(new Error(`Unable to read ${file.name}.`));
     reader.readAsDataURL(file);
   });
-
+ 
 const emptyForm = (service) => ({
   title: service?.name || "",
   category: service?.category || "",
   description: "",
   address: "",
   coordinates: null,
+  area: "",
   preferredStart: "",
   estimatedDurationMinutes: "60",
   budget: "",
   referenceImages: [],
 });
-
+ 
 function CreateRequest() {
   const navigate = useNavigate();
   const { requestId } = useParams();
@@ -68,7 +70,7 @@ function CreateRequest() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [imageError, setImageError] = useState("");
-
+ 
   useEffect(() => {
     if (!requestId) return undefined;
     let active = true;
@@ -88,6 +90,7 @@ function CreateRequest() {
           description: request.description || "",
           address: request.address || "",
           coordinates: request.coordinates || null,
+          area: request.area || "",
           preferredStart: toLocalDateTime(request.preferredStart),
           estimatedDurationMinutes: String(
             request.estimatedDurationMinutes || 60
@@ -108,17 +111,17 @@ function CreateRequest() {
       .finally(() => {
         if (active) setLoading(false);
       });
-
+ 
     return () => {
       active = false;
     };
   }, [requestId]);
-
+ 
   const handleChange = (event) => {
     const { name, value } = event.target;
     setFormData((previous) => ({ ...previous, [name]: value }));
   };
-
+ 
   const setReferenceImage = (index, value) => {
     setFormData((previous) => {
       const referenceImages = [...previous.referenceImages];
@@ -126,7 +129,7 @@ function CreateRequest() {
       return { ...previous, referenceImages };
     });
   };
-
+ 
   const handleReferenceFiles = async (event) => {
     const input = event.currentTarget;
     const files = Array.from(input.files || []);
@@ -136,7 +139,7 @@ function CreateRequest() {
       input.value = "";
       return;
     }
-
+ 
     const acceptedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
     const invalidFile = files.find(
       (file) =>
@@ -151,7 +154,7 @@ function CreateRequest() {
       input.value = "";
       return;
     }
-
+ 
     try {
       const imageData = await Promise.all(files.map(readImageFile));
       setFormData((previous) => ({
@@ -164,7 +167,7 @@ function CreateRequest() {
       input.value = "";
     }
   };
-
+ 
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (
@@ -178,17 +181,18 @@ function CreateRequest() {
       );
       return;
     }
-
+ 
     try {
       setSaving(true);
       setError("");
-
+ 
       const requestData = {
         title: formData.title.trim(),
         category: formData.category.trim(),
         description: formData.description.trim(),
         address: formData.address.trim(),
         coordinates: formData.coordinates,
+        area: formData.area || undefined,
         preferredStart: new Date(formData.preferredStart).toISOString(),
         estimatedDurationMinutes: Number(formData.estimatedDurationMinutes) || 60,
         referenceImages: formData.referenceImages
@@ -200,7 +204,7 @@ function CreateRequest() {
       } else if (isEditing) {
         requestData.budget = null;
       }
-
+ 
       if (isEditing) {
         await updateServiceRequest(requestId, requestData);
       } else {
@@ -216,13 +220,13 @@ function CreateRequest() {
       setSaving(false);
     }
   };
-
+ 
   const handleCancelRequest = async () => {
     const confirmed = window.confirm(
       "Cancel this service request? Professionals will no longer be able to send quotations."
     );
     if (!confirmed) return;
-
+ 
     try {
       setSaving(true);
       setError("");
@@ -237,11 +241,11 @@ function CreateRequest() {
       setSaving(false);
     }
   };
-
+ 
   if (loading) {
     return <div className="customer-empty-state">Loading service request...</div>;
   }
-
+ 
   return (
     <div className="create-request-page">
       <div className="create-request-topbar">
@@ -254,7 +258,7 @@ function CreateRequest() {
           {isEditing ? "EDIT SERVICE REQUEST" : "NEW SERVICE REQUEST"}
         </span>
       </div>
-
+ 
       <div className="create-request-layout">
         <main className="create-request-main">
           <div className="request-form-heading">
@@ -265,10 +269,10 @@ function CreateRequest() {
             </div>
             <div className="request-form-heading-icon"><ClipboardList size={25} /></div>
           </div>
-
+ 
           <form className="create-request-form" onSubmit={handleSubmit}>
             {error && <div className="request-form-error" role="alert">{error}</div>}
-
+ 
             <section className="request-form-section">
               <div className="request-form-section-title">
                 <span>01</span>
@@ -316,9 +320,9 @@ function CreateRequest() {
                 <span className="request-field-hint">Include details that help professionals understand your task.</span>
               </div>
             </section>
-
+ 
             <div className="request-form-divider" />
-
+ 
             <section className="request-form-section">
               <div className="request-form-section-title">
                 <span>02</span>
@@ -338,6 +342,21 @@ function CreateRequest() {
                   }))
                 }
               />
+              <div className="request-form-field">
+                <label htmlFor="area">Service area</label>
+                <select
+                  id="area"
+                  name="area"
+                  value={formData.area}
+                  onChange={handleChange}
+                  required
+                >
+                  <option value="">Select your area</option>
+                  {SERVICE_AREAS.map((area) => (
+                    <option value={area} key={area}>{area}</option>
+                  ))}
+                </select>
+              </div>
               <div className="request-form-grid">
                 <div className="request-form-field">
                   <label htmlFor="preferredStart"><CalendarDays size={15} />Preferred date &amp; time</label>
@@ -370,9 +389,9 @@ function CreateRequest() {
                 </div>
               </div>
             </section>
-
+ 
             <div className="request-form-divider" />
-
+ 
             <section className="request-form-section">
               <div className="request-form-section-title">
                 <span>03</span>
@@ -457,7 +476,7 @@ function CreateRequest() {
                 )}
               </div>
             </section>
-
+ 
             <div className="request-form-submit-area">
               <div className="request-submit-note">
                 <ShieldCheck size={18} />
@@ -486,5 +505,6 @@ function CreateRequest() {
     </div>
   );
 }
-
+ 
 export default CreateRequest;
+ 
