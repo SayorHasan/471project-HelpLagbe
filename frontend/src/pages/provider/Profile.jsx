@@ -1,0 +1,446 @@
+import { useEffect, useState } from "react";
+import {
+  BriefcaseBusiness,
+  Camera,
+  Image,
+  Plus,
+  Save,
+  Star,
+  Trash2,
+  UserRound,
+} from "lucide-react";
+ 
+import { useAuth } from "../../context/AuthContext";
+import {
+  getMyProfile,
+  updateMyProfile,
+  uploadProfilePhoto,
+  addPortfolioImage,
+  deletePortfolioImage,
+  getImageLink,
+} from "../../services/profileService";
+import { serviceRequestCategories } from "../../services/serviceCatalog";
+import { SERVICE_AREAS, CHARGE_UNITS } from "../../constants/serviceOptions";
+import "./profile.css";
+ 
+function ProviderProfile() {
+  const { updateUser } = useAuth();
+ 
+  const [profile, setProfile] = useState(null);
+ 
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+ 
+  const [skillsText, setSkillsText] = useState("");
+  const [experienceYears, setExperienceYears] = useState(0);
+  const [serviceCategories, setServiceCategories] = useState([]);
+  const [serviceAreas, setServiceAreas] = useState([]);
+  const [charges, setCharges] = useState({});
+ 
+  const [portfolioFile, setPortfolioFile] = useState(null);
+  const [portfolioCaption, setPortfolioCaption] = useState("");
+ 
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+ 
+  const showProfile = (data) => {
+    setProfile(data);
+    setName(data.name || "");
+    setPhone(data.phone || "");
+    setAddress(data.address || "");
+    setSkillsText((data.skills || []).join(", "));
+    setExperienceYears(data.experienceYears || 0);
+    setServiceCategories(data.serviceCategories || []);
+    setServiceAreas(data.serviceAreas || []);
+ 
+    const chargeMap = {};
+    (data.serviceCharges || []).forEach((charge) => {
+      chargeMap[charge.category] = { amount: charge.amount, unit: charge.unit };
+    });
+    setCharges(chargeMap);
+  };
+ 
+  useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        const response = await getMyProfile();
+        showProfile(response.profile);
+      } catch (err) {
+        setError(err.response?.data?.message || "Failed to load your profile.");
+      } finally {
+        setLoading(false);
+      }
+    };
+ 
+    loadProfile();
+  }, []);
+ 
+  const toggleInList = (list, value) => {
+    if (list.includes(value)) {
+      return list.filter((item) => item !== value);
+    }
+    return [...list, value];
+  };
+ 
+  const updateCharge = (category, field, value) => {
+    const current = charges[category] || { amount: "", unit: "per job" };
+    setCharges({ ...charges, [category]: { ...current, [field]: value } });
+  };
+ 
+  const handleSave = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setSuccess("");
+ 
+    const skills = skillsText
+      .split(",")
+      .map((skill) => skill.trim())
+      .filter((skill) => skill !== "");
+ 
+    const serviceCharges = serviceCategories
+      .filter((category) => charges[category] && charges[category].amount !== "")
+      .map((category) => ({
+        category,
+        amount: Number(charges[category].amount),
+        unit: charges[category].unit || "per job",
+      }));
+ 
+    try {
+      const response = await updateMyProfile({
+        name,
+        phone,
+        address,
+        skills,
+        experienceYears: Number(experienceYears),
+        serviceCategories,
+        serviceAreas,
+        serviceCharges,
+      });
+ 
+      showProfile(response.profile);
+      updateUser({ name: response.profile.name, phone: response.profile.phone });
+      setSuccess("Your profile has been saved.");
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to save your profile.");
+    } finally {
+      setSaving(false);
+    }
+  };
+ 
+  const handlePhotoChange = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+ 
+    setUploading(true);
+    setError("");
+    setSuccess("");
+ 
+    try {
+      const response = await uploadProfilePhoto(file);
+      setProfile(response.profile);
+      setSuccess("Your photo has been updated.");
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to upload photo.");
+    } finally {
+      setUploading(false);
+      event.target.value = "";
+    }
+  };
+ 
+  const handlePortfolioUpload = async () => {
+    if (!portfolioFile) {
+      setError("Please choose an image first.");
+      return;
+    }
+ 
+    setUploading(true);
+    setError("");
+    setSuccess("");
+ 
+    try {
+      const response = await addPortfolioImage(portfolioFile, portfolioCaption);
+      setProfile(response.profile);
+      setPortfolioFile(null);
+      setPortfolioCaption("");
+      setSuccess("Portfolio image added.");
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to upload image.");
+    } finally {
+      setUploading(false);
+    }
+  };
+ 
+  const handlePortfolioDelete = async (imageId) => {
+    setError("");
+    setSuccess("");
+ 
+    try {
+      const response = await deletePortfolioImage(imageId);
+      setProfile(response.profile);
+      setSuccess("Portfolio image removed.");
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to remove image.");
+    }
+  };
+ 
+  if (loading) {
+    return <div className="provider-profile-page">Loading your profile...</div>;
+  }
+ 
+  if (!profile) {
+    return (
+      <div className="provider-profile-page">
+        <div className="pp-alert error">{error}</div>
+      </div>
+    );
+  }
+ 
+  return (
+    <div className="provider-profile-page">
+      <div className="pp-header">
+        <span className="pp-eyebrow">PROVIDER ACCOUNT</span>
+        <h1>My Profile</h1>
+        <p>Customers see your skills, services, charges and portfolio.</p>
+      </div>
+ 
+      {error && <div className="pp-alert error">{error}</div>}
+      {success && <div className="pp-alert success">{success}</div>}
+ 
+      <section className="pp-card pp-top">
+        <div className="pp-photo">
+          {profile.profileImage ? (
+            <img src={getImageLink(profile.profileImage)} alt={profile.name} />
+          ) : (
+            <div className="pp-photo-letter">
+              {profile.name?.charAt(0).toUpperCase()}
+            </div>
+          )}
+ 
+          <label className="pp-photo-button">
+            <Camera size={16} />
+            {uploading ? "Uploading..." : "Change photo"}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handlePhotoChange}
+              disabled={uploading}
+              hidden
+            />
+          </label>
+        </div>
+ 
+        <div>
+          <h2>{profile.name}</h2>
+          <p className="pp-muted">{profile.email}</p>
+          <span className={`pp-badge ${profile.providerVerification}`}>
+            Verification: {profile.providerVerification}
+          </span>
+        </div>
+      </section>
+ 
+      <form onSubmit={handleSave}>
+        <section className="pp-card">
+          <div className="pp-card-heading">
+            <UserRound size={20} />
+            <h2>Personal Information</h2>
+          </div>
+ 
+          <div className="pp-field">
+            <label htmlFor="name">Full name</label>
+            <input id="name" value={name} onChange={(e) => setName(e.target.value)} required />
+          </div>
+ 
+          <div className="pp-field">
+            <label htmlFor="phone">Phone number</label>
+            <input
+              id="phone"
+              placeholder="e.g. 01XXXXXXXXX"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </div>
+ 
+          <div className="pp-field">
+            <label htmlFor="address">Address</label>
+            <textarea
+              id="address"
+              rows="2"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+          </div>
+        </section>
+ 
+        <section className="pp-card">
+          <div className="pp-card-heading">
+            <BriefcaseBusiness size={20} />
+            <h2>Work Details</h2>
+          </div>
+ 
+          <div className="pp-field">
+            <label htmlFor="skills">Skills (separate with commas)</label>
+            <input
+              id="skills"
+              placeholder="e.g. Pipe fitting, Leak repair"
+              value={skillsText}
+              onChange={(e) => setSkillsText(e.target.value)}
+            />
+          </div>
+ 
+          <div className="pp-field">
+            <label htmlFor="experienceYears">Years of experience</label>
+            <input
+              id="experienceYears"
+              type="number"
+              min="0"
+              max="60"
+              value={experienceYears}
+              onChange={(e) => setExperienceYears(e.target.value)}
+            />
+          </div>
+ 
+          <div className="pp-field">
+            <label>Service categories</label>
+            <div className="pp-checkbox-grid">
+              {serviceRequestCategories.map((category) => (
+                <label key={category} className="pp-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={serviceCategories.includes(category)}
+                    onChange={() =>
+                      setServiceCategories(toggleInList(serviceCategories, category))
+                    }
+                  />
+                  {category}
+                </label>
+              ))}
+            </div>
+          </div>
+ 
+          <div className="pp-field">
+            <label>Areas you serve</label>
+            <div className="pp-checkbox-grid">
+              {SERVICE_AREAS.map((area) => (
+                <label key={area} className="pp-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={serviceAreas.includes(area)}
+                    onChange={() => setServiceAreas(toggleInList(serviceAreas, area))}
+                  />
+                  {area}
+                </label>
+              ))}
+            </div>
+          </div>
+ 
+          <div className="pp-field">
+            <label>Service charges (BDT)</label>
+ 
+            {serviceCategories.length === 0 ? (
+              <p className="pp-muted">Tick a service category first.</p>
+            ) : (
+              serviceCategories.map((category) => (
+                <div key={category} className="pp-charge-row">
+                  <span>{category}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Amount"
+                    value={charges[category]?.amount ?? ""}
+                    onChange={(e) => updateCharge(category, "amount", e.target.value)}
+                  />
+                  <select
+                    value={charges[category]?.unit || "per job"}
+                    onChange={(e) => updateCharge(category, "unit", e.target.value)}
+                  >
+                    {CHARGE_UNITS.map((unit) => (
+                      <option key={unit} value={unit}>
+                        {unit}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))
+            )}
+          </div>
+ 
+          <button type="submit" className="pp-button" disabled={saving}>
+            <Save size={18} />
+            {saving ? "Saving..." : "Save Profile"}
+          </button>
+        </section>
+      </form>
+ 
+      <section className="pp-card">
+        <div className="pp-card-heading">
+          <Image size={20} />
+          <h2>Portfolio</h2>
+        </div>
+ 
+        <div className="pp-upload-row">
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => setPortfolioFile(e.target.files[0] || null)}
+          />
+          <input
+            type="text"
+            placeholder="Caption (optional)"
+            maxLength="150"
+            value={portfolioCaption}
+            onChange={(e) => setPortfolioCaption(e.target.value)}
+          />
+          <button
+            type="button"
+            className="pp-button"
+            onClick={handlePortfolioUpload}
+            disabled={uploading}
+          >
+            <Plus size={18} />
+            {uploading ? "Uploading..." : "Add Image"}
+          </button>
+        </div>
+ 
+        {profile.portfolioImages.length === 0 ? (
+          <p className="pp-muted">No portfolio images yet. Show customers your past work.</p>
+        ) : (
+          <div className="pp-portfolio-grid">
+            {profile.portfolioImages.map((image) => (
+              <div key={image._id} className="pp-portfolio-item">
+                <img src={getImageLink(image.imageUrl)} alt={image.caption || "Portfolio"} />
+                <div>
+                  <span>{image.caption}</span>
+                  <button
+                    type="button"
+                    onClick={() => handlePortfolioDelete(image._id)}
+                    aria-label="Remove image"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+ 
+      <section className="pp-card">
+        <div className="pp-card-heading">
+          <Star size={20} />
+          <h2>Ratings & Reviews</h2>
+        </div>
+        <p className="pp-muted">
+          No reviews yet. Reviews will appear here after completed jobs.
+        </p>
+      </section>
+    </div>
+  );
+}
+ 
+export default ProviderProfile;
+ 
