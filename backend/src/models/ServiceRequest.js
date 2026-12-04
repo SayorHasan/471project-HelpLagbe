@@ -1,6 +1,7 @@
 
 import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
+import { SERVICE_AREAS } from "../utils/serviceOptions.js";
 
 const serviceRequestSchema = new mongoose.Schema(
   {
@@ -41,6 +42,11 @@ const serviceRequestSchema = new mongoose.Schema(
       required: true,
       trim: true,
       maxlength: 300,
+    },
+
+    area: {
+      type: String,
+      enum: SERVICE_AREAS,
     },
 
     coordinates: {

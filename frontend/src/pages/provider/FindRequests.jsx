@@ -21,7 +21,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-import { getOpenServiceRequests } from "../../services/serviceRequestService";
+import { getMarketplaceRequests } from "../../services/marketplaceService";
 import { createQuotation } from "../../services/quotationService";
 
 function FindRequests() {
@@ -34,6 +34,7 @@ function FindRequests() {
   const [submitting, setSubmitting] = useState(false);
   const [quotationError, setQuotationError] = useState("");
   const [submittedRequests, setSubmittedRequests] = useState([]);
+  const [emptyMessage, setEmptyMessage] = useState("");
 
   const [formData, setFormData] = useState({
     price: "",
@@ -51,8 +52,9 @@ function FindRequests() {
 
       setError("");
 
-      const data = await getOpenServiceRequests();
+      const data = await getMarketplaceRequests();
       setRequests(data.serviceRequests || []);
+      setEmptyMessage(data.message || "");
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -135,7 +137,7 @@ function FindRequests() {
     }
 
     if (!proposal) {
-      setQuotationError("Please write a proposal.");
+      setQuotationError("Please add some notes for the customer.");
       return;
     }
 
@@ -309,8 +311,8 @@ function FindRequests() {
             <h3>No service requests available</h3>
 
             <p>
-              There are currently no open customer requests.
-              Check again later for new opportunities.
+              {emptyMessage ||
+                "No open requests match your service categories and areas right now."}
             </p>
 
             <button
@@ -328,9 +330,9 @@ function FindRequests() {
         ) : (
           <div className="find-requests-list">
             {requests.map((request, index) => {
-              const isSubmitted = submittedRequests.includes(
-                request._id
-              );
+              const isSubmitted =
+                request.alreadyQuoted ||
+                submittedRequests.includes(request._id);
 
               const isFormOpen = activeRequest === request._id;
 
@@ -375,6 +377,7 @@ function FindRequests() {
                       <div>
                         <span>Service Location</span>
                         <strong>
+                          {request.area ? `${request.area} · ` : ""}
                           {request.address || "Not provided"}
                         </strong>
                       </div>
@@ -539,7 +542,7 @@ function FindRequests() {
                         <div className="find-quotation-field">
                           <label htmlFor={`duration-${request._id}`}>
                             <Clock size={16} />
-                            Estimated Duration
+                            Estimated Completion Time
                           </label>
 
                           <div className="find-input-wrapper">
@@ -571,14 +574,14 @@ function FindRequests() {
                         <div className="find-quotation-field find-quotation-proposal">
                           <label htmlFor={`proposal-${request._id}`}>
                             <FileText size={16} />
-                            Your Professional Proposal
+                            Additional Notes
                           </label>
 
                           <textarea
                             id={`proposal-${request._id}`}
                             name="proposal"
                             rows="5"
-                            maxLength="2000"
+                            maxLength="1500"
                             placeholder="Describe how you will complete this service, what is included in your offer, and any important details the customer should know..."
                             value={formData.proposal}
                             onChange={handleInputChange}
@@ -591,7 +594,7 @@ function FindRequests() {
                             </small>
 
                             <span>
-                              {formData.proposal.length}/2000
+                              {formData.proposal.length}/1500
                             </span>
                           </div>
                         </div>

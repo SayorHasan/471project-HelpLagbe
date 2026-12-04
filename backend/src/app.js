@@ -10,6 +10,7 @@ import quotationRoutes from "./routes/quotationRoutes.js";
 import bookingRoutes from "./routes/bookingRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
+import marketplaceRoutes from "./routes/marketplaceRoutes.js";
 
 const app = express();
 
@@ -46,5 +47,6 @@ app.use("/api/quotations", quotationRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/profile", profileRoutes);
+app.use("/api/marketplace", marketplaceRoutes);
 
 export default app;
