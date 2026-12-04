@@ -64,9 +64,21 @@ function DashboardLayout() {
         </NavLink>
 
         <div className="sidebar-user">
-          <div className="sidebar-avatar">
-            {user.name?.charAt(0).toUpperCase()}
-          </div>
+          {user.role === "customer" ? (
+            <button
+              type="button"
+              className="sidebar-avatar profile-avatar-trigger"
+              onClick={() => navigate("/customer/profile")}
+              aria-label="Open customer profile"
+              title="Open customer profile"
+            >
+              {user.name?.charAt(0).toUpperCase()}
+            </button>
+          ) : (
+            <div className="sidebar-avatar">
+              {user.name?.charAt(0).toUpperCase()}
+            </div>
+          )}
 
           <div>
             <h4>{user.name}</h4>
@@ -111,9 +123,21 @@ function DashboardLayout() {
             <h2>Welcome back, {user.name}</h2>
           </div>
 
-          <div className="header-avatar">
-            {user.name?.charAt(0).toUpperCase()}
-          </div>
+          {user.role === "customer" ? (
+            <button
+              type="button"
+              className="header-avatar profile-avatar-trigger"
+              onClick={() => navigate("/customer/profile")}
+              aria-label="Open customer profile"
+              title="Open customer profile"
+            >
+              {user.name?.charAt(0).toUpperCase()}
+            </button>
+          ) : (
+            <div className="header-avatar">
+              {user.name?.charAt(0).toUpperCase()}
+            </div>
+          )}
         </header>
 
         <section className="dashboard-content">

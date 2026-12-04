@@ -1,180 +1,281 @@
-
-import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, Link, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
-  ArrowRight,
   CalendarDays,
   Clock3,
-  MapPin,
   ClipboardList,
   Send,
   ShieldCheck,
-  CheckCircle2,
+  Plus,
+  X,
 } from "lucide-react";
 
-import { createServiceRequest } from "../../services/serviceRequestService";
+import LocationPicker from "../../components/customer/LocationPicker";
+import {
+  cancelServiceRequest,
+  createServiceRequest,
+  getMyServiceRequests,
+  updateServiceRequest,
+} from "../../services/serviceRequestService";
+import {
+  customerServices,
+  serviceRequestCategories,
+} from "../../services/serviceCatalog";
 
 const getMinDateTime = () => {
   const now = new Date();
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-
   return now.toISOString().slice(0, 16);
 };
 
-function CreateRequest() {
-  const navigate = useNavigate();
+const toLocalDateTime = (date) => {
+  const value = new Date(date);
+  value.setMinutes(value.getMinutes() - value.getTimezoneOffset());
+  return value.toISOString().slice(0, 16);
+};
 
-  const [formData, setFormData] = useState({
-    title: "",
-    category: "",
-    description: "",
-    address: "",
-    preferredStart: "",
-    estimatedDurationMinutes: "60",
+const readImageFile = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error(`Unable to read ${file.name}.`));
+    reader.readAsDataURL(file);
   });
 
-  const [loading, setLoading] = useState(false);
+const emptyForm = (service) => ({
+  title: service?.name || "",
+  category: service?.category || "",
+  description: "",
+  address: "",
+  coordinates: null,
+  preferredStart: "",
+  estimatedDurationMinutes: "60",
+  budget: "",
+  referenceImages: [],
+});
+
+function CreateRequest() {
+  const navigate = useNavigate();
+  const { requestId } = useParams();
+  const isEditing = Boolean(requestId);
+  const [searchParams] = useSearchParams();
+  const selectedService = customerServices.find(
+    (service) => service.id === searchParams.get("service")
+  );
+  const [formData, setFormData] = useState(() => emptyForm(selectedService));
+  const [loading, setLoading] = useState(isEditing);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [imageError, setImageError] = useState("");
+
+  useEffect(() => {
+    if (!requestId) return undefined;
+    let active = true;
+    getMyServiceRequests()
+      .then(({ serviceRequests = [] }) => {
+        const request = serviceRequests.find(
+          (item) => item.requestId === requestId
+        );
+        if (!request) throw new Error("Service request not found.");
+        if (request.status !== "active") {
+          throw new Error("Only active service requests can be edited.");
+        }
+        if (!active) return;
+        setFormData({
+          title: request.title || "",
+          category: request.category || "",
+          description: request.description || "",
+          address: request.address || "",
+          coordinates: request.coordinates || null,
+          preferredStart: toLocalDateTime(request.preferredStart),
+          estimatedDurationMinutes: String(
+            request.estimatedDurationMinutes || 60
+          ),
+          budget: request.budget == null ? "" : String(request.budget),
+          referenceImages: request.referenceImages || [],
+        });
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(
+            requestError.response?.data?.message ||
+              requestError.message ||
+              "Unable to load this service request."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [requestId]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
+    setFormData((previous) => ({ ...previous, [name]: value }));
+  };
 
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
+  const setReferenceImage = (index, value) => {
+    setFormData((previous) => {
+      const referenceImages = [...previous.referenceImages];
+      referenceImages[index] = value;
+      return { ...previous, referenceImages };
+    });
+  };
+
+  const handleReferenceFiles = async (event) => {
+    const input = event.currentTarget;
+    const files = Array.from(input.files || []);
+    setImageError("");
+    if (formData.referenceImages.length + files.length > 5) {
+      setImageError("You can attach a maximum of 5 reference images.");
+      input.value = "";
+      return;
+    }
+
+    const acceptedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    const invalidFile = files.find(
+      (file) =>
+        !acceptedTypes.includes(file.type) ||
+        file.size === 0 ||
+        file.size > 1024 * 1024
+    );
+    if (invalidFile) {
+      setImageError(
+        "Choose JPEG, PNG, WebP, or GIF images no larger than 1 MB each."
+      );
+      input.value = "";
+      return;
+    }
+
+    try {
+      const imageData = await Promise.all(files.map(readImageFile));
+      setFormData((previous) => ({
+        ...previous,
+        referenceImages: [...previous.referenceImages, ...imageData],
+      }));
+    } catch (fileError) {
+      setImageError(fileError.message);
+    } finally {
+      input.value = "";
+    }
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (
+      !formData.category.trim() ||
+      !formData.address.trim() ||
+      !formData.preferredStart ||
+      !formData.description.trim()
+    ) {
+      setError(
+        "Service category, location, preferred date and time, and job description are required."
+      );
+      return;
+    }
 
     try {
-      setLoading(true);
+      setSaving(true);
       setError("");
 
       const requestData = {
-        ...formData,
+        title: formData.title.trim(),
+        category: formData.category.trim(),
+        description: formData.description.trim(),
+        address: formData.address.trim(),
+        coordinates: formData.coordinates,
         preferredStart: new Date(formData.preferredStart).toISOString(),
-        estimatedDurationMinutes: Number(
-          formData.estimatedDurationMinutes
-        ),
+        estimatedDurationMinutes: Number(formData.estimatedDurationMinutes) || 60,
+        referenceImages: formData.referenceImages
+          .map((image) => image.trim())
+          .filter(Boolean),
       };
+      if (formData.budget !== "") {
+        requestData.budget = Number(formData.budget);
+      } else if (isEditing) {
+        requestData.budget = null;
+      }
 
-      await createServiceRequest(requestData);
-      navigate("/customer/dashboard");
-    } catch (error) {
+      if (isEditing) {
+        await updateServiceRequest(requestId, requestData);
+      } else {
+        await createServiceRequest(requestData);
+      }
+      navigate("/customer/requests");
+    } catch (requestError) {
       setError(
-        error.response?.data?.message ||
-          "Unable to create your service request. Please try again."
+        requestError.response?.data?.message ||
+          `Unable to ${isEditing ? "update" : "create"} your service request. Please try again.`
       );
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
+
+  const handleCancelRequest = async () => {
+    const confirmed = window.confirm(
+      "Cancel this service request? Professionals will no longer be able to send quotations."
+    );
+    if (!confirmed) return;
+
+    try {
+      setSaving(true);
+      setError("");
+      await cancelServiceRequest(requestId);
+      navigate("/customer/requests");
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          "Unable to cancel this service request."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="customer-empty-state">Loading service request...</div>;
+  }
 
   return (
     <div className="create-request-page">
       <div className="create-request-topbar">
-        <Link to="/customer/dashboard" className="request-back-link">
+        <Link to="/customer/requests" className="request-back-link">
           <ArrowLeft size={17} />
-          Back to Dashboard
+          Back to My Requests
         </Link>
-
         <span className="request-step-label">
           <span className="request-step-dot" />
-          NEW SERVICE REQUEST
+          {isEditing ? "EDIT SERVICE REQUEST" : "NEW SERVICE REQUEST"}
         </span>
       </div>
 
       <div className="create-request-layout">
-        <aside className="create-request-intro">
-          <span className="request-intro-label">LET'S GET IT DONE</span>
-
-          <h1>
-            What do you
-            <br />
-            need <span>help with?</span>
-          </h1>
-
-          <p className="request-intro-description">
-            Tell us a little about your task. We'll connect you with
-            approved professionals who can help.
-          </p>
-
-          <div className="request-benefits">
-            <div className="request-benefit">
-              <div className="request-benefit-icon">
-                <ShieldCheck size={19} />
-              </div>
-              <div>
-                <strong>Verified professionals</strong>
-                <span>Connect with approved service providers.</span>
-              </div>
-            </div>
-
-            <div className="request-benefit">
-              <div className="request-benefit-icon">
-                <ClipboardList size={19} />
-              </div>
-              <div>
-                <strong>Compare quotations</strong>
-                <span>Review offers before choosing a professional.</span>
-              </div>
-            </div>
-
-            <div className="request-benefit">
-              <div className="request-benefit-icon">
-                <CheckCircle2 size={19} />
-              </div>
-              <div>
-                <strong>You stay in control</strong>
-                <span>Choose the offer that works best for you.</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="request-intro-note">
-            <span>YOUR NEXT STEP</span>
-            <p>
-              Submit your request. Professionals can then send you
-              quotations.
-            </p>
-            <ArrowRight size={20} />
-          </div>
-        </aside>
-
         <main className="create-request-main">
           <div className="request-form-heading">
             <div>
               <span className="request-form-eyebrow">REQUEST DETAILS</span>
-              <h2>Create your request</h2>
-              <p>Fill in the details below to get started.</p>
+              <h2>{isEditing ? "Edit your request" : "Create your request"}</h2>
+              <p>Category, location, date and description are required.</p>
             </div>
-
-            <div className="request-form-heading-icon">
-              <ClipboardList size={25} />
-            </div>
+            <div className="request-form-heading-icon"><ClipboardList size={25} /></div>
           </div>
 
           <form className="create-request-form" onSubmit={handleSubmit}>
-            {error && (
-              <div className="request-form-error">
-                {error}
-              </div>
-            )}
+            {error && <div className="request-form-error" role="alert">{error}</div>}
 
             <section className="request-form-section">
               <div className="request-form-section-title">
                 <span>01</span>
-                <div>
-                  <h3>Service information</h3>
-                  <p>Describe the work you need done.</p>
-                </div>
+                <div><h3>Service information</h3><p>Describe the work you need done.</p></div>
               </div>
-
               <div className="request-form-field">
-                <label htmlFor="title">What service do you need?</label>
+                <label htmlFor="title">Short title (optional)</label>
                 <input
                   id="title"
                   name="title"
@@ -182,11 +283,9 @@ function CreateRequest() {
                   placeholder="e.g. Bathroom tap repair"
                   value={formData.title}
                   onChange={handleChange}
-                  maxLength={100}
-                  required
+                  maxLength={120}
                 />
               </div>
-
               <div className="request-form-field">
                 <label htmlFor="category">Choose a category</label>
                 <select
@@ -197,31 +296,24 @@ function CreateRequest() {
                   required
                 >
                   <option value="">Select service category</option>
-                  <option value="Plumbing">Plumbing</option>
-                  <option value="Electrical">Electrical</option>
-                  <option value="Cleaning">Cleaning</option>
-                  <option value="Carpentry">Carpentry</option>
-                  <option value="Painting">Painting</option>
-                  <option value="Appliance Repair">Appliance Repair</option>
-                  <option value="Other">Other</option>
+                  {serviceRequestCategories.map((category) => (
+                    <option value={category} key={category}>{category}</option>
+                  ))}
                 </select>
               </div>
-
               <div className="request-form-field">
-                <label htmlFor="description">Describe your problem</label>
+                <label htmlFor="description">Job description</label>
                 <textarea
                   id="description"
                   name="description"
-                  placeholder="Explain what needs to be fixed or completed. Include any useful details..."
+                  placeholder="Explain what needs to be fixed or completed."
                   value={formData.description}
                   onChange={handleChange}
                   rows={4}
                   maxLength={2000}
                   required
                 />
-                <span className="request-field-hint">
-                  Include details that will help professionals understand your task.
-                </span>
+                <span className="request-field-hint">Include details that help professionals understand your task.</span>
               </div>
             </section>
 
@@ -230,35 +322,25 @@ function CreateRequest() {
             <section className="request-form-section">
               <div className="request-form-section-title">
                 <span>02</span>
-                <div>
-                  <h3>Location & schedule</h3>
-                  <p>Where and when should the service happen?</p>
-                </div>
+                <div><h3>Location &amp; schedule</h3><p>Where and when should the service happen?</p></div>
               </div>
-
-              <div className="request-form-field">
-                <label htmlFor="address">
-                  <MapPin size={15} />
-                  Service address
-                </label>
-                <textarea
-                  id="address"
-                  name="address"
-                  placeholder="Enter the complete address where the service is needed"
-                  value={formData.address}
-                  onChange={handleChange}
-                  rows={2}
-                  maxLength={300}
-                  required
-                />
-              </div>
-
+              <LocationPicker
+                address={formData.address}
+                coordinates={formData.coordinates}
+                onAddressChange={(address) =>
+                  setFormData((previous) => ({ ...previous, address }))
+                }
+                onLocationChange={(coordinates, address) =>
+                  setFormData((previous) => ({
+                    ...previous,
+                    coordinates,
+                    ...(address !== null ? { address } : {}),
+                  }))
+                }
+              />
               <div className="request-form-grid">
                 <div className="request-form-field">
-                  <label htmlFor="preferredStart">
-                    <CalendarDays size={15} />
-                    Preferred date & time
-                  </label>
+                  <label htmlFor="preferredStart"><CalendarDays size={15} />Preferred date &amp; time</label>
                   <input
                     id="preferredStart"
                     name="preferredStart"
@@ -269,18 +351,13 @@ function CreateRequest() {
                     required
                   />
                 </div>
-
                 <div className="request-form-field">
-                  <label htmlFor="estimatedDurationMinutes">
-                    <Clock3 size={15} />
-                    Estimated duration
-                  </label>
+                  <label htmlFor="estimatedDurationMinutes"><Clock3 size={15} />Estimated duration (optional)</label>
                   <select
                     id="estimatedDurationMinutes"
                     name="estimatedDurationMinutes"
                     value={formData.estimatedDurationMinutes}
                     onChange={handleChange}
-                    required
                   >
                     <option value="30">30 minutes</option>
                     <option value="60">1 hour</option>
@@ -294,20 +371,114 @@ function CreateRequest() {
               </div>
             </section>
 
+            <div className="request-form-divider" />
+
+            <section className="request-form-section">
+              <div className="request-form-section-title">
+                <span>03</span>
+                <div><h3>Budget &amp; reference images</h3><p>Both are optional. Provide public image links if helpful.</p></div>
+              </div>
+              <div className="request-form-field">
+                <label htmlFor="budget">Budget (optional)</label>
+                <input
+                  id="budget"
+                  name="budget"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="e.g. 2500"
+                  value={formData.budget}
+                  onChange={handleChange}
+                />
+              </div>
+              <div className="request-form-field">
+                <label htmlFor="referenceImageFiles">Upload reference images (optional, up to 5)</label>
+                <input
+                  id="referenceImageFiles"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  multiple
+                  onChange={handleReferenceFiles}
+                  disabled={formData.referenceImages.length >= 5}
+                />
+                <span className="request-field-hint">
+                  JPEG, PNG, WebP, or GIF; maximum 1 MB per image.
+                </span>
+                <label>Or add public image URLs</label>
+                {formData.referenceImages.map((image, index) => (
+                  <div className="reference-image-input" key={`image-${index}`}>
+                    {image.startsWith("data:image/") ? (
+                      <input
+                        type="text"
+                        value={`Uploaded image ${index + 1}`}
+                        aria-label={`Uploaded reference image ${index + 1}`}
+                        readOnly
+                      />
+                    ) : (
+                      <input
+                        type="url"
+                        value={image}
+                        placeholder="https://example.com/image.jpg"
+                        aria-label={`Reference image URL ${index + 1}`}
+                        onChange={(event) => setReferenceImage(index, event.target.value)}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Remove reference image ${index + 1}`}
+                      onClick={() =>
+                        setFormData((previous) => ({
+                          ...previous,
+                          referenceImages: previous.referenceImages.filter(
+                            (_, imageIndex) => imageIndex !== index
+                          ),
+                        }))
+                      }
+                    >
+                      <X size={16} />
+                    </button>
+                    <img src={image} alt={`Reference preview ${index + 1}`} />
+                  </div>
+                ))}
+                {imageError && <span className="location-picker-error" role="alert">{imageError}</span>}
+                {formData.referenceImages.length < 5 && (
+                  <button
+                    type="button"
+                    className="add-reference-image-button"
+                    onClick={() =>
+                      setFormData((previous) => ({
+                        ...previous,
+                        referenceImages: [...previous.referenceImages, ""],
+                      }))
+                    }
+                  >
+                    <Plus size={15} /> Add image link
+                  </button>
+                )}
+              </div>
+            </section>
+
             <div className="request-form-submit-area">
               <div className="request-submit-note">
                 <ShieldCheck size={18} />
                 <span>Your request will be shared with approved professionals.</span>
               </div>
-
-              <button
-                type="submit"
-                className="request-submit-button"
-                disabled={loading}
-              >
-                {loading ? "Submitting request..." : "Submit Request"}
-                {!loading && <Send size={17} />}
-              </button>
+              <div className="request-submit-actions">
+                {isEditing && (
+                  <button
+                    type="button"
+                    className="request-cancel-button"
+                    disabled={saving}
+                    onClick={handleCancelRequest}
+                  >
+                    Cancel request
+                  </button>
+                )}
+                <button type="submit" className="request-submit-button" disabled={saving}>
+                  {saving ? "Saving request..." : isEditing ? "Save Changes" : "Submit Request"}
+                  {!saving && <Send size={17} />}
+                </button>
+              </div>
             </div>
           </form>
         </main>

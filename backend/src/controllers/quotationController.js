@@ -36,7 +36,7 @@ export const createQuotation = async (req, res) => {
 
     // Only open requests can receive quotations
     if (
-      serviceRequest.status !== "open" ||
+      serviceRequest.status !== "active" ||
       serviceRequest.preferredStart <= new Date()
     ) {
       return res.status(400).json({
