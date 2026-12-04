@@ -112,6 +112,7 @@ const requestFields = [
   "category",
   "description",
   "address",
+  "area",
   "coordinates",
   "preferredStart",
   "estimatedDurationMinutes",
