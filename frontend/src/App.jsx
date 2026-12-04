@@ -19,6 +19,7 @@ import ProviderBookings from "./pages/provider/Bookings";
 import FindRequests from "./pages/provider/FindRequests";
 import MyRequests from "./pages/customer/MyRequests";
 import CustomerProfile from "./pages/customer/Profile";
+import ProviderProfile from "./pages/provider/Profile";
 
 
 function NotFound() {
@@ -68,7 +69,7 @@ function App() {
                         </Route>
         </Route>
 
-        {/* Provider routes */}
+                {/* Provider routes */}
         <Route element={<ProtectedRoute allowedRoles={["provider"]} />}>
           <Route element={<DashboardLayout />}>
             <Route
@@ -87,6 +88,10 @@ function App() {
             <Route
               path="/provider/requests"
               element={<FindRequests />}
+            />
+            <Route
+              path="/provider/profile"
+              element={<ProviderProfile />}
             />
           </Route>
         </Route>

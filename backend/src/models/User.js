@@ -1,5 +1,10 @@
 
 import mongoose from "mongoose";
+import {
+  SERVICE_CATEGORIES,
+  SERVICE_AREAS,
+  CHARGE_UNITS,
+} from "../utils/serviceOptions.js";
 
 const userSchema = new mongoose.Schema(
   {
@@ -59,6 +64,53 @@ const userSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true,
+    },
+
+    // ---------- Provider profile fields (Profile Management) ----------
+    // These stay empty for customers and admins.
+
+    skills: {
+      type: [String],
+      default: [],
+    },
+
+    experienceYears: {
+      type: Number,
+      min: 0,
+      max: 60,
+      default: 0,
+    },
+
+    serviceCategories: {
+      type: [{ type: String, enum: SERVICE_CATEGORIES }],
+      default: [],
+    },
+
+    serviceAreas: {
+      type: [{ type: String, enum: SERVICE_AREAS }],
+      default: [],
+    },
+
+    serviceCharges: {
+      type: [
+        {
+          category: { type: String, enum: SERVICE_CATEGORIES, required: true },
+          amount: { type: Number, min: 0, required: true },
+          unit: { type: String, enum: CHARGE_UNITS, default: "per job" },
+        },
+      ],
+      default: [],
+    },
+
+    portfolioImages: {
+      type: [
+        {
+          imageUrl: { type: String, required: true },
+          caption: { type: String, trim: true, maxlength: 150, default: "" },
+          uploadedAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
     },
   },
   {

@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import authRoutes from "./routes/authRoutes.js";
@@ -10,7 +9,7 @@ import "./models/Booking.js";
 import quotationRoutes from "./routes/quotationRoutes.js";
 import bookingRoutes from "./routes/bookingRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
-
+import profileRoutes from "./routes/profileRoutes.js";
 
 const app = express();
 
@@ -22,6 +21,8 @@ app.use(
 );
 
 app.use(express.json({ limit: "8mb" }));
+
+app.use("/uploads", express.static("uploads"));
 
 app.get("/", (req, res) => {
   res.status(200).json({
@@ -44,6 +45,6 @@ app.use("/api/service-requests", serviceRequestRoutes);
 app.use("/api/quotations", quotationRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/users", userRoutes);
-
+app.use("/api/profile", profileRoutes);
 
 export default app;
