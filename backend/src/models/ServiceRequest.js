@@ -1,8 +1,16 @@
 
 import mongoose from "mongoose";
+import { randomUUID } from "node:crypto";
 
 const serviceRequestSchema = new mongoose.Schema(
   {
+    requestId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      default: () => `HL-${randomUUID().toUpperCase()}`,
+    },
+
     customer: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -11,7 +19,6 @@ const serviceRequestSchema = new mongoose.Schema(
 
     title: {
       type: String,
-      required: true,
       trim: true,
       maxlength: 120,
     },
@@ -36,6 +43,11 @@ const serviceRequestSchema = new mongoose.Schema(
       maxlength: 300,
     },
 
+    coordinates: {
+      lat: { type: Number, min: -90, max: 90 },
+      lng: { type: Number, min: -180, max: 180 },
+    },
+
     preferredStart: {
       type: Date,
       required: true,
@@ -43,15 +55,29 @@ const serviceRequestSchema = new mongoose.Schema(
 
     estimatedDurationMinutes: {
       type: Number,
-      required: true,
+      default: 60,
       min: 15,
       max: 1440,
     },
 
+    budget: {
+      type: Number,
+      min: 0,
+    },
+
+    referenceImages: {
+      type: [String],
+      default: [],
+      validate: {
+        validator: (images) => images.length <= 5,
+        message: "A maximum of 5 reference images is allowed.",
+      },
+    },
+
     status: {
       type: String,
-      enum: ["open", "hired", "cancelled", "completed"],
-      default: "open",
+      enum: ["active", "hired", "cancelled"],
+      default: "active",
     },
 
     hiredQuotation: {
@@ -71,7 +97,7 @@ const serviceRequestSchema = new mongoose.Schema(
   }
 );
 
-// Helps find open requests and sort them by preferred service date.
+// Helps find active requests and sort them by preferred service date.
 serviceRequestSchema.index({
   status: 1,
   preferredStart: 1,

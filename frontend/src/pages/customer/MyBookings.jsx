@@ -22,9 +22,14 @@ import {
   getCustomerBookings,
   updateBookingStatus,
 } from "../../services/bookingService";
+import { getMyServiceRequests } from "../../services/serviceRequestService";
+
+const loadCustomerBookingData = () =>
+  Promise.all([getCustomerBookings(), getMyServiceRequests()]);
 
 function MyBookings() {
   const [bookings, setBookings] = useState([]);
+  const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionLoading, setActionLoading] = useState("");
@@ -37,12 +42,13 @@ function MyBookings() {
       setLoading(true);
       setError("");
 
-      const data = await getCustomerBookings();
-      setBookings(data.bookings || []);
+      const [bookingData, requestData] = await loadCustomerBookingData();
+      setBookings(bookingData.bookings || []);
+      setRequests(requestData.serviceRequests || []);
     } catch (error) {
       setError(
         error.response?.data?.message ||
-          "Unable to load your bookings."
+          "Unable to load your bookings and service requests."
       );
     } finally {
       setLoading(false);
@@ -50,7 +56,28 @@ function MyBookings() {
   };
 
   useEffect(() => {
-    fetchBookings();
+    let active = true;
+    loadCustomerBookingData()
+      .then(([bookingData, requestData]) => {
+        if (!active) return;
+        setBookings(bookingData.bookings || []);
+        setRequests(requestData.serviceRequests || []);
+      })
+      .catch((error) => {
+        if (active) {
+          setError(
+            error.response?.data?.message ||
+              "Unable to load your bookings and service requests."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const formatDate = (date) => {
@@ -134,18 +161,16 @@ function MyBookings() {
   };
 
   // Booking statistics
-  const activeBookings = bookings.filter(
-    (booking) =>
-      booking.status === "confirmed" ||
-      booking.status === "in-progress"
+  const activeRequests = requests.filter(
+    (request) => request.status === "active"
   ).length;
 
   const completedBookings = bookings.filter(
     (booking) => booking.status === "completed"
   ).length;
 
-  const cancelledBookings = bookings.filter(
-    (booking) => booking.status === "cancelled"
+  const cancelledRequests = requests.filter(
+    (request) => request.status === "cancelled"
   ).length;
 
   // Filter bookings according to selected statistic
@@ -234,7 +259,7 @@ function MyBookings() {
 
           <div>
             <span>Total Bookings</span>
-            <h3>{loading ? "..." : bookings.length}</h3>
+            <h3>{loading ? "..." : requests.length}</h3>
           </div>
         </button>
 
@@ -254,7 +279,7 @@ function MyBookings() {
 
           <div>
             <span>Active Bookings</span>
-            <h3>{loading ? "..." : activeBookings}</h3>
+            <h3>{loading ? "..." : activeRequests}</h3>
           </div>
         </button>
 
@@ -294,7 +319,7 @@ function MyBookings() {
 
           <div>
             <span>Cancelled</span>
-            <h3>{loading ? "..." : cancelledBookings}</h3>
+            <h3>{loading ? "..." : cancelledRequests}</h3>
           </div>
         </button>
 
