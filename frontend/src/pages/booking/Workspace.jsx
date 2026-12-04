@@ -1,18 +1,21 @@
 // frontend/src/pages/booking/Workspace.jsx
-// MODULE 2: chat + image sharing for one confirmed booking
-import { useEffect, useState } from "react";
+// MODULE 2: Service Workspace — chat + image sharing for one confirmed booking
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { getWorkspace, getMessages, sendMessage, shareImage } from "../../services/workspaceService";
+import "../omor-modules.css";
 
 const SERVER = "http://localhost:3000";
 
 export default function Workspace() {
   const { bookingId } = useParams();
   const [booking, setBooking] = useState(null);
+  const [myId, setMyId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [file, setFile] = useState(null);
   const [error, setError] = useState("");
+  const chatEnd = useRef(null);
 
   const loadMessages = async () => {
     try {
@@ -25,69 +28,87 @@ export default function Workspace() {
 
   useEffect(() => {
     getWorkspace(bookingId)
-      .then((data) => { setBooking(data.booking); loadMessages(); })
+      .then((data) => {
+        setBooking(data.booking);
+        setMyId(data.me || null);
+        loadMessages();
+      })
       .catch((err) => setError(err.response?.data?.message || "Could not open workspace."));
     // check for new messages every 5 seconds
     const timer = setInterval(loadMessages, 5000);
     return () => clearInterval(timer);
   }, [bookingId]);
 
+  // scroll to the newest message
+  useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.length]);
+
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!text.trim()) return;
     try {
-      await sendMessage(bookingId, text);
+      if (file) {
+        await shareImage(bookingId, file, text);
+        setFile(null);
+      } else if (text.trim()) {
+        await sendMessage(bookingId, text);
+      } else {
+        return;
+      }
       setText("");
+      setError("");
       loadMessages();
     } catch (err) {
-      setError(err.response?.data?.message || "Could not send message.");
+      setError(err.response?.data?.message || "Could not send.");
     }
   };
 
-  const handleImage = async () => {
-    if (!file) return;
-    try {
-      await shareImage(bookingId, file, text);
-      setFile(null);
-      setText("");
-      loadMessages();
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not share image.");
-    }
-  };
-
-  if (error && !booking) return <div className="container py-4"><div className="alert alert-danger">{error}</div></div>;
-  if (!booking) return <div className="container py-4">Loading...</div>;
+  if (error && !booking) return <div className="om-ws"><div className="om-error">{error}</div></div>;
+  if (!booking) return <div className="om-ws"><div className="om-loading">Opening workspace...</div></div>;
 
   return (
-    <div className="container py-4" style={{ maxWidth: 800 }}>
-      <h2>Workspace: {booking.jobTitle || "Booking"}</h2>
-      <p className="text-muted">
-        Customer: {booking.customer.name} &middot; Provider: {booking.provider.name} &middot; Status: {booking.status}
-      </p>
-      {error && <div className="alert alert-warning">{error}</div>}
-
-      <div className="border rounded p-3 mb-3" style={{ height: 400, overflowY: "auto" }}>
-        {messages.length === 0 && <p className="text-muted">No messages yet. Say hello!</p>}
-        {messages.map((m) => (
-          <div key={m._id} className="mb-3">
-            <strong>{m.sender?.name}</strong>{" "}
-            <small className="text-muted">{new Date(m.createdAt).toLocaleString()}</small>
-            {m.text && <div>{m.text}</div>}
-            {m.imageUrl && <img src={SERVER + m.imageUrl} alt="shared" className="img-fluid rounded mt-1" style={{ maxHeight: 200 }} />}
-          </div>
-        ))}
+    <div className="om-ws">
+      <div className="om-ws-head">
+        <div>
+          <h2>{booking.jobTitle || "Service workspace"}</h2>
+          <p className="om-sub">
+            Customer: {booking.customer.name} &middot; Provider: {booking.provider.name}
+          </p>
+        </div>
+        <span className="om-status">{booking.status}</span>
       </div>
 
-      <form className="d-flex gap-2 mb-2" onSubmit={handleSend}>
-        <input className="form-control" placeholder="Type a message" value={text} onChange={(e) => setText(e.target.value)} />
-        <button className="btn btn-primary" type="submit">Send</button>
+      <div className="om-chat">
+        {messages.length === 0 && <p className="om-sub" style={{ textAlign: "center" }}>No messages yet. Say hello!</p>}
+        {messages.map((m) => {
+          const mine = myId ? m.sender?._id === myId : m.sender?.role === "customer";
+          return (
+            <div key={m._id} className={`om-msg ${mine ? "mine" : "theirs"}`}>
+              <div className="om-bubble">
+                {m.text && <div>{m.text}</div>}
+                {m.imageUrl && (
+                  <a href={SERVER + m.imageUrl} target="_blank" rel="noreferrer">
+                    <img src={SERVER + m.imageUrl} alt="Shared in workspace" />
+                  </a>
+                )}
+              </div>
+              <span className="om-meta">
+                {m.sender?.name} &middot; {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              </span>
+            </div>
+          );
+        })}
+        <div ref={chatEnd} />
+      </div>
+
+      <form className="om-composer" onSubmit={handleSend}>
+        <label className="om-attach">
+          Photo
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files[0] || null)} />
+        </label>
+        <input type="text" placeholder={file ? "Add a caption (optional)" : "Type a message"} value={text} onChange={(e) => setText(e.target.value)} />
+        <button className="om-btn" type="submit" disabled={!text.trim() && !file}>Send</button>
       </form>
-
-      <div className="d-flex gap-2">
-        <input className="form-control" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files[0])} />
-        <button className="btn btn-outline-secondary" onClick={handleImage} disabled={!file}>Share image</button>
-      </div>
+      {file && <p className="om-file-name">Selected photo: {file.name}</p>}
+      {error && <p className="om-error" style={{ marginTop: 10, padding: 12 }}>{error}</p>}
     </div>
   );
 }

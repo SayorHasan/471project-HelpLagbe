@@ -44,7 +44,7 @@ export const getWorkspace = async (req, res) => {
   try {
     const booking = await loadWorkspaceBooking(req, res);
     if (!booking) return;
-    return res.status(200).json({ success: true, booking });
+    return res.status(200).json({ success: true, booking, me: req.user._id });
   } catch (error) {
     console.error("Get workspace error:", error);
     return res.status(500).json({ success: false, message: "Failed to load workspace." });
