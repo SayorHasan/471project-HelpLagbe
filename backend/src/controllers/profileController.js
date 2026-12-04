@@ -1,0 +1,293 @@
+import fs from "fs";
+import path from "path";
+import mongoose from "mongoose";
+import User from "../models/User.js";
+
+const MAX_PORTFOLIO_IMAGES = 10;
+
+const getImageUrl = (file) => {
+  return `/uploads/profile/${file.filename}`;
+};
+
+const deleteImageFile = (imageUrl) => {
+  if (!imageUrl || !imageUrl.startsWith("/uploads/profile/")) {
+    return;
+  }
+
+  const filePath = path.join(process.cwd(), imageUrl);
+
+  fs.unlink(filePath, () => {});
+};
+
+const cleanTextList = (list) => {
+  if (!Array.isArray(list)) {
+    return [];
+  }
+
+  const cleaned = list
+    .map((item) => String(item).trim())
+    .filter((item) => item !== "");
+
+  return [...new Set(cleaned)];
+};
+
+export const getMyProfile = async (req, res) => {
+  return res.status(200).json({
+    success: true,
+    profile: req.user,
+  });
+};
+
+export const updateMyProfile = async (req, res) => {
+  try {
+    const user = req.user;
+    const body = req.body || {};
+
+    if (body.name !== undefined) {
+      if (!body.name.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Name cannot be empty.",
+        });
+      }
+      user.name = body.name.trim();
+    }
+
+    if (body.phone !== undefined) {
+      user.phone = body.phone.trim();
+    }
+
+    if (body.address !== undefined) {
+      user.address = body.address.trim();
+    }
+
+    if (user.role === "provider") {
+      if (body.skills !== undefined) {
+        user.skills = cleanTextList(body.skills);
+      }
+
+      if (body.experienceYears !== undefined) {
+        user.experienceYears = Number(body.experienceYears);
+      }
+
+      if (body.serviceCategories !== undefined) {
+        user.serviceCategories = cleanTextList(body.serviceCategories);
+      }
+
+      if (body.serviceAreas !== undefined) {
+        user.serviceAreas = cleanTextList(body.serviceAreas);
+      }
+
+      if (body.serviceCharges !== undefined) {
+        if (!Array.isArray(body.serviceCharges)) {
+          return res.status(400).json({
+            success: false,
+            message: "Service charges must be a list.",
+          });
+        }
+
+        for (const charge of body.serviceCharges) {
+          if (!user.serviceCategories.includes(charge.category)) {
+            return res.status(400).json({
+              success: false,
+              message: `Add "${charge.category}" to your service categories before setting its charge.`,
+            });
+          }
+        }
+
+        user.serviceCharges = body.serviceCharges.map((charge) => ({
+          category: charge.category,
+          amount: Number(charge.amount),
+          unit: charge.unit,
+        }));
+      }
+    }
+
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile updated successfully.",
+      profile: user,
+    });
+  } catch (error) {
+    if (error.name === "ValidationError") {
+      const firstError = Object.values(error.errors)[0];
+
+      return res.status(400).json({
+        success: false,
+        message: firstError.message,
+      });
+    }
+
+    console.error("Update profile error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update profile.",
+    });
+  }
+};
+
+export const uploadProfilePhoto = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Please choose an image to upload.",
+      });
+    }
+
+    const user = req.user;
+    const oldImageUrl = user.profileImage;
+
+    user.profileImage = getImageUrl(req.file);
+    await user.save();
+
+    deleteImageFile(oldImageUrl);
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile photo updated.",
+      profile: user,
+    });
+  } catch (error) {
+    console.error("Upload profile photo error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to upload profile photo.",
+    });
+  }
+};
+
+export const addPortfolioImage = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Please choose an image to upload.",
+      });
+    }
+
+    const user = req.user;
+
+    if (user.portfolioImages.length >= MAX_PORTFOLIO_IMAGES) {
+      deleteImageFile(getImageUrl(req.file));
+
+      return res.status(400).json({
+        success: false,
+        message: `You can upload up to ${MAX_PORTFOLIO_IMAGES} portfolio images.`,
+      });
+    }
+
+    user.portfolioImages.push({
+      imageUrl: getImageUrl(req.file),
+      caption: (req.body?.caption || "").trim(),
+    });
+
+    await user.save();
+
+    return res.status(201).json({
+      success: true,
+      message: "Portfolio image added.",
+      profile: user,
+    });
+  } catch (error) {
+    if (req.file) {
+      deleteImageFile(getImageUrl(req.file));
+    }
+
+    if (error.name === "ValidationError") {
+      const firstError = Object.values(error.errors)[0];
+
+      return res.status(400).json({
+        success: false,
+        message: firstError.message,
+      });
+    }
+
+    console.error("Add portfolio image error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to add portfolio image.",
+    });
+  }
+};
+
+export const deletePortfolioImage = async (req, res) => {
+  try {
+    const user = req.user;
+
+    const image = user.portfolioImages.id(req.params.imageId);
+
+    if (!image) {
+      return res.status(404).json({
+        success: false,
+        message: "Portfolio image not found.",
+      });
+    }
+
+    const imageUrl = image.imageUrl;
+
+    image.deleteOne();
+    await user.save();
+
+    deleteImageFile(imageUrl);
+
+    return res.status(200).json({
+      success: true,
+      message: "Portfolio image removed.",
+      profile: user,
+    });
+  } catch (error) {
+    console.error("Delete portfolio image error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to remove portfolio image.",
+    });
+  }
+};
+
+export const getProviderPublicProfile = async (req, res) => {
+  try {
+    const { providerId } = req.params;
+
+    if (!mongoose.isValidObjectId(providerId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid provider ID.",
+      });
+    }
+
+    const provider = await User.findOne({
+      _id: providerId,
+      role: "provider",
+      providerVerification: "approved",
+      isActive: true,
+    }).select(
+      "name profileImage skills experienceYears serviceCategories serviceAreas serviceCharges portfolioImages createdAt"
+    );
+
+    if (!provider) {
+      return res.status(404).json({
+        success: false,
+        message: "Provider not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      profile: provider,
+    });
+  } catch (error) {
+    console.error("Get provider profile error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load provider profile.",
+    });
+  }
+};
