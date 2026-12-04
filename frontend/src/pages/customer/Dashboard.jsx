@@ -4,8 +4,6 @@ import { Link } from "react-router-dom";
 import {
   ClipboardList,
   Clock3,
-  CheckCircle2,
-  Search,
   ArrowRight,
   Plus,
   BriefcaseBusiness,
@@ -13,6 +11,7 @@ import {
   Wrench,
   Snowflake,
   ArrowUpRight,
+  XCircle,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
@@ -55,40 +54,43 @@ function CustomerDashboard() {
       description: "All your service requests",
     },
     {
-      label: "Open Requests",
-      value: requests.filter((request) => request.status === "open").length,
+      label: "Active Requests",
+      value: requests.filter((request) => request.status === "active").length,
       icon: Clock3,
       description: "Waiting for a hiring decision",
     },
     {
-      label: "Active Bookings",
+      label: "Hired Requests",
       value: requests.filter((request) => request.status === "hired").length,
       icon: BriefcaseBusiness,
       description: "Professionals hired",
     },
     {
-      label: "Completed Jobs",
-      value: requests.filter((request) => request.status === "completed")
+      label: "Cancelled Requests",
+      value: requests.filter((request) => request.status === "cancelled")
         .length,
-      icon: CheckCircle2,
-      description: "Successfully completed",
+      icon: XCircle,
+      description: "Requests you no longer need",
     },
   ];
 
   const getStatusLabel = (status) => {
     const labels = {
-      open: "Open",
+      active: "Active",
       hired: "Professional hired",
       cancelled: "Cancelled",
-      completed: "Completed",
     };
 
     return labels[status] || status;
   };
 
   const getRequestLink = (request) => {
-    if (request.status === "hired" || request.status === "completed") {
+    if (request.status === "hired") {
       return "/customer/bookings";
+    }
+
+    if (request.status === "cancelled") {
+      return "/customer/requests";
     }
 
     return `/customer/requests/${request._id}/quotations`;
@@ -171,30 +173,6 @@ function CustomerDashboard() {
             </div>
           );
         })}
-      </section>
-
-      {/* Discovery Banner */}
-      <section className="customer-discovery">
-        <div className="discovery-content">
-          <span>NEED A HAND?</span>
-          <h2>Find the right professional for your next task.</h2>
-          <p>
-            Explore service categories, describe what you need, and compare
-            quotations from professionals.
-          </p>
-
-          <Link
-            to="/customer/requests/new"
-            className="discovery-button"
-          >
-            Explore Services
-            <ArrowRight size={17} />
-          </Link>
-        </div>
-
-        <div className="discovery-icon">
-          <Search size={76} strokeWidth={1.3} />
-        </div>
       </section>
 
       {/* Recent Requests */}

@@ -40,7 +40,7 @@ export const acceptQuotation = async (req, res) => {
         throw error;
       }
 
-      if (serviceRequest.status !== "open") {
+      if (serviceRequest.status !== "active") {
         const error = new Error("This service request is no longer open.");
         error.statusCode = 409;
         throw error;
@@ -212,7 +212,7 @@ export const acceptQuotation = async (req, res) => {
       const requestUpdate = await ServiceRequest.updateOne(
         {
           _id: serviceRequest._id,
-          status: "open",
+          status: "active",
         },
         {
           $set: {
@@ -423,48 +423,6 @@ export const updateBookingStatus = async (req, res) => {
 
     booking.status = status;
     await booking.save();
-
-    // Reopen the service request after cancellation.
-    if (status === "cancelled") {
-      const requestUpdate = await ServiceRequest.updateOne(
-        {
-          _id: booking.request,
-          status: "hired",
-          booking: booking._id,
-        },
-        {
-          $set: {
-            status: "open",
-            hiredQuotation: null,
-            booking: null,
-          },
-        }
-      );
-
-      if (requestUpdate.modifiedCount !== 1) {
-        console.error(
-          "Booking was cancelled, but its service request could not be reopened."
-        );
-
-        return res.status(409).json({
-          success: false,
-          message:
-            "Booking was cancelled, but the service request could not be reopened.",
-        });
-      }
-
-      // Make previously closed and accepted quotations available again.
-      await Quotation.updateMany(
-        {
-          request: booking.request,
-          status: { $in: ["accepted", "closed"] },
-        },
-        {
-          $set: { status: "pending" },
-        }
-      );
-    }
-
 
     return res.status(200).json({
       success: true,

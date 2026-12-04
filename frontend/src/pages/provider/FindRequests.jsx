@@ -360,7 +360,7 @@ function FindRequests() {
 
                     <span className="find-request-status">
                       <span className="find-status-dot"></span>
-                      Open
+                      Active
                     </span>
                   </div>
 

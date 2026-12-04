@@ -18,6 +18,7 @@ import MyBookings from "./pages/customer/MyBookings";
 import ProviderBookings from "./pages/provider/Bookings";
 import FindRequests from "./pages/provider/FindRequests";
 import MyRequests from "./pages/customer/MyRequests";
+import CustomerProfile from "./pages/customer/Profile";
 
 
 function NotFound() {
@@ -45,12 +46,20 @@ function App() {
               element={<CreateRequest />}
             />
             <Route
+              path="/customer/requests/:requestId/edit"
+              element={<CreateRequest />}
+            />
+            <Route
                 path="/customer/requests/:requestId/quotations"
                 element={<RequestQuotations />}
               />
               <Route
                 path="/customer/bookings"
                 element={<MyBookings />}
+              />
+              <Route
+                path="/customer/profile"
+                element={<CustomerProfile />}
               />
               <Route
                 path="/customer/requests"
