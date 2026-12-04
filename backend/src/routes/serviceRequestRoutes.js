@@ -5,6 +5,8 @@ import {
   createServiceRequest,
   getMyServiceRequests,
   getOpenServiceRequests,
+  updateServiceRequest,
+  cancelServiceRequest,
 } from "../controllers/serviceRequestController.js";
 
 import {
@@ -29,6 +31,24 @@ router.get(
   "/my",
   authorizeRoles("customer"),
   getMyServiceRequests
+);
+
+router.patch(
+  "/:requestId",
+  authorizeRoles("customer"),
+  updateServiceRequest
+);
+
+router.put(
+  "/:requestId",
+  authorizeRoles("customer"),
+  updateServiceRequest
+);
+
+router.post(
+  "/:requestId/cancel",
+  authorizeRoles("customer"),
+  cancelServiceRequest
 );
 
 // Approved provider route
