@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, MessageCircle } from "lucide-react";
-import { ArrowLeft, Star } from "lucide-react";
+import { ArrowLeft, MessageCircle, Star } from "lucide-react";
  
 import { getBookingById } from "../../services/bookingService";
 import { submitBookingReview } from "../../services/reviewService";
