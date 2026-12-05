@@ -11,6 +11,7 @@ import {
   BriefcaseBusiness,
   Users,
   ShieldCheck,
+  Search,
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
@@ -21,6 +22,7 @@ const navigation = {
     { label: "Overview", path: "/customer/dashboard", icon: LayoutDashboard },
     { label: "My Requests", path: "/customer/requests", icon: ClipboardList },
     { label: "My Bookings", path: "/customer/bookings", icon: BriefcaseBusiness },
+    { label: "Find Professionals", path: "/professionals", icon: Search },
     { label: "Messages", path: "/customer/messages", icon: MessageCircle },
     { label: "My Profile", path: "/customer/profile", icon: UserRound },
   ],
