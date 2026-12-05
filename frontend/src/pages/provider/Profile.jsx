@@ -21,6 +21,7 @@ import {
   deletePortfolioImage,
   getImageLink,
 } from "../../services/profileService";
+import { getMyReviews } from "../../services/reviewService";
 import { serviceRequestCategories } from "../../services/serviceCatalog";
 import { SERVICE_AREAS, CHARGE_UNITS } from "../../constants/serviceOptions";
 import "./profile.css";
@@ -48,6 +49,12 @@ function ProviderProfile() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [reviewSummary, setReviewSummary] = useState({
+    averageRating: 0,
+    reviewCount: 0,
+    reviews: [],
+  });
+  const [reviewsError, setReviewsError] = useState("");
  
   const showProfile = (data) => {
     setProfile(data);
@@ -79,6 +86,22 @@ function ProviderProfile() {
     };
  
     loadProfile();
+  }, []);
+
+  useEffect(() => {
+    getMyReviews()
+      .then((data) =>
+        setReviewSummary({
+          averageRating: data.averageRating || 0,
+          reviewCount: data.reviewCount || 0,
+          reviews: data.reviews || [],
+        })
+      )
+      .catch((err) => {
+        setReviewsError(
+          err.response?.data?.message || "Failed to load your reviews."
+        );
+      });
   }, []);
  
   const toggleInList = (list, value) => {
@@ -442,9 +465,46 @@ function ProviderProfile() {
           <Star size={20} />
           <h2>Ratings & Reviews</h2>
         </div>
-        <p className="pp-muted">
-          No reviews yet. Reviews will appear here after completed jobs.
-        </p>
+        {reviewsError ? (
+          <p className="pp-error">{reviewsError}</p>
+        ) : reviewSummary.reviewCount === 0 ? (
+          <p className="pp-muted">
+            No reviews yet. Reviews will appear here after completed jobs.
+          </p>
+        ) : (
+          <div className="pp-reviews">
+            <strong className="pp-rating-summary">
+              {reviewSummary.averageRating.toFixed(1)} out of 5
+              {" · "}
+              {reviewSummary.reviewCount}{" "}
+              {reviewSummary.reviewCount === 1 ? "review" : "reviews"}
+            </strong>
+
+            {reviewSummary.reviews.slice(0, 5).map((review) => (
+              <article className="pp-review" key={review._id}>
+                <div>
+                  {[1, 2, 3, 4, 5].map((value) => (
+                    <Star
+                      key={value}
+                      size={14}
+                      fill={value <= review.rating ? "currentColor" : "none"}
+                      className={
+                        value <= review.rating
+                          ? "pp-review-star-active"
+                          : "pp-review-star"
+                      }
+                    />
+                  ))}
+                </div>
+                {review.comment && <p>{review.comment}</p>}
+                <small>
+                  {review.customer?.name || "Customer"} ·{" "}
+                  {new Date(review.createdAt).toLocaleDateString("en-GB")}
+                </small>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

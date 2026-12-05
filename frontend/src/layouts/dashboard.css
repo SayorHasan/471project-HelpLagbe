@@ -3566,6 +3566,86 @@
   padding-bottom: 3px;
 }
 
+.quotation-sort-label select {
+  border: 1px solid #dfe6ee;
+  border-radius: 8px;
+  background: #fff;
+  color: #40546a;
+  font-size: 12px;
+  padding: 8px 10px;
+}
+
+.quotation-comparison-table {
+  overflow-x: auto;
+  border: 1px solid #edf1f5;
+  border-radius: 11px;
+  margin-bottom: 18px;
+  background: #fff;
+}
+
+.quotation-comparison-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.4fr) minmax(90px, 0.7fr) minmax(100px, 0.8fr) minmax(95px, 0.7fr) minmax(100px, 0.8fr) 64px;
+  align-items: center;
+  gap: 12px;
+  min-width: 620px;
+  padding: 12px 15px;
+  border-bottom: 1px solid #edf1f5;
+  color: #657184;
+  font-size: 12px;
+}
+
+.quotation-comparison-row:last-child {
+  border-bottom: 0;
+}
+
+.quotation-comparison-head {
+  background: #f7f9fb;
+  color: #8290a1;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.quotation-comparison-row strong {
+  color: #1a3549;
+}
+
+.comparison-available {
+  color: #14766a;
+  font-weight: 700;
+}
+
+.comparison-unavailable {
+  color: #b42318;
+  font-weight: 700;
+}
+
+.comparison-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #a56b12;
+  font-weight: 700;
+}
+
+.quotation-comparison-hire {
+  border: 0;
+  border-radius: 7px;
+  background: #14766a;
+  color: #fff;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 8px 10px;
+}
+
+.quotation-comparison-hire:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 /* Quotation cards */
 
 .quotations-list {
@@ -3643,6 +3723,21 @@
   font-size: 11px;
 }
 
+.quotation-provider-skills {
+  color: #14766a;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.quotation-provider-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #a56b12;
+  font-size: 10px;
+  font-weight: 700;
+}
+
 .quotation-status {
   display: inline-flex;
   align-items: center;
@@ -3674,7 +3769,7 @@
 
 .quotation-details {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 15px;
   background: #f7f9fb;
   border-radius: 11px;
@@ -3717,6 +3812,31 @@
   font-weight: 750;
 }
 
+.quotation-detail strong.quotation-availability-available {
+  color: #14766a;
+}
+
+.quotation-detail strong.quotation-availability-conflict {
+  color: #b42318;
+}
+
+.quotation-detail-icon.quotation-availability-available {
+  background: #e9f8f3;
+  color: #14766a;
+}
+
+.quotation-detail-icon.quotation-availability-conflict {
+  background: #fff0ee;
+  color: #b42318;
+}
+
+.quotation-availability-message {
+  max-width: 220px;
+  color: #b42318;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .quotation-price-detail strong {
   color: #0f766e;
   font-size: 22px;
@@ -3750,6 +3870,41 @@
   margin: 0;
   padding-left: 13px;
   border-left: 2px solid #c7e4dc;
+}
+
+.quotation-portfolio {
+  margin-bottom: 20px;
+}
+
+.quotation-portfolio-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.quotation-portfolio-grid figure {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #edf1f5;
+  border-radius: 9px;
+  background: #f7f9fb;
+}
+
+.quotation-portfolio-grid img {
+  display: block;
+  width: 100%;
+  height: 86px;
+  object-fit: cover;
+}
+
+.quotation-portfolio-grid figcaption {
+  overflow: hidden;
+  padding: 7px 8px;
+  color: #657589;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Quotation footer */
@@ -4016,6 +4171,10 @@
 }
 
 @media (max-width: 600px) {
+  .quotation-portfolio-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .bookings-heading-content {
     gap: 12px;
   }

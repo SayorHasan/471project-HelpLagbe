@@ -13,6 +13,7 @@ import {
   Sparkles,
   Award,
   CalendarDays,
+  Star,
 } from "lucide-react";
 
 import {
@@ -32,6 +33,7 @@ function RequestQuotations() {
   const [acceptingId, setAcceptingId] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [sortBy, setSortBy] = useState("price");
 
   useEffect(() => {
     const fetchData = async () => {
@@ -157,6 +159,33 @@ function RequestQuotations() {
   const acceptedCount = quotations.filter(
     (quotation) => quotation.status === "accepted"
   ).length;
+
+  const sortedQuotations = [...quotations].sort((first, second) => {
+    if (sortBy === "duration") {
+      return (
+        first.estimatedDurationMinutes -
+        second.estimatedDurationMinutes
+      );
+    }
+
+    if (sortBy === "rating") {
+      return (
+        (second.providerRating?.averageRating || 0) -
+        (first.providerRating?.averageRating || 0)
+      );
+    }
+
+    if (sortBy === "availability") {
+      const firstAvailable =
+        first.availability?.available === true ? 0 : 1;
+      const secondAvailable =
+        second.availability?.available === true ? 0 : 1;
+
+      return firstAvailable - secondAvailable;
+    }
+
+    return first.price - second.price;
+  });
 
   return (
     <div className="customer-quotations-page">
@@ -344,20 +373,109 @@ function RequestQuotations() {
               </p>
             </div>
 
-            <span className="quotation-sort-label">
+            <label className="quotation-sort-label">
               <Award size={16} />
-              Sorted by price
-            </span>
+              <select
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value)}
+                aria-label="Sort quotations"
+              >
+                <option value="price">Lowest price first</option>
+                <option value="duration">Shortest duration first</option>
+                <option value="rating">Highest rated first</option>
+                <option value="availability">Available first</option>
+              </select>
+            </label>
           </div>
 
+          {sortedQuotations.length > 0 && (
+            <div className="quotation-comparison-table">
+              <div className="quotation-comparison-row quotation-comparison-head">
+                <span>Professional</span>
+                <span>Price</span>
+                <span>Duration</span>
+                <span>Rating</span>
+                <span>Availability</span>
+              </div>
+
+              {sortedQuotations.map((quotation) => {
+                const isAvailable =
+                  quotation.availability?.available === true;
+                const isPending = quotation.status === "pending";
+                const averageRating =
+                  Number(quotation.providerRating?.averageRating || 0);
+                const reviewCount =
+                  Number(quotation.providerRating?.reviewCount || 0);
+
+                return (
+                  <div
+                    className="quotation-comparison-row"
+                    key={`comparison-${quotation._id}`}
+                  >
+                    <strong>
+                      {quotation.provider?.name || "Service Professional"}
+                    </strong>
+                    <span>{formatPrice(quotation.price)}</span>
+                    <span>
+                      {formatDuration(
+                        quotation.estimatedDurationMinutes
+                      )}
+                    </span>
+                    <span className="comparison-rating">
+                      <Star size={13} fill="currentColor" />
+                      {reviewCount > 0
+                        ? `${averageRating.toFixed(1)} (${reviewCount})`
+                        : "No reviews"}
+                    </span>
+                    <span
+                      className={
+                        isAvailable
+                          ? "comparison-available"
+                          : "comparison-unavailable"
+                      }
+                    >
+                      {isAvailable ? "Available" : "Unavailable"}
+                    </span>
+
+                    {isPending && isAvailable && (
+                      <button
+                        type="button"
+                        className="quotation-comparison-hire"
+                        onClick={() => handleAccept(quotation)}
+                        disabled={acceptingId !== null}
+                      >
+                        Hire
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           <div className="quotations-list">
-            {quotations.map((quotation, index) => {
+            {sortedQuotations.map((quotation, index) => {
               const isAccepted = quotation.status === "accepted";
               const isPending = quotation.status === "pending";
               const isHiring = acceptingId === quotation._id;
+              const isAvailable = quotation.availability?.available === true;
 
               const providerName =
                 quotation.provider?.name || "Service Professional";
+              const experienceYears =
+                Number(quotation.provider?.experienceYears || 0);
+              const providerSkills =
+                Array.isArray(quotation.provider?.skills)
+                  ? quotation.provider.skills.slice(0, 3)
+                  : [];
+              const portfolioImages =
+                Array.isArray(quotation.provider?.portfolioImages)
+                  ? quotation.provider.portfolioImages.slice(0, 4)
+                  : [];
+              const averageRating =
+                Number(quotation.providerRating?.averageRating || 0);
+              const reviewCount =
+                Number(quotation.providerRating?.reviewCount || 0);
 
               return (
                 <article
@@ -382,7 +500,26 @@ function RequestQuotations() {
                         <h3>{providerName}</h3>
 
                         <span className="quotation-provider-subtitle">
-                          Service Professional
+                          {experienceYears > 0
+                            ? `${experienceYears} ${
+                                experienceYears === 1 ? "year" : "years"
+                              } of experience`
+                            : "Experience not provided"}
+                        </span>
+
+                        {providerSkills.length > 0 && (
+                          <span className="quotation-provider-skills">
+                            {providerSkills.join(" · ")}
+                          </span>
+                        )}
+
+                        <span className="quotation-provider-rating">
+                          <Star size={12} fill="currentColor" />
+                          {reviewCount > 0
+                            ? `${averageRating.toFixed(1)} (${reviewCount} ${
+                                reviewCount === 1 ? "review" : "reviews"
+                              })`
+                            : "No reviews yet"}
                         </span>
                       </div>
                     </div>
@@ -424,6 +561,39 @@ function RequestQuotations() {
                         </strong>
                       </div>
                     </div>
+
+                    <div className="quotation-detail">
+                      <div
+                        className={`quotation-detail-icon ${
+                          isAvailable
+                            ? "quotation-availability-available"
+                            : "quotation-availability-conflict"
+                        }`}
+                      >
+                        <CalendarDays size={21} />
+                      </div>
+
+                      <div>
+                        <span>Requested time</span>
+                        <strong
+                          className={
+                            isAvailable
+                              ? "quotation-availability-available"
+                              : "quotation-availability-conflict"
+                          }
+                        >
+                          {isAvailable
+                            ? "Available"
+                            : "Unavailable"}
+                        </strong>
+                        {!isAvailable && (
+                          <small className="quotation-availability-message">
+                            {quotation.availability?.message ||
+                              "Availability has not been confirmed"}
+                          </small>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
                   {/* Proposal */}
@@ -436,6 +606,34 @@ function RequestQuotations() {
 
                     <p>{quotation.proposal}</p>
                   </div>
+
+                  {portfolioImages.length > 0 && (
+                    <div className="quotation-portfolio">
+                      <div className="quotation-proposal-heading">
+                        <Sparkles size={16} />
+                        <span>PORTFOLIO</span>
+                      </div>
+
+                      <div className="quotation-portfolio-grid">
+                        {portfolioImages.map((image, imageIndex) => (
+                          <figure
+                            key={image._id || `${image.imageUrl}-${imageIndex}`}
+                          >
+                            <img
+                              src={image.imageUrl}
+                              alt={
+                                image.caption ||
+                                `${providerName} portfolio work`
+                              }
+                            />
+                            {image.caption && (
+                              <figcaption>{image.caption}</figcaption>
+                            )}
+                          </figure>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Footer */}
 
@@ -456,10 +654,12 @@ function RequestQuotations() {
                       <button
                         className="quotation-hire-button"
                         onClick={() => handleAccept(quotation)}
-                        disabled={acceptingId !== null}
+                        disabled={acceptingId !== null || !isAvailable}
                       >
                         {isHiring ? (
                           "Processing your booking..."
+                        ) : !isAvailable ? (
+                          "Unavailable for This Time"
                         ) : (
                           <>
                             Hire this Professional
