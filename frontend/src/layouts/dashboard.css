@@ -6829,3 +6829,15 @@
     grid-column: auto;
   }
 }
+
+/* Links to Find Professionals (Omor, Module 1) */
+.customer-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.customer-welcome-actions .profile-secondary-button {
+  text-decoration: none;
+}

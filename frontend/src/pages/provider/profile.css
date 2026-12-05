@@ -231,3 +231,17 @@
   color: #b42318;
   cursor: pointer;
 }
+.pp-public-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: #159a91;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pp-public-link:hover {
+  text-decoration: underline;
+}
