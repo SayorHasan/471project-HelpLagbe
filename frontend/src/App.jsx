@@ -21,6 +21,9 @@ import MyRequests from "./pages/customer/MyRequests";
 import CustomerProfile from "./pages/customer/Profile";
 import ProviderProfile from "./pages/provider/Profile";
 import BookingDetails from "./pages/booking/BookingDetails";
+import FindProfessionals from "./pages/customer/FindProfessionals";
+import ProfessionalProfile from "./pages/ProfessionalProfile";
+import Workspace from "./pages/booking/Workspace";
  
  
 function NotFound() {
@@ -35,6 +38,9 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/professionals" element={<FindProfessionals />} />
+        <Route path="/professionals/:id" element={<ProfessionalProfile />} />
+        <Route path="/workspace/:bookingId" element={<Workspace />} />
  
         {/* Customer routes */}
         <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
