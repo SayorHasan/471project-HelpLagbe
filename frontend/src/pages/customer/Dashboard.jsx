@@ -12,6 +12,7 @@ import {
   Snowflake,
   ArrowUpRight,
   XCircle,
+  Search,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
@@ -109,13 +110,19 @@ function CustomerDashboard() {
           </p>
         </div>
 
-        <Link
-          to="/customer/requests/new"
-          className="customer-primary-button"
-        >
-          <Plus size={18} />
-          Find a Service
-        </Link>
+        <div className="customer-welcome-actions">
+          <Link to="/professionals" className="profile-secondary-button">
+            <Search size={18} />
+            Find a professional
+          </Link>
+          <Link
+            to="/customer/requests/new"
+            className="customer-primary-button"
+          >
+            <Plus size={18} />
+            Find a Service
+          </Link>
+        </div>
       </section>
 
       <section className="customer-services" id="available-services">

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   BriefcaseBusiness,
   Camera,
+  ExternalLink,
   Image,
   Plus,
   Save,
@@ -240,6 +242,12 @@ function ProviderProfile() {
           <span className={`pp-badge ${profile.providerVerification}`}>
             Verification: {profile.providerVerification}
           </span>
+          {profile.providerVerification === "approved" && (
+            <Link to={`/professionals/${profile._id}`} className="pp-public-link">
+              <ExternalLink size={15} />
+              View my public profile
+            </Link>
+          )}
         </div>
       </section>
  

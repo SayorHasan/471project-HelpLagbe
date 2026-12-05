@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   CalendarDays,
   Mail,
   Pencil,
   Phone,
   Save,
+  Search,
   ShieldCheck,
   UserRound,
   X,
@@ -171,16 +173,22 @@ function Profile() {
           <h1>My Profile</h1>
           <p>View and update the contact details on your account.</p>
         </div>
-        {!editing && profile && (
-          <button
-            type="button"
-            className="customer-primary-button"
-            onClick={handleEdit}
-          >
-            <Pencil size={16} />
-            Edit Profile
-          </button>
-        )}
+        <div className="customer-welcome-actions">
+          <Link to="/professionals" className="profile-secondary-button">
+            <Search size={16} />
+            Find a professional
+          </Link>
+          {!editing && profile && (
+            <button
+              type="button"
+              className="customer-primary-button"
+              onClick={handleEdit}
+            >
+              <Pencil size={16} />
+              Edit Profile
+            </button>
+          )}
+        </div>
       </section>
 
       {error && <div className="customer-profile-message profile-error" role="alert">{error}</div>}
