@@ -245,3 +245,37 @@
 .pp-public-link:hover {
   text-decoration: underline;
 }
+
+.pp-reviews {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pp-rating-summary {
+  color: #a56b12;
+  font-size: 14px;
+}
+
+.pp-review {
+  border-top: 1px solid #edf1f5;
+  padding-top: 10px;
+}
+
+.pp-review-star {
+  color: #cbd5e1;
+}
+
+.pp-review-star-active {
+  color: #d97706;
+}
+
+.pp-review p {
+  margin: 5px 0;
+  color: #52677b;
+  font-size: 13px;
+}
+
+.pp-review small {
+  color: #8792a2;
+}

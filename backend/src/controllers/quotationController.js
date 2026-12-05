@@ -1,6 +1,10 @@
 
 import ServiceRequest from "../models/ServiceRequest.js";
 import Quotation from "../models/Quotation.js";
+import Availability from "../models/Availability.js";
+import Booking from "../models/Booking.js";
+import Review from "../models/Review.js";
+import checkProviderAvailability from "../utils/checkProviderAvailability.js";
 
 // Provider submits a quotation for an open service request
 export const createQuotation = async (req, res) => {
@@ -113,13 +117,86 @@ export const getRequestQuotations = async (req, res) => {
       request: requestId,
       status: { $in: ["pending", "accepted", "closed"] },
     })
-      .populate("provider", "name")
+      .populate(
+        "provider",
+        "name experienceYears skills serviceAreas portfolioImages"
+      )
       .sort({ price: 1, createdAt: 1 });
+
+    const startTime = new Date(serviceRequest.preferredStart);
+
+    const quotationResults = await Promise.all(
+      quotations.map(async (quotation) => {
+        const endTime = new Date(
+          startTime.getTime() +
+            quotation.estimatedDurationMinutes * 60 * 1000
+        );
+
+        let availability = null;
+
+        if (quotation.provider?._id) {
+          availability = await Availability.findOne({
+            provider: quotation.provider._id,
+          });
+        }
+
+        let availabilityCheck = checkProviderAvailability(
+          availability,
+          startTime,
+          endTime
+        );
+
+        if (availabilityCheck.available) {
+          const conflictingBooking = await Booking.findOne({
+            provider: quotation.provider._id,
+            status: { $in: ["confirmed", "in-progress"] },
+            startTime: { $lt: endTime },
+            endTime: { $gt: startTime },
+          });
+
+          if (conflictingBooking) {
+            availabilityCheck = {
+              available: false,
+              message:
+                "Provider already has a booking during this time.",
+            };
+          }
+        }
+
+        let providerRating = {
+          averageRating: 0,
+          reviewCount: 0,
+        };
+
+        if (quotation.provider?._id) {
+          const ratingResult = await Review.aggregate([
+            { $match: { provider: quotation.provider._id } },
+            {
+              $group: {
+                _id: null,
+                averageRating: { $avg: "$rating" },
+                reviewCount: { $sum: 1 },
+              },
+            },
+          ]);
+
+          if (ratingResult[0]) {
+            providerRating = ratingResult[0];
+          }
+        }
+
+        return {
+          ...quotation.toObject(),
+          availability: availabilityCheck,
+          providerRating,
+        };
+      })
+    );
 
     return res.status(200).json({
       success: true,
-      count: quotations.length,
-      quotations,
+      count: quotationResults.length,
+      quotations: quotationResults,
     });
   } catch (error) {
     console.error("Get request quotations error:", error);

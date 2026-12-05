@@ -6,6 +6,7 @@ import Quotation from "../models/Quotation.js";
 import ServiceRequest from "../models/ServiceRequest.js";
 import Availability from "../models/Availability.js";
 import User from "../models/User.js";
+import Review from "../models/Review.js";
 
 import checkProviderAvailability from "../utils/checkProviderAvailability.js";
 
@@ -363,9 +364,16 @@ export const getBookingById = async (req, res) => {
       });
     }
 
+    const review = await Review.findOne({
+      booking: booking._id,
+    }).select("rating comment createdAt");
+
     return res.status(200).json({
       success: true,
-      booking,
+      booking: {
+        ...booking.toObject(),
+        review,
+      },
     });
   } catch (error) {
     console.error("Get booking error:", error);
