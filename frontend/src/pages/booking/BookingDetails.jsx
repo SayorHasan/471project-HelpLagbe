@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MessageCircle } from "lucide-react";
  
 import { getBookingById } from "../../services/bookingService";
 import { useAuth } from "../../context/AuthContext";
@@ -88,9 +88,16 @@ function BookingDetails() {
           <small>Booking ID: {booking._id}</small>
         </div>
  
-        <span className={`bd-status bd-status-${booking.status}`}>
-          {statusLabels[booking.status] || booking.status}
-        </span>
+        <div className="bd-header-actions">
+          <span className={`bd-status bd-status-${booking.status}`}>
+            {statusLabels[booking.status] || booking.status}
+          </span>
+          {["confirmed", "in-progress"].includes(booking.status) && (
+            <Link to={`/workspace/${booking._id}`} className="bd-workspace-button">
+              <MessageCircle size={15} /> Open Workspace
+            </Link>
+          )}
+        </div>
       </div>
  
       <section className="bd-section">
