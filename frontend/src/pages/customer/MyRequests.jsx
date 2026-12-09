@@ -21,6 +21,8 @@ import {
   getMyServiceRequests,
 } from "../../services/serviceRequestService";
 import { getRequestQuotations } from "../../services/quotationService";
+import JobProgressTracker from "../../components/common/JobProgressTracker";
+import { getImageLink } from "../../services/profileService";
 
 const loadCustomerRequests = async () => {
   const data = await getMyServiceRequests();
@@ -28,14 +30,32 @@ const loadCustomerRequests = async () => {
   return Promise.all(
     serviceRequests.map(async (request) => {
       if (request.status !== "active") {
-        return { ...request, quotationCount: null };
+        const bookingStatus = request.booking?.status;
+        return {
+          ...request,
+          progressStatus:
+            request.progressStatus ||
+            (request.status === "cancelled"
+              ? "cancelled"
+              : bookingStatus === "completed" ||
+                  bookingStatus === "in-progress"
+                ? bookingStatus
+                : "booked"),
+          quotationCount: null,
+        };
       }
       try {
         const quotationData = await getRequestQuotations(request._id);
         const quotations = Array.isArray(quotationData)
           ? quotationData
           : quotationData.quotations || [];
-        return { ...request, quotationCount: quotations.length };
+        return {
+          ...request,
+          progressStatus:
+            request.progressStatus ||
+            (quotations.length ? "quotation-received" : "requested"),
+          quotationCount: quotations.length,
+        };
       } catch {
         return { ...request, quotationCount: null };
       }
@@ -245,16 +265,20 @@ function MyRequests() {
                         <div className="request-reference-images">
                           {request.referenceImages.map((image, index) => (
                             <a
-                              href={image}
+                              href={getImageLink(image)}
                               target="_blank"
                               rel="noreferrer"
                               key={`${request._id}-image-${index}`}
                             >
-                              <img src={image} alt={`Reference ${index + 1} for ${request.requestId}`} loading="lazy" />
+                              <img src={getImageLink(image)} alt={`Reference ${index + 1} for ${request.requestId}`} loading="lazy" />
                             </a>
                           ))}
                         </div>
                       )}
+                      <JobProgressTracker
+                        status={request.progressStatus || request.status}
+                        history={request.statusHistory || []}
+                      />
                     </div>
                     <div className="request-card-actions">
                       {isActive && (

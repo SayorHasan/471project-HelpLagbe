@@ -1,53 +1,89 @@
-import fs from "fs";
-import path from "path";
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
 import multer from "multer";
 
-const uploadFolder = path.join(process.cwd(), "uploads", "profile");
-
-fs.mkdirSync(uploadFolder, { recursive: true });
-
-const storage = multer.diskStorage({
-  destination: (req, file, callback) => {
-    callback(null, uploadFolder);
-  },
-
-  filename: (req, file, callback) => {
-    const extension = path.extname(file.originalname).toLowerCase();
-    const fileName = `${req.user._id}-${Date.now()}${extension}`;
-    callback(null, fileName);
-  },
-});
-
-const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-
-const fileFilter = (req, file, callback) => {
-  if (allowedTypes.includes(file.mimetype)) {
-    callback(null, true);
-  } else {
-    callback(new Error("Only JPG, PNG, or WEBP images are allowed."));
-  }
+const imageExtensions = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
 };
 
-const upload = multer({
-  storage,
-  fileFilter,
-  limits: { fileSize: 2 * 1024 * 1024 },
-});
+const createImageUpload = (folder, fileSize, fileCount) => {
+  const uploadFolder = path.resolve(process.cwd(), "uploads", folder);
+  fs.mkdirSync(uploadFolder, { recursive: true });
 
-export const uploadSingleImage = (req, res, next) => {
-  upload.single("image")(req, res, (error) => {
-    if (error) {
-      const message =
-        error.code === "LIMIT_FILE_SIZE"
-          ? "Image must be 2 MB or smaller."
-          : error.message;
+  return multer({
+    storage: multer.diskStorage({
+      destination: (_req, _file, callback) => callback(null, uploadFolder),
+      filename: (_req, file, callback) => {
+        callback(
+          null,
+          `${crypto.randomUUID()}${imageExtensions[file.mimetype]}`
+        );
+      },
+    }),
+    limits: { fileSize, files: fileCount },
+    fileFilter: (_req, file, callback) => {
+      if (imageExtensions[file.mimetype]) {
+        callback(null, true);
+      } else {
+        callback(new Error("Only JPG, PNG, or WEBP images are allowed."));
+      }
+    },
+  });
+};
 
-      return res.status(400).json({
-        success: false,
-        message,
-      });
+const profileUpload = createImageUpload("profile", 2 * 1024 * 1024, 1);
+const requestUpload = createImageUpload("requests", 1024 * 1024, 5);
+const evidenceUpload = createImageUpload("evidence", 5 * 1024 * 1024, 10);
+
+const handleUpload = (upload, sizeMessage) => (req, res, next) => {
+  upload(req, res, (error) => {
+    if (!error) {
+      next();
+      return;
     }
 
-    next();
+    const message =
+      error.code === "LIMIT_FILE_SIZE"
+        ? sizeMessage
+        : error.code === "LIMIT_FILE_COUNT"
+          ? "Too many images were selected."
+          : error.code === "LIMIT_UNEXPECTED_FILE"
+            ? "Unexpected image field or too many images."
+            : error.message;
+
+    return res.status(400).json({ success: false, message });
   });
+};
+
+export const uploadSingleImage = handleUpload(
+  profileUpload.single("image"),
+  "Image must be 2 MB or smaller."
+);
+export const uploadReferenceImages = handleUpload(
+  requestUpload.array("referenceImages", 5),
+  "Each reference image must be 1 MB or smaller."
+);
+export const uploadWorkEvidence = handleUpload(
+  evidenceUpload.fields([
+    { name: "beforeImages", maxCount: 5 },
+    { name: "afterImages", maxCount: 5 },
+  ]),
+  "Each evidence image must be 5 MB or smaller."
+);
+
+export const removeUploadedFiles = async (files = []) => {
+  await Promise.all(
+    files.map(async (file) => {
+      try {
+        await fs.promises.unlink(file.path);
+      } catch (error) {
+        if (error.code !== "ENOENT") {
+          console.error("Failed to remove uploaded image:", error);
+        }
+      }
+    })
+  );
 };
