@@ -7,8 +7,63 @@ import ServiceRequest from "../models/ServiceRequest.js";
 import Availability from "../models/Availability.js";
 import User from "../models/User.js";
 import Review from "../models/Review.js";
+import { removeUploadedFiles } from "../middleware/uploadMiddleware.js";
 
 import checkProviderAvailability from "../utils/checkProviderAvailability.js";
+
+const createInitialHistory = (serviceRequest, quotation, booking) => {
+  const requestedAt =
+    serviceRequest?.createdAt || booking.createdAt || new Date();
+  const quotationAt =
+    quotation?.createdAt || booking.createdAt || requestedAt;
+
+  return [
+    {
+      status: "requested",
+      changedAt: requestedAt,
+      changedBy: serviceRequest?.customer || booking.customer,
+    },
+    {
+      status: "quotation-received",
+      changedAt: quotationAt,
+      changedBy: quotation?.provider || booking.provider,
+    },
+    {
+      status: "booked",
+      changedAt: booking.createdAt || quotationAt,
+      changedBy: serviceRequest?.customer || booking.customer,
+    },
+  ];
+};
+
+const getBookingHistory = (booking) => {
+  if (booking.statusHistory?.length) return booking.statusHistory;
+
+  const history = createInitialHistory(
+    booking.request,
+    booking.quotation,
+    booking
+  );
+  if (booking.status === "in-progress") {
+    history.push({
+      status: "in-progress",
+      changedAt: booking.updatedAt || booking.createdAt,
+      changedBy: booking.provider,
+    });
+  } else if (booking.status === "completed" || booking.status === "cancelled") {
+    history.push({
+      status: booking.status,
+      changedAt:
+        (booking.status === "cancelled" && booking.cancelledAt) ||
+        booking.updatedAt ||
+        booking.createdAt,
+      changedBy:
+        (booking.status === "cancelled" && booking.cancelledBy) ||
+        booking.provider,
+    });
+  }
+  return history;
+};
 
 // Customer accepts a quotation and creates a booking
 export const acceptQuotation = async (req, res) => {
@@ -158,6 +213,21 @@ export const acceptQuotation = async (req, res) => {
         throw error;
       }
 
+      const bookedAt = new Date();
+      const bookedEvent = {
+        status: "booked",
+        changedAt: bookedAt,
+        changedBy: req.user._id,
+      };
+      const previousHistory = serviceRequest.statusHistory?.length
+        ? serviceRequest.statusHistory
+        : quotation.statusHistory?.length
+          ? quotation.statusHistory
+          : createInitialHistory(serviceRequest, quotation, {
+              createdAt: bookedAt,
+            }).slice(0, 2);
+      const statusHistory = [...previousHistory, bookedEvent];
+
       // Create the booking
       const createdBookings = await Booking.create(
         [
@@ -174,6 +244,8 @@ export const acceptQuotation = async (req, res) => {
             jobDescription: serviceRequest.description,
             serviceAddress: serviceRequest.address,
             serviceArea: serviceRequest.area || "",
+            progressStatus: "booked",
+            statusHistory,
           },
         ],
         { session }
@@ -188,7 +260,11 @@ export const acceptQuotation = async (req, res) => {
           status: "pending",
         },
         {
-          $set: { status: "accepted" },
+          $set: {
+            status: "accepted",
+            progressStatus: "booked",
+            statusHistory,
+          },
         },
         { session }
       );
@@ -209,7 +285,11 @@ export const acceptQuotation = async (req, res) => {
           status: "pending",
         },
         {
-          $set: { status: "closed" },
+          $set: {
+            status: "closed",
+            progressStatus: "booked",
+            statusHistory,
+          },
         },
         { session }
       );
@@ -223,6 +303,8 @@ export const acceptQuotation = async (req, res) => {
         {
           $set: {
             status: "hired",
+            progressStatus: "booked",
+            statusHistory,
             hiredQuotation: quotation._id,
             booking: booking._id,
           },
@@ -274,7 +356,7 @@ export const getCustomerBookings = async (req, res) => {
       .populate("provider", "name email phone")
       .populate(
         "request",
-        "title category description address preferredStart estimatedDurationMinutes"
+        "title category description address preferredStart estimatedDurationMinutes referenceImages progressStatus statusHistory createdAt"
       )
       .populate("quotation", "price estimatedDurationMinutes proposal")
       .sort({ startTime: 1 });
@@ -303,7 +385,7 @@ export const getProviderBookings = async (req, res) => {
       .populate("customer", "name email phone")
       .populate(
         "request",
-        "title category description address preferredStart estimatedDurationMinutes"
+        "title category description address preferredStart estimatedDurationMinutes referenceImages progressStatus statusHistory"
       )
       .populate("quotation", "price estimatedDurationMinutes proposal")
       .sort({ startTime: 1 });
@@ -340,9 +422,9 @@ export const getBookingById = async (req, res) => {
       .populate("provider", "name email phone")
       .populate(
         "request",
-        "requestId title category description address area preferredStart estimatedDurationMinutes"
+        "requestId title category description address area preferredStart estimatedDurationMinutes referenceImages progressStatus statusHistory createdAt"
       )
-      .populate("quotation", "price estimatedDurationMinutes proposal")
+      .populate("quotation", "price estimatedDurationMinutes proposal createdAt provider")
       .populate("cancelledBy", "name role");
 
     if (!booking) {
@@ -372,6 +454,7 @@ export const getBookingById = async (req, res) => {
       success: true,
       booking: {
         ...booking.toObject(),
+        statusHistory: getBookingHistory(booking),
         review,
       },
     });
@@ -387,6 +470,7 @@ export const getBookingById = async (req, res) => {
 
 // Update booking status
 export const updateBookingStatus = async (req, res) => {
+  const session = await mongoose.startSession();
   try {
     const { bookingId } = req.params;
     const { status, cancellationReason } = req.body;
@@ -398,8 +482,195 @@ export const updateBookingStatus = async (req, res) => {
       });
     }
 
-    const booking = await Booking.findById(bookingId);
+    if (!["in-progress", "completed", "cancelled"].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid booking status.",
+      });
+    }
 
+    if (
+      status === "cancelled" &&
+      (typeof cancellationReason !== "string" ||
+        !cancellationReason.trim() ||
+        cancellationReason.trim().length > 500)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          typeof cancellationReason === "string" &&
+          cancellationReason.trim().length > 500
+            ? "Cancellation reason cannot exceed 500 characters."
+            : "A cancellation reason is required.",
+      });
+    }
+
+    let updatedBooking;
+    await session.withTransaction(async () => {
+      const booking = await Booking.findById(bookingId).session(session);
+      if (!booking) {
+        const error = new Error("Booking not found.");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      const isCustomer =
+        req.user.role === "customer" &&
+        booking.customer.toString() === req.user._id.toString();
+      const isProvider =
+        req.user.role === "provider" &&
+        booking.provider.toString() === req.user._id.toString();
+
+      if (!isCustomer && !isProvider) {
+        const error = new Error(
+          "You are not authorized to update this booking."
+        );
+        error.statusCode = 403;
+        throw error;
+      }
+
+      if (isCustomer && status !== "cancelled") {
+        const error = new Error("Customers can only cancel bookings.");
+        error.statusCode = 403;
+        throw error;
+      }
+
+      if (["completed", "cancelled"].includes(booking.status)) {
+        const error = new Error("Completed or cancelled jobs cannot be changed.");
+        error.statusCode = 400;
+        throw error;
+      }
+
+      if (status === "in-progress") {
+        if (!isProvider || booking.status !== "confirmed") {
+          const error = new Error(
+            "Only the assigned provider can start a booked job."
+          );
+          error.statusCode = 400;
+          throw error;
+        }
+        if (new Date() < booking.startTime) {
+          const error = new Error(
+            "You cannot start this booking before its scheduled time."
+          );
+          error.statusCode = 400;
+          throw error;
+        }
+      } else if (status === "completed") {
+        if (!isProvider || booking.status !== "in-progress") {
+          const error = new Error(
+            "Only the assigned provider can complete an in-progress job."
+          );
+          error.statusCode = 400;
+          throw error;
+        }
+      } else if (!["confirmed", "in-progress"].includes(booking.status)) {
+        const error = new Error(
+          "Only booked or in-progress jobs can be cancelled."
+        );
+        error.statusCode = 400;
+        throw error;
+      }
+
+      const serviceRequest = await ServiceRequest.findById(
+        booking.request
+      ).session(session);
+      const quotation = await Quotation.findById(booking.quotation).session(
+        session
+      );
+      if (!booking.statusHistory.length) {
+        booking.statusHistory = serviceRequest?.statusHistory?.length
+          ? serviceRequest.statusHistory
+          : createInitialHistory(serviceRequest, quotation, booking);
+      }
+
+      const changedAt = new Date();
+      booking.status = status;
+      booking.progressStatus = status;
+      booking.statusHistory.push({
+        status,
+        changedAt,
+        changedBy: req.user._id,
+      });
+
+      if (status === "cancelled") {
+        booking.cancellationReason = cancellationReason.trim();
+        booking.cancelledBy = req.user._id;
+        booking.cancelledAt = changedAt;
+      }
+
+      await booking.save({ session });
+
+      if (serviceRequest) {
+        serviceRequest.progressStatus = status;
+        serviceRequest.statusHistory = booking.statusHistory;
+        if (status === "cancelled") {
+          serviceRequest.status = "cancelled";
+          serviceRequest.cancellationReason = booking.cancellationReason;
+          serviceRequest.cancelledBy = req.user._id;
+          serviceRequest.cancelledAt = changedAt;
+        }
+        await serviceRequest.save({ session });
+      }
+
+      await Quotation.updateMany(
+        { request: booking.request },
+        {
+          $set: {
+            progressStatus: status,
+            statusHistory: booking.statusHistory,
+          },
+        },
+        { session }
+      );
+
+      updatedBooking = booking;
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `Booking status updated to ${status}.`,
+      booking: updatedBooking,
+    });
+  } catch (error) {
+    if (!error.statusCode) {
+      console.error("Update booking status error:", error);
+    }
+
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.statusCode
+        ? error.message
+        : "Failed to update booking status.",
+    });
+  } finally {
+    await session.endSession();
+  }
+};
+
+export const uploadBookingEvidence = async (req, res) => {
+  const uploadedFiles = Object.values(req.files || {}).flat();
+  let keepUploadedFiles = false;
+
+  try {
+    const { bookingId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(bookingId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid booking ID.",
+      });
+    }
+
+    const beforeFiles = req.files?.beforeImages || [];
+    const afterFiles = req.files?.afterImages || [];
+    if (!beforeFiles.length && !afterFiles.length) {
+      return res.status(400).json({
+        success: false,
+        message: "Choose at least one before or after image.",
+      });
+    }
+
+    const booking = await Booking.findById(bookingId);
     if (!booking) {
       return res.status(404).json({
         success: false,
@@ -407,102 +678,61 @@ export const updateBookingStatus = async (req, res) => {
       });
     }
 
-    const isCustomer =
-      req.user.role === "customer" &&
-      booking.customer.toString() === req.user._id.toString();
-
-    const isProvider =
-      req.user.role === "provider" &&
-      booking.provider.toString() === req.user._id.toString();
-
-    if (!isCustomer && !isProvider) {
+    if (
+      req.user.role !== "provider" ||
+      booking.provider.toString() !== req.user._id.toString()
+    ) {
       return res.status(403).json({
         success: false,
-        message: "You are not authorized to update this booking.",
+        message: "Only the assigned provider can upload work evidence.",
       });
     }
 
-    // Customer can only cancel a confirmed booking.
-    if (isCustomer) {
-      if (status !== "cancelled") {
-        return res.status(403).json({
-          success: false,
-          message: "Customers can only cancel bookings.",
-        });
-      }
-    }
-
-    // Validate allowed status transitions.
-    if (status === "in-progress") {
-  if (!isProvider || booking.status !== "confirmed") {
-    return res.status(400).json({
-      success: false,
-      message: "Only the assigned provider can start a confirmed booking.",
-    });
-  }
-
-  if (new Date() < booking.startTime) {
-    return res.status(400).json({
-      success: false,
-      message: "You cannot start this booking before its scheduled time.",
-    });
-  }
-    } else if (status === "completed") {
-      if (!isProvider || booking.status !== "in-progress") {
-        return res.status(400).json({
-          success: false,
-          message: "Only the assigned provider can complete an in-progress booking.",
-        });
-      }
-    } else if (status === "cancelled") {
-      if (booking.status !== "confirmed") {
-        return res.status(400).json({
-          success: false,
-          message: "Only confirmed bookings can be cancelled.",
-        });
-      }
-
-      if (
-        typeof cancellationReason !== "string" ||
-        !cancellationReason.trim()
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "A cancellation reason is required.",
-        });
-      }
-
-      if (cancellationReason.trim().length > 500) {
-        return res.status(400).json({
-          success: false,
-          message: "Cancellation reason cannot exceed 500 characters.",
-        });
-      }
-
-      booking.cancellationReason = cancellationReason.trim();
-      booking.cancelledBy = req.user._id;
-      booking.cancelledAt = new Date();
-    } else {
+    if (["completed", "cancelled"].includes(booking.status)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid booking status.",
+        message: "Evidence cannot be changed after the job is closed.",
       });
     }
 
-    booking.status = status;
+    if (
+      booking.beforeImages.length + beforeFiles.length > 5 ||
+      booking.afterImages.length + afterFiles.length > 5
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "A maximum of 5 before and 5 after images is allowed.",
+      });
+    }
+
+    if (afterFiles.length && booking.status !== "in-progress") {
+      return res.status(400).json({
+        success: false,
+        message: "After photos can only be uploaded while work is in progress.",
+      });
+    }
+
+    booking.beforeImages.push(
+      ...beforeFiles.map((file) => `/uploads/evidence/${file.filename}`)
+    );
+    booking.afterImages.push(
+      ...afterFiles.map((file) => `/uploads/evidence/${file.filename}`)
+    );
     await booking.save();
+    keepUploadedFiles = true;
 
     return res.status(200).json({
       success: true,
-      message: `Booking status updated to ${status}.`,
+      message: "Work evidence uploaded successfully.",
       booking,
     });
   } catch (error) {
-    console.error("Update booking status error:", error);
-
+    console.error("Upload booking evidence error:", error);
     return res.status(500).json({
       success: false,
-      message: "Failed to update booking status.",
+      message: "Failed to upload work evidence.",
     });
+  } finally {
+    if (!keepUploadedFiles) await removeUploadedFiles(uploadedFiles);
   }
 };

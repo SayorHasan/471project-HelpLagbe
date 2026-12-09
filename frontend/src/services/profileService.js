@@ -14,6 +14,13 @@ export const SERVER_URL = "http://localhost:3000";
 
 export const getImageLink = (imageUrl) => {
   if (!imageUrl) return "";
+  if (
+    imageUrl.startsWith("http://") ||
+    imageUrl.startsWith("https://") ||
+    imageUrl.startsWith("data:")
+  ) {
+    return imageUrl;
+  }
   return `${SERVER_URL}${imageUrl}`;
 };
 

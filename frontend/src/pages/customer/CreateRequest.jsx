@@ -23,6 +23,7 @@ import {
   serviceRequestCategories,
 } from "../../services/serviceCatalog";
 import { SERVICE_AREAS } from "../../constants/serviceOptions";
+import { getImageLink } from "../../services/profileService";
  
 const getMinDateTime = () => {
   const now = new Date();
@@ -35,14 +36,6 @@ const toLocalDateTime = (date) => {
   value.setMinutes(value.getMinutes() - value.getTimezoneOffset());
   return value.toISOString().slice(0, 16);
 };
- 
-const readImageFile = (file) =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error(`Unable to read ${file.name}.`));
-    reader.readAsDataURL(file);
-  });
  
 const emptyForm = (service) => ({
   title: service?.name || "",
@@ -70,6 +63,7 @@ function CreateRequest() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [imageError, setImageError] = useState("");
+  const [referenceFiles, setReferenceFiles] = useState([]);
  
   useEffect(() => {
     if (!requestId) return undefined;
@@ -98,6 +92,7 @@ function CreateRequest() {
           budget: request.budget == null ? "" : String(request.budget),
           referenceImages: request.referenceImages || [],
         });
+        setReferenceFiles([]);
       })
       .catch((requestError) => {
         if (active) {
@@ -130,17 +125,17 @@ function CreateRequest() {
     });
   };
  
-  const handleReferenceFiles = async (event) => {
+  const handleReferenceFiles = (event) => {
     const input = event.currentTarget;
     const files = Array.from(input.files || []);
     setImageError("");
-    if (formData.referenceImages.length + files.length > 5) {
+    if (formData.referenceImages.filter(Boolean).length + referenceFiles.length + files.length > 5) {
       setImageError("You can attach a maximum of 5 reference images.");
       input.value = "";
       return;
     }
  
-    const acceptedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    const acceptedTypes = ["image/jpeg", "image/png", "image/webp"];
     const invalidFile = files.find(
       (file) =>
         !acceptedTypes.includes(file.type) ||
@@ -149,23 +144,14 @@ function CreateRequest() {
     );
     if (invalidFile) {
       setImageError(
-        "Choose JPEG, PNG, WebP, or GIF images no larger than 1 MB each."
+        "Choose JPEG, PNG, or WebP images no larger than 1 MB each."
       );
       input.value = "";
       return;
     }
  
-    try {
-      const imageData = await Promise.all(files.map(readImageFile));
-      setFormData((previous) => ({
-        ...previous,
-        referenceImages: [...previous.referenceImages, ...imageData],
-      }));
-    } catch (fileError) {
-      setImageError(fileError.message);
-    } finally {
-      input.value = "";
-    }
+    setReferenceFiles((previous) => [...previous, ...files]);
+    input.value = "";
   };
  
   const handleSubmit = async (event) => {
@@ -198,6 +184,7 @@ function CreateRequest() {
         referenceImages: formData.referenceImages
           .map((image) => image.trim())
           .filter(Boolean),
+        referenceFiles,
       };
       if (formData.budget !== "") {
         requestData.budget = Number(formData.budget);
@@ -395,7 +382,7 @@ function CreateRequest() {
             <section className="request-form-section">
               <div className="request-form-section-title">
                 <span>03</span>
-                <div><h3>Budget &amp; reference images</h3><p>Both are optional. Provide public image links if helpful.</p></div>
+                <div><h3>Budget &amp; reference images</h3><p>Both are optional. Attach photos to help describe the work.</p></div>
               </div>
               <div className="request-form-field">
                 <label htmlFor="budget">Budget (optional)</label>
@@ -415,13 +402,17 @@ function CreateRequest() {
                 <input
                   id="referenceImageFiles"
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  accept="image/jpeg,image/png,image/webp"
                   multiple
                   onChange={handleReferenceFiles}
-                  disabled={formData.referenceImages.length >= 5}
+                  disabled={
+                    formData.referenceImages.filter(Boolean).length +
+                      referenceFiles.length >=
+                    5
+                  }
                 />
                 <span className="request-field-hint">
-                  JPEG, PNG, WebP, or GIF; maximum 1 MB per image.
+                  JPEG, PNG, or WebP; maximum 1 MB per image.
                 </span>
                 <label>Or add public image URLs</label>
                 {formData.referenceImages.map((image, index) => (
@@ -456,11 +447,32 @@ function CreateRequest() {
                     >
                       <X size={16} />
                     </button>
-                    <img src={image} alt={`Reference preview ${index + 1}`} />
+                    <img src={getImageLink(image)} alt={`Reference preview ${index + 1}`} />
+                  </div>
+                ))}
+                {referenceFiles.map((file, index) => (
+                  <div className="reference-image-input" key={`${file.name}-${index}`}>
+                    <input
+                      type="text"
+                      value={file.name}
+                      aria-label={`New reference image ${index + 1}`}
+                      readOnly
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Remove new reference image ${index + 1}`}
+                      onClick={() =>
+                        setReferenceFiles((previous) =>
+                          previous.filter((_, fileIndex) => fileIndex !== index)
+                        )
+                      }
+                    >
+                      <X size={16} />
+                    </button>
                   </div>
                 ))}
                 {imageError && <span className="location-picker-error" role="alert">{imageError}</span>}
-                {formData.referenceImages.length < 5 && (
+                {formData.referenceImages.filter(Boolean).length + referenceFiles.length < 5 && (
                   <button
                     type="button"
                     className="add-reference-image-button"

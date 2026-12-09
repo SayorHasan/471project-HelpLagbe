@@ -213,3 +213,113 @@
   color: #64748b;
   font-size: 13px;
 }
+
+.bd-image-gallery {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  margin-top: 12px;
+}
+
+.bd-image-gallery a {
+  aspect-ratio: 1;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  display: block;
+  overflow: hidden;
+}
+
+.bd-image-gallery img {
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.bd-evidence-columns {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.bd-evidence-group h3 {
+  font-size: 14px;
+  margin: 12px 0 6px;
+}
+
+.bd-job-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.bd-job-actions h2,
+.bd-job-actions .bd-action-error,
+.bd-upload-controls {
+  flex-basis: 100%;
+}
+
+.bd-job-action-button,
+.bd-cancel-job-button {
+  align-items: center;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-weight: 700;
+  gap: 7px;
+  padding: 9px 13px;
+}
+
+.bd-job-action-button {
+  background: #0f766e;
+  color: #fff;
+}
+
+.bd-cancel-job-button {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.bd-job-action-button:disabled,
+.bd-cancel-job-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.bd-upload-controls {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.bd-upload-control {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bd-upload-control label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.bd-upload-control input {
+  max-width: 100%;
+}
+
+.bd-upload-control p {
+  overflow-wrap: anywhere;
+}
+
+.bd-action-error {
+  color: #b91c1c !important;
+}
+
+@media (max-width: 600px) {
+  .bd-evidence-columns,
+  .bd-upload-controls {
+    grid-template-columns: 1fr;
+  }
+}

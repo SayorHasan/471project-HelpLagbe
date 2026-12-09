@@ -1,4 +1,5 @@
 
+import mongoose from "mongoose";
 import ServiceRequest from "../models/ServiceRequest.js";
 import Quotation from "../models/Quotation.js";
 import Availability from "../models/Availability.js";
@@ -62,14 +63,101 @@ export const createQuotation = async (req, res) => {
       });
     }
 
-    // Save the quotation
-    const quotation = await Quotation.create({
-      request: requestId,
-      provider: req.user._id,
-      price,
-      estimatedDurationMinutes,
-      proposal: proposal.trim(),
-    });
+    const session = await mongoose.startSession();
+    let quotation;
+    try {
+      await session.withTransaction(async () => {
+        const currentRequest = await ServiceRequest.findOne({
+          _id: serviceRequest._id,
+          status: "active",
+        }).session(session);
+        if (!currentRequest) {
+          const error = new Error("This service request is no longer available.");
+          error.statusCode = 400;
+          throw error;
+        }
+
+        const requestProgress =
+          currentRequest.progressStatus || "requested";
+        const requestHistory = currentRequest.statusHistory?.length
+          ? currentRequest.statusHistory
+          : [
+              {
+                status: "requested",
+                changedAt: currentRequest.createdAt || new Date(),
+                changedBy: currentRequest.customer,
+              },
+            ];
+        const [createdQuotation] = await Quotation.create(
+          [
+            {
+              request: requestId,
+              provider: req.user._id,
+              price,
+              estimatedDurationMinutes,
+              proposal: proposal.trim(),
+              progressStatus: requestProgress,
+              statusHistory: requestHistory,
+            },
+          ],
+          { session }
+        );
+        quotation = createdQuotation;
+
+        if (requestProgress === "requested") {
+          const changedAt = new Date();
+          const nextHistory = [
+            ...requestHistory,
+            {
+              status: "quotation-received",
+              changedAt,
+              changedBy: req.user._id,
+            },
+          ];
+          const updatedRequest = await ServiceRequest.findOneAndUpdate(
+            {
+              _id: currentRequest._id,
+              status: "active",
+              $or: [
+                { progressStatus: "requested" },
+                { progressStatus: { $exists: false } },
+              ],
+            },
+            {
+              $set: {
+                progressStatus: "quotation-received",
+                statusHistory: nextHistory,
+              },
+            },
+            { new: true, runValidators: true, session }
+          );
+          if (!updatedRequest) {
+            const error = new Error(
+              "The request status changed before the quotation could be submitted."
+            );
+            error.statusCode = 409;
+            throw error;
+          }
+
+          await Quotation.updateMany(
+            { request: currentRequest._id },
+            {
+              $set: {
+                progressStatus: "quotation-received",
+                statusHistory: updatedRequest.statusHistory,
+              },
+            },
+            { session }
+          );
+        }
+
+        quotation = await Quotation.findById(createdQuotation._id).session(
+          session
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
 
     return res.status(201).json({
       success: true,
@@ -87,9 +175,11 @@ export const createQuotation = async (req, res) => {
 
     console.error("Create quotation error:", error);
 
-    return res.status(500).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
-      message: "Failed to submit quotation.",
+      message: error.statusCode
+        ? error.message
+        : "Failed to submit quotation.",
     });
   }
 };
