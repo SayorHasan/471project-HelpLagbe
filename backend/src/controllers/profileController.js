@@ -2,12 +2,9 @@ import fs from "fs";
 import path from "path";
 import mongoose from "mongoose";
 import User from "../models/User.js";
+import { saveImageToDb, deleteImageFromDb } from "../utils/saveImageToDb.js";
 
 const MAX_PORTFOLIO_IMAGES = 10;
-
-const getImageUrl = (file) => {
-  return `/uploads/profile/${file.filename}`;
-};
 
 const deleteImageFile = (imageUrl) => {
   if (!imageUrl || !imageUrl.startsWith("/uploads/profile/")) {
@@ -141,10 +138,11 @@ export const uploadProfilePhoto = async (req, res) => {
     const user = req.user;
     const oldImageUrl = user.profileImage;
 
-    user.profileImage = getImageUrl(req.file);
+    user.profileImage = await saveImageToDb(req.file);
     await user.save();
 
     deleteImageFile(oldImageUrl);
+    await deleteImageFromDb(oldImageUrl);
 
     return res.status(200).json({
       success: true,
@@ -173,7 +171,7 @@ export const addPortfolioImage = async (req, res) => {
     const user = req.user;
 
     if (user.portfolioImages.length >= MAX_PORTFOLIO_IMAGES) {
-      deleteImageFile(getImageUrl(req.file));
+      await fs.promises.unlink(req.file.path).catch(() => {});
 
       return res.status(400).json({
         success: false,
@@ -181,8 +179,10 @@ export const addPortfolioImage = async (req, res) => {
       });
     }
 
+    const imageUrl = await saveImageToDb(req.file);
+
     user.portfolioImages.push({
-      imageUrl: getImageUrl(req.file),
+      imageUrl,
       caption: (req.body?.caption || "").trim(),
     });
 
@@ -195,7 +195,7 @@ export const addPortfolioImage = async (req, res) => {
     });
   } catch (error) {
     if (req.file) {
-      deleteImageFile(getImageUrl(req.file));
+      await fs.promises.unlink(req.file.path).catch(() => {});
     }
 
     if (error.name === "ValidationError") {
@@ -235,6 +235,7 @@ export const deletePortfolioImage = async (req, res) => {
     await user.save();
 
     deleteImageFile(imageUrl);
+    await deleteImageFromDb(imageUrl);
 
     return res.status(200).json({
       success: true,
