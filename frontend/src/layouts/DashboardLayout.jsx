@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Search,
   History,
+  MessageSquareWarning,
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
@@ -24,6 +25,7 @@ const navigation = {
     { label: "My Requests", path: "/customer/requests", icon: ClipboardList },
     { label: "My Bookings", path: "/customer/bookings", icon: BriefcaseBusiness },
     { label: "Service History", path: "/customer/history", icon: History },
+    { label: "Complaints", path: "/customer/complaints", icon: MessageSquareWarning },
     { label: "Find Professionals", path: "/professionals", icon: Search },
     { label: "Messages", path: "/customer/messages", icon: MessageCircle },
     { label: "My Profile", path: "/customer/profile", icon: UserRound },
@@ -35,6 +37,7 @@ provider: [
   { label: "Find Requests", path: "/provider/requests", icon: ClipboardList },
   { label: "My Bookings", path: "/provider/bookings", icon: BriefcaseBusiness },
   { label: "Service History", path: "/provider/history", icon: History },
+  { label: "Complaints", path: "/provider/complaints", icon: MessageSquareWarning },
   { label: "My Schedule", path: "/provider/schedule", icon: CalendarDays },
   { label: "Messages", path: "/provider/messages", icon: MessageCircle },
   { label: "My Profile", path: "/provider/profile", icon: UserRound },
@@ -45,6 +48,7 @@ provider: [
     { label: "Overview", path: "/admin/dashboard", icon: LayoutDashboard },
     { label: "Users", path: "/admin/users", icon: Users },
     { label: "Provider Verification", path: "/admin/providers", icon: ShieldCheck },
+    { label: "Complaints", path: "/admin/complaints", icon: MessageSquareWarning },
     { label: "Categories", path: "/admin/categories", icon: BriefcaseBusiness },
     { label: "Settings", path: "/admin/settings", icon: Settings },
   ],
