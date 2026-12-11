@@ -1,0 +1,254 @@
+import { useEffect, useState } from "react";
+import {
+  CalendarDays,
+  LifeBuoy,
+  MessageSquareWarning,
+  Send,
+  ShieldAlert,
+} from "lucide-react";
+
+import {
+  createComplaint,
+  getMyComplaints,
+} from "../../services/complaintService";
+import { getMyHistory } from "../../services/historyService";
+import { useAuth } from "../../context/AuthContext";
+import {
+  categoryLabels,
+  formatDate,
+  getStatusIcon,
+  statusLabels,
+} from "./complaintHelpers";
+import "./complaints.css";
+
+const emptyForm = {
+  bookingId: "",
+  category: "service",
+  subject: "",
+  description: "",
+};
+
+function MyComplaints() {
+  const { user } = useAuth();
+
+  const [complaints, setComplaints] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [form, setForm] = useState(emptyForm);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const loadComplaints = async () => {
+    const data = await getMyComplaints();
+    setComplaints(data.complaints);
+  };
+
+  useEffect(() => {
+    const loadPage = async () => {
+      try {
+        await loadComplaints();
+        const historyData = await getMyHistory();
+        setBookings([
+          ...historyData.history.ongoing,
+          ...historyData.history.completed,
+          ...historyData.history.cancelled,
+        ]);
+      } catch (err) {
+        setError(err.response?.data?.message || "Could not load complaints.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadPage();
+  }, []);
+
+  const handleChange = (event) => {
+    setForm({ ...form, [event.target.name]: event.target.value });
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (!form.subject.trim() || !form.description.trim()) {
+      setError("Please write a subject and a description.");
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      await createComplaint(form);
+      setSuccess("Your complaint was submitted. An admin will review it soon.");
+      setForm(emptyForm);
+      await loadComplaints();
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not submit complaint.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const otherPartyName = (booking) =>
+    user.role === "provider" ? booking.customer?.name : booking.provider?.name;
+
+  const openCount = complaints.filter(
+    (complaint) => complaint.status === "open" || complaint.status === "in-review"
+  ).length;
+  const closedCount = complaints.length - openCount;
+
+  return (
+    <div className="cp-page">
+      <section className="cp-hero">
+        <div>
+          <span className="cp-eyebrow">Help & Support</span>
+          <h1>Complaints</h1>
+          <p>
+            Had a problem with a service, a cancellation or someone's behaviour?
+            Tell us and track what happens next.
+          </p>
+        </div>
+        <div className="cp-hero-stats">
+          <div>
+            <strong>{openCount}</strong>
+            <span>Active</span>
+          </div>
+          <div>
+            <strong>{closedCount}</strong>
+            <span>Closed</span>
+          </div>
+        </div>
+      </section>
+
+      <div className="cp-layout">
+        <form className="cp-form-card" onSubmit={handleSubmit}>
+          <div className="cp-card-title">
+            <MessageSquareWarning size={20} />
+            <h2>File a complaint</h2>
+          </div>
+
+          <label>
+            Related booking (optional)
+            <select
+              name="bookingId"
+              value={form.bookingId}
+              onChange={handleChange}
+            >
+              <option value="">Not about a specific booking</option>
+              {bookings.map((booking) => (
+                <option key={booking._id} value={booking._id}>
+                  {booking.jobTitle || booking.request?.title || "Service"} with{" "}
+                  {otherPartyName(booking) || "Unknown"} ({booking.status})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            Type of complaint
+            <select name="category" value={form.category} onChange={handleChange}>
+              {Object.entries(categoryLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            Subject
+            <input
+              name="subject"
+              value={form.subject}
+              onChange={handleChange}
+              maxLength={120}
+              placeholder="Short summary of the problem"
+            />
+          </label>
+
+          <label>
+            Description
+            <textarea
+              name="description"
+              value={form.description}
+              onChange={handleChange}
+              maxLength={2000}
+              rows={5}
+              placeholder="What happened? Include dates and details."
+            />
+          </label>
+
+          {error && <p className="cp-alert cp-alert-error">{error}</p>}
+          {success && <p className="cp-alert cp-alert-success">{success}</p>}
+
+          <button type="submit" className="cp-button" disabled={submitting}>
+            <Send size={16} />
+            {submitting ? "Submitting..." : "Submit complaint"}
+          </button>
+        </form>
+
+        <section className="cp-list-section">
+          <div className="cp-card-title">
+            <LifeBuoy size={20} />
+            <h2>My complaints</h2>
+          </div>
+
+          {loading && <div className="cp-empty">Loading...</div>}
+
+          {!loading && complaints.length === 0 && (
+            <div className="cp-empty">
+              <ShieldAlert size={34} />
+              <p>You haven't filed any complaints.</p>
+            </div>
+          )}
+
+          <div className="cp-list">
+            {complaints.map((complaint) => (
+              <ComplaintCard key={complaint._id} complaint={complaint} />
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function ComplaintCard({ complaint }) {
+  return (
+    <article className={`cp-card cp-card-${complaint.status}`}>
+      <div className="cp-card-top">
+        <span className="cp-chip">{categoryLabels[complaint.category]}</span>
+        <span className={`cp-status cp-status-${complaint.status}`}>
+          {getStatusIcon(complaint.status)}
+          {statusLabels[complaint.status]}
+        </span>
+      </div>
+
+      <h3>{complaint.subject}</h3>
+      <p className="cp-description">{complaint.description}</p>
+
+      <div className="cp-meta">
+        <span>
+          <CalendarDays size={14} />
+          {formatDate(complaint.createdAt)}
+        </span>
+        {complaint.booking && (
+          <span>Booking: {complaint.booking.jobTitle || "Service"}</span>
+        )}
+        {complaint.againstUser && (
+          <span>About: {complaint.againstUser.name}</span>
+        )}
+      </div>
+
+      {complaint.adminNote && (
+        <div className="cp-admin-note">
+          <strong>Admin response:</strong> {complaint.adminNote}
+        </div>
+      )}
+    </article>
+  );
+}
+
+export default MyComplaints;

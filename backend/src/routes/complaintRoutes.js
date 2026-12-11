@@ -1,0 +1,26 @@
+import express from "express";
+import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
+import {
+  createComplaint,
+  getMyComplaints,
+  getAllComplaints,
+  updateComplaintStatus,
+} from "../controllers/complaintController.js";
+
+const router = express.Router();
+
+router.use(protect);
+
+router.post("/", authorizeRoles("customer", "provider"), createComplaint);
+
+router.get("/me", authorizeRoles("customer", "provider"), getMyComplaints);
+
+router.get("/", authorizeRoles("admin"), getAllComplaints);
+
+router.patch(
+  "/:complaintId/status",
+  authorizeRoles("admin"),
+  updateComplaintStatus
+);
+
+export default router;
