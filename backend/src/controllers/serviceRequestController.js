@@ -1,4 +1,9 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import mongoose from "mongoose";
 import ServiceRequest from "../models/ServiceRequest.js";
+import Quotation from "../models/Quotation.js";
+import { removeUploadedFiles } from "../middleware/uploadMiddleware.js";
 
 const requiredFieldsMessage =
   "Service category, location, preferred date and time, and job description are required.";
@@ -18,6 +23,9 @@ const isValidCoordinatePair = (coordinates) => {
 
 const isValidReferenceImage = (image) => {
   if (typeof image !== "string" || !image.trim()) return false;
+  if (/^\/uploads\/requests\/[a-f0-9-]+\.(jpg|png|webp)$/.test(image)) {
+    return true;
+  }
   if (image.length > 2000 && !image.startsWith("data:image/")) return false;
 
   const dataUrlMatch = image.match(
@@ -127,10 +135,66 @@ const pickRequestFields = (body) =>
       .map((field) => [field, body[field]])
   );
 
+const getRequestBody = (req) => {
+  if (typeof req.body?.payload !== "string") return req.body || {};
+  return JSON.parse(req.body.payload);
+};
+
+const requestImageUrl = (file) => `/uploads/requests/${file.filename}`;
+
+const removeRequestImages = async (images = []) => {
+  const uploadsRoot = path.resolve(process.cwd(), "uploads", "requests");
+  await Promise.all(
+    images
+      .filter((image) => image.startsWith("/uploads/requests/"))
+      .map(async (image) => {
+        const filePath = path.resolve(process.cwd(), image.slice(1));
+        if (!filePath.startsWith(`${uploadsRoot}${path.sep}`)) return;
+        try {
+          await fs.unlink(filePath);
+        } catch (error) {
+          if (error.code !== "ENOENT") {
+            console.error("Failed to remove request image:", error);
+          }
+        }
+      })
+  );
+};
+
 // Create a service request (customer only).
 export const createServiceRequest = async (req, res) => {
+  let keepUploadedFiles = false;
   try {
-    const data = pickRequestFields(req.body || {});
+    let body;
+    try {
+      body = getRequestBody(req);
+    } catch {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service request data.",
+      });
+    }
+
+    const data = pickRequestFields(body);
+    if (
+      data.referenceImages !== undefined &&
+      !Array.isArray(data.referenceImages)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Reference images must be provided as a list.",
+      });
+    }
+    data.referenceImages = [
+      ...(data.referenceImages || []),
+      ...(req.files || []).map(requestImageUrl),
+    ];
+    if (data.referenceImages.length > 5) {
+      return res.status(400).json({
+        success: false,
+        message: "A maximum of 5 reference images is allowed.",
+      });
+    }
     const requiredError = validateRequiredFields(data);
     if (requiredError) {
       return res.status(400).json({ success: false, message: requiredError });
@@ -163,8 +227,11 @@ export const createServiceRequest = async (req, res) => {
       preferredStart: new Date(data.preferredStart),
       estimatedDurationMinutes: duration,
       status: "active",
+      progressStatus: "requested",
+      statusHistory: [{ status: "requested", changedAt: new Date(), changedBy: req.user._id }],
     });
 
+    keepUploadedFiles = true;
     return res.status(201).json({
       success: true,
       message: "Service request created successfully.",
@@ -176,6 +243,8 @@ export const createServiceRequest = async (req, res) => {
       success: false,
       message: "Failed to create service request.",
     });
+  } finally {
+    if (!keepUploadedFiles) await removeUploadedFiles(req.files || []);
   }
 };
 
@@ -186,6 +255,7 @@ export const getMyServiceRequests = async (req, res) => {
       customer: req.user._id,
     })
       .populate("hiredQuotation")
+      .populate("booking")
       .sort({ createdAt: -1 });
 
     return res.status(200).json({
@@ -204,6 +274,7 @@ export const getMyServiceRequests = async (req, res) => {
 
 // Edit an active request owned by the logged-in customer.
 export const updateServiceRequest = async (req, res) => {
+  let keepUploadedFiles = false;
   try {
     const serviceRequest = await ServiceRequest.findOne({
       requestId: req.params.requestId,
@@ -222,13 +293,41 @@ export const updateServiceRequest = async (req, res) => {
       });
     }
     if (serviceRequest.status !== "active") {
-      return res.status(409).json({
+      return res.status(400).json({
         success: false,
         message: "Only active service requests can be edited.",
       });
     }
 
-    const data = pickRequestFields(req.body || {});
+    let body;
+    try {
+      body = getRequestBody(req);
+    } catch {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service request data.",
+      });
+    }
+
+    const data = pickRequestFields(body);
+    if (req.files?.length) {
+      data.referenceImages = [
+        ...(Array.isArray(data.referenceImages)
+          ? data.referenceImages
+          : serviceRequest.referenceImages),
+        ...req.files.map(requestImageUrl),
+      ];
+    }
+    if (
+      data.referenceImages !== undefined &&
+      (!Array.isArray(data.referenceImages) ||
+        data.referenceImages.length > 5)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "A maximum of 5 reference images is allowed.",
+      });
+    }
     const merged = { ...serviceRequest.toObject(), ...data };
     const requiredError = validateRequiredFields(merged);
     if (requiredError) {
@@ -283,11 +382,17 @@ export const updateServiceRequest = async (req, res) => {
       { new: true, runValidators: true }
     );
     if (!updatedRequest) {
-      return res.status(409).json({
+      return res.status(400).json({
         success: false,
         message: "This service request is no longer active and cannot be edited.",
       });
     }
+
+    keepUploadedFiles = true;
+    const retainedImages = new Set(updatedRequest.referenceImages);
+    await removeRequestImages(
+      serviceRequest.referenceImages.filter((image) => !retainedImages.has(image))
+    );
 
     return res.status(200).json({
       success: true,
@@ -300,11 +405,14 @@ export const updateServiceRequest = async (req, res) => {
       success: false,
       message: "Failed to update service request.",
     });
+  } finally {
+    if (!keepUploadedFiles) await removeUploadedFiles(req.files || []);
   }
 };
 
 // Cancel an active request owned by the logged-in customer.
 export const cancelServiceRequest = async (req, res) => {
+  let session;
   try {
     const serviceRequest = await ServiceRequest.findOne({
       requestId: req.params.requestId,
@@ -323,27 +431,102 @@ export const cancelServiceRequest = async (req, res) => {
       });
     }
     if (serviceRequest.status !== "active") {
-      return res.status(409).json({
+      return res.status(400).json({
         success: false,
         message: "Only active service requests can be cancelled.",
       });
     }
 
-    const cancelledRequest = await ServiceRequest.findOneAndUpdate(
-      {
-        _id: serviceRequest._id,
-        customer: req.user._id,
-        status: "active",
-      },
-      { $set: { status: "cancelled" } },
-      { new: true, runValidators: true }
-    );
-    if (!cancelledRequest) {
-      return res.status(409).json({
+    if (["completed", "cancelled"].includes(serviceRequest.progressStatus)) {
+      return res.status(400).json({
         success: false,
-        message: "This service request is no longer active and cannot be cancelled.",
+        message: "This job can no longer be cancelled.",
       });
     }
+
+    const changedAt = new Date();
+    const cancellationReason =
+      typeof req.body?.cancellationReason === "string"
+        ? req.body.cancellationReason.trim()
+        : "";
+    if (cancellationReason.length > 500) {
+      return res.status(400).json({
+        success: false,
+        message: "Cancellation reason cannot exceed 500 characters.",
+      });
+    }
+
+    let priorHistory = serviceRequest.statusHistory || [];
+    if (!priorHistory.length) {
+      priorHistory = [
+        {
+          status: "requested",
+          changedAt: serviceRequest.createdAt || changedAt,
+          changedBy: serviceRequest.customer,
+        },
+      ];
+      const firstQuotation = await Quotation.findOne({
+        request: serviceRequest._id,
+      })
+        .sort({ createdAt: 1 })
+        .select("createdAt provider");
+      if (firstQuotation) {
+        priorHistory.push({
+          status: "quotation-received",
+          changedAt: firstQuotation.createdAt,
+          changedBy: firstQuotation.provider,
+        });
+      }
+    }
+
+    session = await mongoose.startSession();
+    let cancelledRequest;
+    await session.withTransaction(async () => {
+      cancelledRequest = await ServiceRequest.findOneAndUpdate(
+        {
+          _id: serviceRequest._id,
+          customer: req.user._id,
+          status: "active",
+        },
+        {
+          $set: {
+            status: "cancelled",
+            progressStatus: "cancelled",
+            cancelledBy: req.user._id,
+            cancelledAt: changedAt,
+            cancellationReason: cancellationReason || null,
+            statusHistory: [
+              ...priorHistory,
+              {
+                status: "cancelled",
+                changedAt,
+                changedBy: req.user._id,
+              },
+            ],
+          },
+        },
+        { new: true, runValidators: true, session }
+      );
+      if (!cancelledRequest) {
+        const error = new Error(
+          "This service request is no longer active and cannot be cancelled."
+        );
+        error.statusCode = 409;
+        throw error;
+      }
+
+      await Quotation.updateMany(
+        { request: serviceRequest._id },
+        {
+          $set: {
+            status: "closed",
+            progressStatus: "cancelled",
+            statusHistory: cancelledRequest.statusHistory,
+          },
+        },
+        { session }
+      );
+    });
 
     return res.status(200).json({
       success: true,
@@ -351,11 +534,17 @@ export const cancelServiceRequest = async (req, res) => {
       serviceRequest: cancelledRequest,
     });
   } catch (error) {
-    console.error("Cancel service request error:", error);
-    return res.status(500).json({
+    if (!error.statusCode) {
+      console.error("Cancel service request error:", error);
+    }
+    return res.status(error.statusCode || 500).json({
       success: false,
-      message: "Failed to cancel service request.",
+      message: error.statusCode
+        ? error.message
+        : "Failed to cancel service request.",
     });
+  } finally {
+    if (session) await session.endSession();
   }
 };
 

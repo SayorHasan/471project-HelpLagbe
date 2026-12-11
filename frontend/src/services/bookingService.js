@@ -23,3 +23,14 @@ export const updateBookingStatus = async (bookingId, statusData) => {
 
   return response.data;
 };
+
+export const uploadBookingEvidence = async (bookingId, { beforeImages = [], afterImages = [] }) => {
+  const formData = new FormData();
+  beforeImages.forEach((image) => formData.append("beforeImages", image));
+  afterImages.forEach((image) => formData.append("afterImages", image));
+
+  const response = await api.post(`/bookings/${bookingId}/evidence`, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return response.data;
+};

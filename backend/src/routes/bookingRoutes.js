@@ -6,6 +6,7 @@ import {
   getProviderBookings,
   getBookingById,
   updateBookingStatus,
+  uploadBookingEvidence,
 } from "../controllers/bookingController.js";
 
 import {
@@ -13,6 +14,7 @@ import {
   authorizeRoles,
   requireApprovedProvider,
 } from "../middleware/authMiddleware.js";
+import { uploadWorkEvidence } from "../middleware/uploadMiddleware.js";
 
 const router = express.Router();
 
@@ -52,6 +54,14 @@ router.patch(
   "/:bookingId/status",
   authorizeRoles("customer", "provider"),
   updateBookingStatus
+);
+
+router.post(
+  "/:bookingId/evidence",
+  authorizeRoles("provider"),
+  requireApprovedProvider,
+  uploadWorkEvidence,
+  uploadBookingEvidence
 );
 
 export default router;

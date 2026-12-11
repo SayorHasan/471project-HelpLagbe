@@ -40,6 +40,44 @@ const quotationSchema = new mongoose.Schema(
       enum: ["pending", "accepted", "closed", "withdrawn"],
       default: "pending",
     },
+
+    progressStatus: {
+      type: String,
+      enum: [
+        "requested",
+        "quotation-received",
+        "booked",
+        "in-progress",
+        "completed",
+        "cancelled",
+      ],
+    },
+
+    statusHistory: {
+      type: [
+        {
+          status: {
+            type: String,
+            enum: [
+              "requested",
+              "quotation-received",
+              "booked",
+              "in-progress",
+              "completed",
+              "cancelled",
+            ],
+            required: true,
+          },
+          changedAt: { type: Date, required: true },
+          changedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null,
+          },
+        },
+      ],
+      default: [],
+    },
   },
   {
     timestamps: true,

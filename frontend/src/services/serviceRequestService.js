@@ -7,14 +7,25 @@ export const getMyServiceRequests = async () => {
 };
 
 export const createServiceRequest = async (requestData) => {
-  const response = await api.post("/service-requests", requestData);
+  const formData = new FormData();
+  const { referenceFiles = [], ...payload } = requestData;
+  formData.append("payload", JSON.stringify(payload));
+  referenceFiles.forEach((file) => formData.append("referenceImages", file));
+  const response = await api.post("/service-requests", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
   return response.data;
 };
 
 export const updateServiceRequest = async (requestId, requestData) => {
+  const formData = new FormData();
+  const { referenceFiles = [], ...payload } = requestData;
+  formData.append("payload", JSON.stringify(payload));
+  referenceFiles.forEach((file) => formData.append("referenceImages", file));
   const response = await api.patch(
     `/service-requests/${encodeURIComponent(requestId)}`,
-    requestData
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } }
   );
   return response.data;
 };

@@ -78,20 +78,78 @@ quotation: {
       enum: ["confirmed", "in-progress", "completed", "cancelled"],
       default: "confirmed",
     },
+
+    progressStatus: {
+      type: String,
+      enum: [
+        "requested",
+        "quotation-received",
+        "booked",
+        "in-progress",
+        "completed",
+        "cancelled",
+      ],
+    },
+
+    statusHistory: {
+      type: [
+        {
+          status: {
+            type: String,
+            enum: [
+              "requested",
+              "quotation-received",
+              "booked",
+              "in-progress",
+              "completed",
+              "cancelled",
+            ],
+            required: true,
+          },
+          changedAt: { type: Date, required: true },
+          changedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null,
+          },
+        },
+      ],
+      default: [],
+    },
+
+    beforeImages: {
+      type: [String],
+      default: [],
+      validate: {
+        validator: (images) => images.length <= 5,
+        message: "A maximum of 5 before images is allowed.",
+      },
+    },
+
+    afterImages: {
+      type: [String],
+      default: [],
+      validate: {
+        validator: (images) => images.length <= 5,
+        message: "A maximum of 5 after images is allowed.",
+      },
+    },
+
     cancellationReason: {
-        type: String,
-        trim: true,
-        default: null,
-        },
-        cancelledBy: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        default: null,
-        },
-        cancelledAt: {
-        type: Date,
-        default: null,
-        },
+      type: String,
+      trim: true,
+      default: null,
+      maxlength: 500,
+    },
+    cancelledBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    cancelledAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

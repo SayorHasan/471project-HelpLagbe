@@ -1,14 +1,29 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, MessageCircle, Star } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  LoaderCircle,
+  MessageCircle,
+  Play,
+  Star,
+  Upload,
+  XCircle,
+} from "lucide-react";
  
-import { getBookingById } from "../../services/bookingService";
+import {
+  getBookingById,
+  updateBookingStatus,
+  uploadBookingEvidence,
+} from "../../services/bookingService";
 import { submitBookingReview } from "../../services/reviewService";
 import { useAuth } from "../../context/AuthContext";
+import JobProgressTracker from "../../components/common/JobProgressTracker";
+import { getImageLink } from "../../services/profileService";
 import "./bookingDetails.css";
  
 const statusLabels = {
-  confirmed: "Confirmed",
+  confirmed: "Booked",
   "in-progress": "In Progress",
   completed: "Completed",
   cancelled: "Cancelled",
@@ -42,6 +57,36 @@ function BookingDetails() {
   const [reviewLoading, setReviewLoading] = useState(false);
   const [reviewError, setReviewError] = useState("");
   const [reviewSuccess, setReviewSuccess] = useState("");
+  const [progressError, setProgressError] = useState("");
+  const [progressLoading, setProgressLoading] = useState(false);
+  const [evidenceError, setEvidenceError] = useState("");
+  const [evidenceLoading, setEvidenceLoading] = useState("");
+  const [evidenceFiles, setEvidenceFiles] = useState({
+    beforeImages: [],
+    afterImages: [],
+  });
+  const evidencePreviews = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(evidenceFiles).map(([category, files]) => [
+          category,
+          files.map((file) => ({
+            file,
+            url: URL.createObjectURL(file),
+          })),
+        ])
+      ),
+    [evidenceFiles]
+  );
+
+  useEffect(
+    () => () => {
+      Object.values(evidencePreviews)
+        .flat()
+        .forEach(({ url }) => URL.revokeObjectURL(url));
+    },
+    [evidencePreviews]
+  );
  
   const backLink =
     user?.role === "provider" ? "/provider/bookings" : "/customer/bookings";
@@ -56,6 +101,94 @@ function BookingDetails() {
       })
       .finally(() => setLoading(false));
   }, [bookingId]);
+
+  const handleProgressUpdate = async (status) => {
+    let cancellationReason;
+    if (status === "completed" && !window.confirm("Mark this job as completed?")) {
+      return;
+    }
+    if (status === "cancelled") {
+      cancellationReason = window.prompt("Why are you cancelling this booking?");
+      if (cancellationReason === null) return;
+      if (!cancellationReason.trim()) {
+        setProgressError("A cancellation reason is required.");
+        return;
+      }
+    }
+
+    try {
+      setProgressLoading(true);
+      setProgressError("");
+      const response = await updateBookingStatus(bookingId, {
+        status,
+        ...(cancellationReason ? { cancellationReason } : {}),
+      });
+      setBooking((current) => ({
+        ...current,
+        status: response.booking.status,
+        progressStatus: response.booking.progressStatus,
+        statusHistory: response.booking.statusHistory,
+        cancellationReason: response.booking.cancellationReason,
+        cancelledBy:
+          status === "cancelled"
+            ? { name: user?.name || "You", role: user?.role }
+            : response.booking.cancelledBy,
+        cancelledAt: response.booking.cancelledAt,
+      }));
+    } catch (updateError) {
+      setProgressError(
+        updateError.response?.data?.message || "Unable to update job progress."
+      );
+    } finally {
+      setProgressLoading(false);
+    }
+  };
+
+  const handleEvidenceSelection = (category, event) => {
+    const files = Array.from(event.currentTarget.files || []);
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    const existingCount = booking?.[category]?.length || 0;
+    const invalidFile = files.find(
+      (file) =>
+        !allowedTypes.includes(file.type) ||
+        file.size === 0 ||
+        file.size > 5 * 1024 * 1024
+    );
+
+    setEvidenceError("");
+    if (invalidFile) {
+      setEvidenceError("Choose JPEG, PNG, or WebP images no larger than 5 MB.");
+      setEvidenceFiles((current) => ({ ...current, [category]: [] }));
+    } else if (existingCount + files.length > 5) {
+      setEvidenceError("You can upload up to 5 images in each category.");
+      setEvidenceFiles((current) => ({ ...current, [category]: [] }));
+    } else {
+      setEvidenceFiles((current) => ({ ...current, [category]: files }));
+    }
+    event.currentTarget.value = "";
+  };
+
+  const handleEvidenceUpload = async (category) => {
+    try {
+      setEvidenceLoading(category);
+      setEvidenceError("");
+      const response = await uploadBookingEvidence(bookingId, {
+        [category]: evidenceFiles[category],
+      });
+      setBooking((current) => ({
+        ...current,
+        beforeImages: response.booking.beforeImages,
+        afterImages: response.booking.afterImages,
+      }));
+      setEvidenceFiles((current) => ({ ...current, [category]: [] }));
+    } catch (uploadError) {
+      setEvidenceError(
+        uploadError.response?.data?.message || "Unable to upload work evidence."
+      );
+    } finally {
+      setEvidenceLoading("");
+    }
+  };
 
   const handleReviewSubmit = async (event) => {
     event.preventDefault();
@@ -109,6 +242,14 @@ function BookingDetails() {
   const jobDescription = booking.jobDescription || request.description;
   const serviceAddress = booking.serviceAddress || request.address;
   const serviceArea = booking.serviceArea || request.area;
+  const currentUserId = user?.id || user?._id;
+  const isAssignedProvider =
+    user?.role === "provider" &&
+    booking.provider?._id?.toString() === currentUserId?.toString();
+  const isCustomer =
+    user?.role === "customer" &&
+    booking.customer?._id?.toString() === currentUserId?.toString();
+  const isActiveBooking = ["confirmed", "in-progress"].includes(booking.status);
  
   return (
     <div className="bd-page">
@@ -139,6 +280,132 @@ function BookingDetails() {
         <h2>Job Description</h2>
         <p>{jobDescription || "No description provided."}</p>
       </section>
+
+      <JobProgressTracker
+        status={booking.progressStatus || booking.status}
+        history={booking.statusHistory || []}
+      />
+
+      {request.referenceImages?.length > 0 && (
+        <section className="bd-section">
+          <h2>Customer reference images</h2>
+          <div className="bd-image-gallery">
+            {request.referenceImages.map((image, index) => (
+              <a href={getImageLink(image)} target="_blank" rel="noreferrer" key={`${image}-${index}`}>
+                <img src={getImageLink(image)} alt={`Customer reference ${index + 1}`} loading="lazy" />
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="bd-section">
+        <h2>Work evidence</h2>
+        <div className="bd-evidence-columns">
+          {[
+            ["Before", booking.beforeImages || []],
+            ["After", booking.afterImages || []],
+          ].map(([label, images]) => (
+            <div className="bd-evidence-group" key={label}>
+              <h3>{label} photos</h3>
+              {images.length ? (
+                <div className="bd-image-gallery">
+                  {images.map((image, index) => (
+                    <a href={getImageLink(image)} target="_blank" rel="noreferrer" key={`${image}-${index}`}>
+                      <img src={getImageLink(image)} alt={`${label} evidence ${index + 1}`} loading="lazy" />
+                    </a>
+                  ))}
+                </div>
+              ) : (
+                <p>No {label.toLowerCase()} photos uploaded.</p>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {(isAssignedProvider || isCustomer) && isActiveBooking && (
+        <section className="bd-section bd-job-actions">
+          <h2>Manage job</h2>
+          {progressError && <p className="bd-action-error" role="alert">{progressError}</p>}
+          {isAssignedProvider && booking.status === "confirmed" && (
+            <button
+              type="button"
+              className="bd-job-action-button"
+              onClick={() => handleProgressUpdate("in-progress")}
+              disabled={progressLoading || new Date() < new Date(booking.startTime)}
+            >
+              {progressLoading ? <LoaderCircle size={16} /> : <Play size={16} />}
+              Start Work
+            </button>
+          )}
+          {isAssignedProvider && booking.status === "in-progress" && (
+            <button
+              type="button"
+              className="bd-job-action-button"
+              onClick={() => handleProgressUpdate("completed")}
+              disabled={progressLoading}
+            >
+              {progressLoading ? <LoaderCircle size={16} /> : <CheckCircle2 size={16} />}
+              Mark Completed
+            </button>
+          )}
+          {isAssignedProvider && (
+            <div className="bd-upload-controls">
+              {["beforeImages", "afterImages"].map((category) => (
+                <div className="bd-upload-control" key={category}>
+                  <label htmlFor={`upload-${category}`}>
+                    Upload {category === "beforeImages" ? "before" : "after"} photos
+                  </label>
+                  <input
+                    id={`upload-${category}`}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    onChange={(event) => handleEvidenceSelection(category, event)}
+                    disabled={
+                      (booking[category]?.length || 0) >= 5 ||
+                      Boolean(evidenceLoading) ||
+                      (category === "afterImages" &&
+                        booking.status !== "in-progress")
+                    }
+                  />
+                  {evidenceFiles[category].length > 0 && (
+                    <>
+                      <p>{evidenceFiles[category].map((file) => file.name).join(", ")}</p>
+                      <div className="bd-image-gallery">
+                        {evidencePreviews[category].map(({ file, url }) => (
+                          <img key={`${file.name}-${file.lastModified}`} src={url} alt={`Selected ${category === "beforeImages" ? "before" : "after"} photo`} />
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className="bd-job-action-button"
+                        onClick={() => handleEvidenceUpload(category)}
+                        disabled={Boolean(evidenceLoading)}
+                      >
+                        {evidenceLoading === category ? <LoaderCircle size={16} /> : <Upload size={16} />}
+                        Upload {category === "beforeImages" ? "Before" : "After"} Photos
+                      </button>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {evidenceError && <p className="bd-action-error" role="alert">{evidenceError}</p>}
+          {(isCustomer || isAssignedProvider) && (
+            <button
+              type="button"
+              className="bd-cancel-job-button"
+              onClick={() => handleProgressUpdate("cancelled")}
+              disabled={progressLoading}
+            >
+              <XCircle size={16} /> Cancel Booking
+            </button>
+          )}
+        </section>
+      )}
  
       <section className="bd-section bd-grid">
         <div>
