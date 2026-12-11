@@ -14,6 +14,7 @@ import {
   authorizeRoles,
   requireApprovedProvider,
 } from "../middleware/authMiddleware.js";
+import { uploadReferenceImages } from "../middleware/uploadMiddleware.js";
 
 const router = express.Router();
 
@@ -24,6 +25,7 @@ router.use(protect);
 router.post(
   "/",
   authorizeRoles("customer"),
+  uploadReferenceImages,
   createServiceRequest
 );
 
@@ -36,12 +38,14 @@ router.get(
 router.patch(
   "/:requestId",
   authorizeRoles("customer"),
+  uploadReferenceImages,
   updateServiceRequest
 );
 
 router.put(
   "/:requestId",
   authorizeRoles("customer"),
+  uploadReferenceImages,
   updateServiceRequest
 );
 

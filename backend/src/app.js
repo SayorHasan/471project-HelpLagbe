@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import path from "node:path";
 import authRoutes from "./routes/authRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import availabilityRoutes from "./routes/availabilityRoutes.js";
@@ -26,7 +27,7 @@ app.use(
 
 app.use(express.json({ limit: "8mb" }));
 
-app.use("/uploads", express.static("uploads"));
+app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
 
 app.get("/", (req, res) => {
   res.status(200).json({

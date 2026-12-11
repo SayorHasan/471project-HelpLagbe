@@ -1,0 +1,100 @@
+.job-progress {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  padding: 16px 20px;
+}
+
+.job-progress h2 {
+  font-size: 16px;
+  margin: 0 0 18px;
+}
+
+.job-progress-stages {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.job-progress-stage {
+  color: #64748b;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  gap: 7px;
+  min-width: 0;
+  position: relative;
+}
+
+.job-progress-stage:not(:last-child)::after {
+  background: #cbd5e1;
+  content: "";
+  height: 2px;
+  left: 30px;
+  position: absolute;
+  right: -12px;
+  top: 14px;
+}
+
+.job-progress-marker {
+  align-items: center;
+  background: #e2e8f0;
+  border-radius: 50%;
+  color: #475569;
+  display: flex;
+  font-size: 12px;
+  font-weight: 700;
+  height: 28px;
+  justify-content: center;
+  position: relative;
+  width: 28px;
+  z-index: 1;
+}
+
+.job-progress-label {
+  font-weight: 600;
+}
+
+.job-progress-stage time {
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.job-progress-stage.is-complete,
+.job-progress-stage.is-current {
+  color: #0f766e;
+}
+
+.job-progress-stage.is-complete .job-progress-marker,
+.job-progress-stage.is-current .job-progress-marker {
+  background: #0f766e;
+  color: #fff;
+}
+
+.job-progress-stage.is-complete:not(:last-child)::after {
+  background: #0f766e;
+}
+
+.job-progress-stage.is-cancel-stage.is-current,
+.job-progress-stage.is-cancel-stage.is-complete {
+  color: #b91c1c;
+}
+
+.job-progress-stage.is-cancel-stage.is-current .job-progress-marker,
+.job-progress-stage.is-cancel-stage.is-complete .job-progress-marker {
+  background: #b91c1c;
+}
+
+@media (max-width: 650px) {
+  .job-progress-stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .job-progress-stage:not(:last-child)::after {
+    display: none;
+  }
+}

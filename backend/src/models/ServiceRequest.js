@@ -86,6 +86,62 @@ const serviceRequestSchema = new mongoose.Schema(
       default: "active",
     },
 
+    progressStatus: {
+      type: String,
+      enum: [
+        "requested",
+        "quotation-received",
+        "booked",
+        "in-progress",
+        "completed",
+        "cancelled",
+      ],
+    },
+
+    statusHistory: {
+      type: [
+        {
+          status: {
+            type: String,
+            enum: [
+              "requested",
+              "quotation-received",
+              "booked",
+              "in-progress",
+              "completed",
+              "cancelled",
+            ],
+            required: true,
+          },
+          changedAt: { type: Date, required: true },
+          changedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null,
+          },
+        },
+      ],
+      default: [],
+    },
+
+    cancelledBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
+    cancelledAt: {
+      type: Date,
+      default: null,
+    },
+
+    cancellationReason: {
+      type: String,
+      trim: true,
+      default: null,
+      maxlength: 500,
+    },
+
     hiredQuotation: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Quotation",
