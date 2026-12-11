@@ -16,6 +16,7 @@ import professionalRoutes from "./routes/professionalRoutes.js";
 import workspaceRoutes from "./routes/workspaceRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
 import imageRoutes from "./routes/imageRoutes.js";
+import historyRoutes from "./routes/historyRoutes.js";
 
 const app = express();
 
@@ -57,5 +58,6 @@ app.use("/api/professionals", professionalRoutes);
 app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/images", imageRoutes);
+app.use("/api/history", historyRoutes);
 
 export default app;

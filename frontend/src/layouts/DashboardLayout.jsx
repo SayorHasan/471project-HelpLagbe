@@ -12,6 +12,7 @@ import {
   Users,
   ShieldCheck,
   Search,
+  History,
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
@@ -22,6 +23,7 @@ const navigation = {
     { label: "Overview", path: "/customer/dashboard", icon: LayoutDashboard },
     { label: "My Requests", path: "/customer/requests", icon: ClipboardList },
     { label: "My Bookings", path: "/customer/bookings", icon: BriefcaseBusiness },
+    { label: "Service History", path: "/customer/history", icon: History },
     { label: "Find Professionals", path: "/professionals", icon: Search },
     { label: "Messages", path: "/customer/messages", icon: MessageCircle },
     { label: "My Profile", path: "/customer/profile", icon: UserRound },
@@ -32,6 +34,7 @@ provider: [
   { label: "Overview", path: "/provider/dashboard", icon: LayoutDashboard },
   { label: "Find Requests", path: "/provider/requests", icon: ClipboardList },
   { label: "My Bookings", path: "/provider/bookings", icon: BriefcaseBusiness },
+  { label: "Service History", path: "/provider/history", icon: History },
   { label: "My Schedule", path: "/provider/schedule", icon: CalendarDays },
   { label: "Messages", path: "/provider/messages", icon: MessageCircle },
   { label: "My Profile", path: "/provider/profile", icon: UserRound },
