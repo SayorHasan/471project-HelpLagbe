@@ -24,6 +24,7 @@ import BookingDetails from "./pages/booking/BookingDetails";
 import FindProfessionals from "./pages/customer/FindProfessionals";
 import ProfessionalProfile from "./pages/ProfessionalProfile";
 import Workspace from "./pages/booking/Workspace";
+import ServiceHistory from "./pages/history/ServiceHistory";
  
  
 function NotFound() {
@@ -77,6 +78,10 @@ function App() {
                 path="/customer/requests"
                 element={<MyRequests />}
               />
+              <Route
+                path="/customer/history"
+                element={<ServiceHistory />}
+              />
                         </Route>
         </Route>
  
@@ -107,6 +112,10 @@ function App() {
             <Route
               path="/provider/profile"
               element={<ProviderProfile />}
+            />
+            <Route
+              path="/provider/history"
+              element={<ServiceHistory />}
             />
           </Route>
         </Route>
