@@ -25,6 +25,8 @@ import FindProfessionals from "./pages/customer/FindProfessionals";
 import ProfessionalProfile from "./pages/ProfessionalProfile";
 import Workspace from "./pages/booking/Workspace";
 import ServiceHistory from "./pages/history/ServiceHistory";
+import MyComplaints from "./pages/complaints/MyComplaints";
+import AdminComplaints from "./pages/admin/Complaints";
  
  
 function NotFound() {
@@ -82,6 +84,10 @@ function App() {
                 path="/customer/history"
                 element={<ServiceHistory />}
               />
+              <Route
+                path="/customer/complaints"
+                element={<MyComplaints />}
+              />
                         </Route>
         </Route>
  
@@ -117,6 +123,10 @@ function App() {
               path="/provider/history"
               element={<ServiceHistory />}
             />
+            <Route
+              path="/provider/complaints"
+              element={<MyComplaints />}
+            />
           </Route>
         </Route>
  
@@ -128,6 +138,7 @@ function App() {
               element={<AdminDashboard />}
             />
             <Route path="/admin/providers" element={<Providers />} />
+            <Route path="/admin/complaints" element={<AdminComplaints />} />
           </Route>
         </Route>
  
