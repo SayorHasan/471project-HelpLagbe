@@ -546,8 +546,9 @@ function MyBookings() {
                       </strong>
                     </div>
  
-                    {booking.status === "confirmed" && (
+                    {["confirmed", "in-progress"].includes(booking.status) && (
                       <button
+                        type="button"
                         className="booking-cancel-button"
                         onClick={() => setCancelTarget(booking)}
                         disabled={actionLoading === booking._id}

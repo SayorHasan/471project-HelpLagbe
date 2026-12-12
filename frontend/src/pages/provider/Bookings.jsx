@@ -630,6 +630,7 @@ function ProviderBookings() {
                       {booking.status === "confirmed" && (
                         <>
                           <button
+                            type="button"
                             className="provider-booking-cancel"
                             onClick={() => setCancelTarget(booking)}
                             disabled={isUpdating}
@@ -676,24 +677,31 @@ function ProviderBookings() {
                       {/* In Progress Actions */}
  
                       {booking.status === "in-progress" && (
-                        <button
-                          className="provider-booking-complete"
-                          onClick={() =>
-                            handleStatusUpdate(
-                              booking._id,
-                              "completed"
-                            )
-                          }
-                          disabled={isUpdating}
-                        >
-                          {isUpdating ? (
-                            <LoaderCircle size={16} />
-                          ) : (
-                            <CheckCircle2 size={17} />
-                          )}
- 
-                          Complete Service
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            className="provider-booking-cancel"
+                            onClick={() => setCancelTarget(booking)}
+                            disabled={isUpdating}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            className="provider-booking-complete"
+                            onClick={() =>
+                              handleStatusUpdate(booking._id, "completed")
+                            }
+                            disabled={isUpdating}
+                          >
+                            {isUpdating ? (
+                              <LoaderCircle size={16} />
+                            ) : (
+                              <CheckCircle2 size={17} />
+                            )}
+                            Complete Service
+                          </button>
+                        </>
                       )}
  
                       {/* Completed Status */}
