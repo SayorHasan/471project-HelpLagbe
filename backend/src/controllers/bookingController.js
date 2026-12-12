@@ -20,6 +20,10 @@ import {
   resolveEarlyStartRequest,
 } from "../utils/earlyStart.js";
 import {
+  canCancelBooking,
+  getCancellationReasonError,
+} from "../utils/bookingCancellation.js";
+import {
   emitToApprovedProviders,
   emitToUsers,
 } from "../realtime.js";
@@ -862,19 +866,14 @@ export const updateBookingStatus = async (req, res) => {
       });
     }
 
-    if (
-      status === "cancelled" &&
-      (typeof cancellationReason !== "string" ||
-        !cancellationReason.trim() ||
-        cancellationReason.trim().length > 500)
-    ) {
+    const cancellationReasonError =
+      status === "cancelled"
+        ? getCancellationReasonError(cancellationReason)
+        : null;
+    if (cancellationReasonError) {
       return res.status(400).json({
         success: false,
-        message:
-          typeof cancellationReason === "string" &&
-          cancellationReason.trim().length > 500
-            ? "Cancellation reason cannot exceed 500 characters."
-            : "A cancellation reason is required.",
+        message: cancellationReasonError,
       });
     }
 
@@ -938,9 +937,9 @@ export const updateBookingStatus = async (req, res) => {
           error.statusCode = 400;
           throw error;
         }
-      } else if (booking.status !== "confirmed") {
+      } else if (!canCancelBooking(booking.status)) {
         const error = new Error(
-          "Bookings can only be cancelled before the service starts."
+          "Bookings can only be cancelled before they are completed."
         );
         error.statusCode = 400;
         throw error;
