@@ -30,9 +30,10 @@ export const updateServiceRequest = async (requestId, requestData) => {
   return response.data;
 };
 
-export const cancelServiceRequest = async (requestId) => {
+export const cancelServiceRequest = async (requestId, cancellationReason) => {
   const response = await api.post(
-    `/service-requests/${encodeURIComponent(requestId)}/cancel`
+    `/service-requests/${encodeURIComponent(requestId)}/cancel`,
+    { cancellationReason }
   );
   return response.data;
 };

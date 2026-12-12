@@ -18,34 +18,55 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { getMyServiceRequests } from "../../services/serviceRequestService";
 import { customerServices } from "../../services/serviceCatalog";
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 
 function CustomerDashboard() {
   const { user } = useAuth();
+  const socket = useRealtimeSocket();
 
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let active = true;
     const fetchRequests = async () => {
       try {
-        setLoading(true);
-        setError("");
-
         const data = await getMyServiceRequests();
-        setRequests(data.serviceRequests || []);
+        if (active) {
+          setRequests(data.serviceRequests || []);
+          setError("");
+        }
       } catch (error) {
-        setError(
-          error.response?.data?.message ||
-            "Unable to load your service requests."
-        );
+        if (active) {
+          setError(
+            error.response?.data?.message ||
+              "Unable to load your service requests."
+          );
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     fetchRequests();
-  }, []);
+    if (socket) {
+      socket.on("connect", fetchRequests);
+      socket.on("request:updated", fetchRequests);
+      socket.on("booking:updated", fetchRequests);
+      socket.on("booking:created", fetchRequests);
+    }
+
+    return () => {
+      active = false;
+      if (socket) {
+        socket.off("connect", fetchRequests);
+        socket.off("request:updated", fetchRequests);
+        socket.off("booking:updated", fetchRequests);
+        socket.off("booking:created", fetchRequests);
+      }
+    };
+  }, [socket]);
 
   const stats = [
     {
@@ -68,10 +89,11 @@ function CustomerDashboard() {
     },
     {
       label: "Cancelled Requests",
-      value: requests.filter((request) => request.status === "cancelled")
-        .length,
+      value: requests.filter(
+        (request) => request.status === "cancelled" && !request.booking
+      ).length,
       icon: XCircle,
-      description: "Requests you no longer need",
+      description: "Cancelled before hiring a professional",
     },
   ];
 

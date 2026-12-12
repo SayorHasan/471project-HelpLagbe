@@ -22,33 +22,31 @@ import {
   getCustomerBookings,
   updateBookingStatus,
 } from "../../services/bookingService";
-import { getMyServiceRequests } from "../../services/serviceRequestService";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
+import CancellationDialog from "../../components/common/CancellationDialog";
  
-const loadCustomerBookingData = () =>
-  Promise.all([getCustomerBookings(), getMyServiceRequests()]);
+const loadCustomerBookingData = () => getCustomerBookings();
  
 function MyBookings() {
   const socket = useRealtimeSocket();
   const [bookings, setBookings] = useState([]);
-  const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionLoading, setActionLoading] = useState("");
+  const [cancelTarget, setCancelTarget] = useState(null);
  
   // Booking filter
   const [activeFilter, setActiveFilter] = useState("all");
  
   const fetchBookings = useCallback(async () => {
     try {
-      const [bookingData, requestData] = await loadCustomerBookingData();
+      const bookingData = await loadCustomerBookingData();
       setBookings(bookingData.bookings || []);
-      setRequests(requestData.serviceRequests || []);
       setError("");
     } catch (error) {
       setError(
         error.response?.data?.message ||
-          "Unable to load your bookings and service requests."
+          "Unable to load your bookings."
       );
     } finally {
       setLoading(false);
@@ -58,17 +56,16 @@ function MyBookings() {
   useEffect(() => {
     let active = true;
     loadCustomerBookingData()
-      .then(([bookingData, requestData]) => {
+      .then((bookingData) => {
         if (!active) return;
         setBookings(bookingData.bookings || []);
-        setRequests(requestData.serviceRequests || []);
         setError("");
       })
       .catch((error) => {
         if (active) {
           setError(
             error.response?.data?.message ||
-              "Unable to load your bookings and service requests."
+              "Unable to load your bookings."
           );
         }
       })
@@ -140,33 +137,21 @@ function MyBookings() {
     return icons[status] || AlertCircle;
   };
  
-  const handleCancel = async (bookingId) => {
-    const reason = window.prompt(
-      "Please enter the reason for cancelling this booking:"
-    );
- 
-    if (reason === null) return;
- 
-    if (!reason.trim()) {
-      alert("Please provide a cancellation reason.");
-      return;
-    }
- 
+  const handleCancel = async (cancellationReason) => {
     try {
-      setActionLoading(bookingId);
- 
-      await updateBookingStatus(bookingId, {
+      setActionLoading(cancelTarget._id);
+      setError("");
+      await updateBookingStatus(cancelTarget._id, {
         status: "cancelled",
-        cancellationReason: reason.trim(),
+        cancellationReason,
       });
- 
       await fetchBookings();
-      alert("Booking cancelled successfully.");
+      setCancelTarget(null);
     } catch (error) {
-      alert(
-        error.response?.data?.message ||
-          "Unable to cancel this booking."
+      setError(
+        error.response?.data?.message || "Unable to cancel this booking."
       );
+      throw error;
     } finally {
       setActionLoading("");
     }
@@ -177,38 +162,51 @@ function MyBookings() {
   };
  
   // Booking statistics
-  const activeRequests = requests.filter(
-    (request) => request.status === "active"
+  const activeBookings = bookings.filter(
+    (booking) =>
+      booking.status === "confirmed" || booking.status === "in-progress"
   ).length;
  
   const completedBookings = bookings.filter(
     (booking) => booking.status === "completed"
   ).length;
  
-  const cancelledRequests = requests.filter(
-    (request) => request.status === "cancelled"
+  const cancelledBookings = bookings.filter(
+    (booking) => booking.status === "cancelled"
   ).length;
  
   // Filter bookings according to selected statistic
-  const filteredBookings = bookings.filter((booking) => {
-    switch (activeFilter) {
-      case "active":
-        return (
-          booking.status === "confirmed" ||
-          booking.status === "in-progress"
-        );
- 
-      case "completed":
-        return booking.status === "completed";
- 
-      case "cancelled":
-        return booking.status === "cancelled";
- 
-      case "all":
-      default:
-        return true;
-    }
-  });
+  const filteredBookings = bookings
+    .filter((booking) => {
+      switch (activeFilter) {
+        case "active":
+          return (
+            booking.status === "confirmed" ||
+            booking.status === "in-progress"
+          );
+        case "completed":
+          return booking.status === "completed";
+        case "cancelled":
+          return booking.status === "cancelled";
+        case "all":
+        default:
+          return true;
+      }
+    })
+    .sort((bookingA, bookingB) => {
+      const startA = new Date(bookingA.startTime).getTime();
+      const startB = new Date(bookingB.startTime).getTime();
+      if (!Number.isFinite(startA)) return 1;
+      if (!Number.isFinite(startB)) return -1;
+
+      const terminalA = ["completed", "cancelled"].includes(bookingA.status);
+      const terminalB = ["completed", "cancelled"].includes(bookingB.status);
+      if (activeFilter === "completed" || activeFilter === "cancelled") {
+        return startB - startA;
+      }
+      if (terminalA !== terminalB) return terminalA ? 1 : -1;
+      return terminalA ? startB - startA : startA - startB;
+    });
  
   // Update selected filter
   const handleFilterChange = (filter) => {
@@ -247,6 +245,9 @@ function MyBookings() {
               Manage your hired professionals and keep track of
               your service bookings.
             </p>
+            <Link to="/customer/requests" className="bookings-request-link">
+              View my service requests <ArrowRight size={15} />
+            </Link>
           </div>
  
           <div className="bookings-heading-icon">
@@ -275,7 +276,7 @@ function MyBookings() {
  
           <div>
             <span>Total Bookings</span>
-            <h3>{loading ? "..." : requests.length}</h3>
+            <h3>{loading ? "..." : bookings.length}</h3>
           </div>
         </button>
  
@@ -295,7 +296,7 @@ function MyBookings() {
  
           <div>
             <span>Active Bookings</span>
-            <h3>{loading ? "..." : activeRequests}</h3>
+            <h3>{loading ? "..." : activeBookings}</h3>
           </div>
         </button>
  
@@ -334,8 +335,8 @@ function MyBookings() {
           </div>
  
           <div>
-            <span>Cancelled</span>
-            <h3>{loading ? "..." : cancelledRequests}</h3>
+            <span>Cancelled Bookings</span>
+            <h3>{loading ? "..." : cancelledBookings}</h3>
           </div>
         </button>
  
@@ -369,12 +370,18 @@ function MyBookings() {
           )}
         </div>
  
+        {error && bookings.length > 0 && (
+          <div className="request-form-error" role="alert">
+            {error}
+          </div>
+        )}
+
         {loading ? (
           <div className="bookings-message">
             <LoaderCircle size={27} />
             <p>Loading your bookings...</p>
           </div>
-        ) : error ? (
+        ) : error && bookings.length === 0 ? (
           <div className="bookings-message">
             <XCircle size={28} />
             <h3>Something went wrong</h3>
@@ -542,7 +549,7 @@ function MyBookings() {
                     {booking.status === "confirmed" && (
                       <button
                         className="booking-cancel-button"
-                        onClick={() => handleCancel(booking._id)}
+                        onClick={() => setCancelTarget(booking)}
                         disabled={actionLoading === booking._id}
                       >
                         {actionLoading === booking._id
@@ -560,6 +567,14 @@ function MyBookings() {
  
                       <div>
                         <strong>Booking cancelled</strong>
+                        <small>
+                          {booking.cancelledBy?.name
+                            ? `Cancelled by ${booking.cancelledBy.name}`
+                            : "Cancellation recorded"}
+                          {booking.cancelledAt
+                            ? ` · ${formatDate(booking.cancelledAt)}`
+                            : ""}
+                        </small>
  
                         <p>
                           {booking.cancellationReason ||
@@ -601,6 +616,16 @@ function MyBookings() {
           <ArrowRight size={15} />
         </Link>
       </div>
+      {cancelTarget && (
+        <CancellationDialog
+          role="customer"
+          subject="booking"
+          onClose={() => {
+            if (!actionLoading) setCancelTarget(null);
+          }}
+          onConfirm={handleCancel}
+        />
+      )}
     </div>
   );
 }

@@ -23,6 +23,18 @@ const isValidTime = (time) => {
 };
 
 const isValidPeriod = (period) => {
+  if (
+    !period ||
+    typeof period !== "object" ||
+    Array.isArray(period) ||
+    typeof period.startDate !== "string" ||
+    typeof period.endDate !== "string" ||
+    !/(?:Z|[+-]\d{2}:\d{2})$/i.test(period.startDate) ||
+    !/(?:Z|[+-]\d{2}:\d{2})$/i.test(period.endDate)
+  ) {
+    return false;
+  }
+
   const start = new Date(period.startDate);
   const end = new Date(period.endDate);
 
@@ -72,6 +84,17 @@ export const updateMyAvailability = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "You must provide all seven working days.",
+      });
+    }
+
+    if (
+      workingDays.some(
+        (day) => !day || typeof day !== "object" || Array.isArray(day)
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Each working day must be a valid object.",
       });
     }
 
@@ -181,6 +204,9 @@ export const updateMyAvailability = async (req, res) => {
           workingDays,
           holidays,
           unavailablePeriods,
+        },
+        $inc: {
+          bookingVersion: 1,
         },
         $setOnInsert: {
           provider: req.user._id,

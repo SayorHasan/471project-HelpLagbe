@@ -99,7 +99,7 @@ function DashboardLayout() {
 
         <p className="sidebar-section-title">WORKSPACE</p>
 
-        <nav className="sidebar-navigation">
+        <nav className="sidebar-navigation" aria-label="Workspace navigation">
           {menuItems.map((item) => {
             const Icon = item.icon;
 
@@ -107,7 +107,7 @@ function DashboardLayout() {
               <NavLink
                 key={item.path}
                 to={item.path}
-                end
+                title={item.label}
                 className={({ isActive }) =>
                   `sidebar-link ${isActive ? "active" : ""}`
                 }

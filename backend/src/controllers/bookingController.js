@@ -503,6 +503,7 @@ export const getCustomerBookings = async (req, res) => {
         "title category description address preferredStart estimatedDurationMinutes referenceImages progressStatus statusHistory createdAt"
       )
       .populate("quotation", "price estimatedDurationMinutes proposal")
+      .populate("cancelledBy", "name role")
       .sort({ startTime: 1 });
 
     return res.status(200).json({
@@ -532,6 +533,7 @@ export const getProviderBookings = async (req, res) => {
         "title category description address preferredStart estimatedDurationMinutes referenceImages progressStatus statusHistory"
       )
       .populate("quotation", "price estimatedDurationMinutes proposal")
+      .populate("cancelledBy", "name role")
       .sort({ startTime: 1 });
 
     return res.status(200).json({
@@ -936,9 +938,9 @@ export const updateBookingStatus = async (req, res) => {
           error.statusCode = 400;
           throw error;
         }
-      } else if (!["confirmed", "in-progress"].includes(booking.status)) {
+      } else if (booking.status !== "confirmed") {
         const error = new Error(
-          "Only booked or in-progress jobs can be cancelled."
+          "Bookings can only be cancelled before the service starts."
         );
         error.statusCode = 400;
         throw error;
