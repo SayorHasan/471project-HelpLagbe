@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -19,13 +19,20 @@ import {
 import {
   getRequestQuotations,
   acceptQuotation,
+  createCounterOffer,
 } from "../../services/quotationService";
 
 import { getMyServiceRequests } from "../../services/serviceRequestService";
+import { useAuth } from "../../context/AuthContext";
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
+import QuotationNegotiationPanel from "../../components/common/QuotationNegotiationPanel";
+import { canUserRespondToQuotation } from "../../utils/quotationOffers";
 
 function RequestQuotations() {
   const { requestId } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const socket = useRealtimeSocket();
 
   const [quotations, setQuotations] = useState([]);
   const [serviceRequest, setServiceRequest] = useState(null);
@@ -35,41 +42,96 @@ function RequestQuotations() {
   const [success, setSuccess] = useState("");
   const [sortBy, setSortBy] = useState("price");
 
+  const fetchData = useCallback(async () => {
+    try {
+      const [quotationData, requestData] = await Promise.all([
+        getRequestQuotations(requestId),
+        getMyServiceRequests(),
+      ]);
+
+      setQuotations(quotationData.quotations || []);
+      setError("");
+
+      const currentRequest = (requestData.serviceRequests || []).find(
+        (request) => request._id === requestId
+      );
+      if (!currentRequest) {
+        throw new Error("Service request not found.");
+      }
+
+      setServiceRequest(currentRequest);
+    } catch (error) {
+      setError(
+        error.response?.data?.message ||
+          error.message ||
+          "Unable to load request information."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [requestId]);
+
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        setError("");
-
-        const [quotationData, requestData] = await Promise.all([
-          getRequestQuotations(requestId),
-          getMyServiceRequests(),
-        ]);
-
-        setQuotations(quotationData.quotations || []);
-
-        const currentRequest = (
-          requestData.serviceRequests || []
-        ).find((request) => request._id === requestId);
-
+    let active = true;
+    Promise.all([getRequestQuotations(requestId), getMyServiceRequests()])
+      .then(([quotationData, requestData]) => {
+        if (!active) return;
+        const currentRequest = (requestData.serviceRequests || []).find(
+          (request) => request._id === requestId
+        );
         if (!currentRequest) {
           throw new Error("Service request not found.");
         }
 
+        setQuotations(quotationData.quotations || []);
         setServiceRequest(currentRequest);
-      } catch (error) {
-        setError(
-          error.response?.data?.message ||
-            error.message ||
-            "Unable to load request information."
-        );
-      } finally {
-        setLoading(false);
-      }
+        setError("");
+      })
+      .catch((error) => {
+        if (active) {
+          setError(
+            error.response?.data?.message ||
+              error.message ||
+              "Unable to load request information."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [requestId]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+
+    const refresh = () => fetchData();
+    const refreshForRequest = (event) => {
+      if (event.requestId === requestId) refresh();
     };
 
-    fetchData();
-  }, [requestId]);
+    socket.on("connect", refresh);
+    socket.on("quotation:updated", refreshForRequest);
+    socket.on("request:updated", refreshForRequest);
+    socket.on("booking:created", refreshForRequest);
+    socket.on("booking:updated", refreshForRequest);
+
+    return () => {
+      socket.off("connect", refresh);
+      socket.off("quotation:updated", refreshForRequest);
+      socket.off("request:updated", refreshForRequest);
+      socket.off("booking:created", refreshForRequest);
+      socket.off("booking:updated", refreshForRequest);
+    };
+  }, [fetchData, requestId, socket]);
+
+  const handleCounterOffer = async (quotation, price) => {
+    await createCounterOffer(quotation._id, price);
+    await fetchData();
+  };
 
   const handleAccept = async (quotation) => {
     const providerName =
@@ -402,6 +464,7 @@ function RequestQuotations() {
                 const isAvailable =
                   quotation.availability?.available === true;
                 const isPending = quotation.status === "pending";
+                const canRespond = canUserRespondToQuotation(quotation, user);
                 const averageRating =
                   Number(quotation.providerRating?.averageRating || 0);
                 const reviewCount =
@@ -442,7 +505,7 @@ function RequestQuotations() {
                         type="button"
                         className="quotation-comparison-hire"
                         onClick={() => handleAccept(quotation)}
-                        disabled={acceptingId !== null}
+                        disabled={acceptingId !== null || !canRespond}
                       >
                         Hire
                       </button>
@@ -456,7 +519,6 @@ function RequestQuotations() {
           <div className="quotations-list">
             {sortedQuotations.map((quotation, index) => {
               const isAccepted = quotation.status === "accepted";
-              const isPending = quotation.status === "pending";
               const isHiring = acceptingId === quotation._id;
               const isAvailable = quotation.availability?.available === true;
 
@@ -637,42 +699,16 @@ function RequestQuotations() {
 
                   {/* Footer */}
 
-                  <div className="quotation-card-footer">
-                    {isAccepted ? (
-                      <div className="quotation-hired-label">
-                        <CheckCircle2 size={19} />
-
-                        <div>
-                          <strong>Professional hired</strong>
-
-                          <span>
-                            This quotation was accepted.
-                          </span>
-                        </div>
-                      </div>
-                    ) : isPending ? (
-                      <button
-                        className="quotation-hire-button"
-                        onClick={() => handleAccept(quotation)}
-                        disabled={acceptingId !== null || !isAvailable}
-                      >
-                        {isHiring ? (
-                          "Processing your booking..."
-                        ) : !isAvailable ? (
-                          "Unavailable for This Time"
-                        ) : (
-                          <>
-                            Hire this Professional
-                            <ArrowRight size={18} />
-                          </>
-                        )}
-                      </button>
-                    ) : (
-                      <div className="quotation-closed-label">
-                        This quotation is no longer available.
-                      </div>
-                    )}
-                  </div>
+                  <QuotationNegotiationPanel
+                    quotation={quotation}
+                    user={user}
+                    onCounterOffer={(price) =>
+                      handleCounterOffer(quotation, price)
+                    }
+                    onAccept={() => handleAccept(quotation)}
+                    accepting={isHiring}
+                    acceptDisabled={!isAvailable}
+                  />
                 </article>
               );
             })}

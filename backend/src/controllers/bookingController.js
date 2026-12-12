@@ -10,6 +10,19 @@ import Review from "../models/Review.js";
 import { removeUploadedFiles } from "../middleware/uploadMiddleware.js";
 
 import checkProviderAvailability from "../utils/checkProviderAvailability.js";
+import {
+  canRespondToQuotation,
+  getLatestQuotationOffer,
+} from "../utils/quotationOffers.js";
+import {
+  canRequestEarlyStart,
+  hasReachedScheduledStart,
+  resolveEarlyStartRequest,
+} from "../utils/earlyStart.js";
+import {
+  emitToApprovedProviders,
+  emitToUsers,
+} from "../realtime.js";
 
 const createInitialHistory = (serviceRequest, quotation, booking) => {
   const requestedAt =
@@ -65,6 +78,67 @@ const getBookingHistory = (booking) => {
   return history;
 };
 
+const applyBookingProgress = async ({
+  booking,
+  serviceRequest,
+  status,
+  changedBy,
+  session,
+  cancellationReason,
+}) => {
+  const quotation = await Quotation.findById(booking.quotation).session(session);
+  if (!booking.statusHistory.length) {
+    booking.statusHistory = serviceRequest?.statusHistory?.length
+      ? serviceRequest.statusHistory
+      : createInitialHistory(serviceRequest, quotation, booking);
+  }
+
+  const changedAt = new Date();
+  booking.status = status;
+  booking.progressStatus = status;
+  booking.statusHistory.push({ status, changedAt, changedBy });
+
+  if (
+    ["in-progress", "cancelled"].includes(status) &&
+    booking.earlyStartRequest?.status === "pending"
+  ) {
+    booking.earlyStartRequest.status = "expired";
+    booking.earlyStartRequest.respondedAt = changedAt;
+    booking.earlyStartRequest.respondedBy = changedBy;
+  }
+
+  if (status === "cancelled") {
+    booking.cancellationReason = cancellationReason.trim();
+    booking.cancelledBy = changedBy;
+    booking.cancelledAt = changedAt;
+  }
+
+  await booking.save({ session });
+
+  if (serviceRequest) {
+    serviceRequest.progressStatus = status;
+    serviceRequest.statusHistory = booking.statusHistory;
+    if (status === "cancelled") {
+      serviceRequest.status = "cancelled";
+      serviceRequest.cancellationReason = booking.cancellationReason;
+      serviceRequest.cancelledBy = changedBy;
+      serviceRequest.cancelledAt = changedAt;
+    }
+    await serviceRequest.save({ session });
+  }
+
+  await Quotation.updateMany(
+    { request: booking.request },
+    {
+      $set: {
+        progressStatus: status,
+        statusHistory: booking.statusHistory,
+      },
+    },
+    { session }
+  );
+};
+
 // Customer accepts a quotation and creates a booking
 export const acceptQuotation = async (req, res) => {
   const session = await mongoose.startSession();
@@ -82,15 +156,18 @@ export const acceptQuotation = async (req, res) => {
     }
 
     let booking;
+    let quotationProviderIds = [];
 
     await session.withTransaction(async () => {
-      // Find the customer's service request
-      const serviceRequest = await ServiceRequest.findOne({
-        _id: requestId,
-        customer: req.user._id,
-      }).session(session);
+      const serviceRequest = await ServiceRequest.findById(requestId).session(
+        session
+      );
 
-      if (!serviceRequest) {
+      if (
+        !serviceRequest ||
+        (req.user.role === "customer" &&
+          serviceRequest.customer.toString() !== req.user._id.toString())
+      ) {
         const error = new Error("Service request not found.");
         error.statusCode = 404;
         throw error;
@@ -114,8 +191,53 @@ export const acceptQuotation = async (req, res) => {
         throw error;
       }
 
+      const requestQuotations = await Quotation.find({
+        request: serviceRequest._id,
+      })
+        .select("provider")
+        .session(session)
+        .lean();
+      quotationProviderIds = requestQuotations.map(
+        (requestQuotation) => requestQuotation.provider
+      );
+
+      const isCustomer =
+        req.user.role === "customer" &&
+        serviceRequest.customer.toString() === req.user._id.toString();
+      const isProvider =
+        req.user.role === "provider" &&
+        quotation.provider.toString() === req.user._id.toString();
+      if (!isCustomer && !isProvider) {
+        const error = new Error(
+          "You are not authorized to accept this quotation."
+        );
+        error.statusCode = 403;
+        throw error;
+      }
+
       if (quotation.status !== "pending") {
         const error = new Error("This quotation is no longer available.");
+        error.statusCode = 409;
+        throw error;
+      }
+
+      if (
+        !canRespondToQuotation({
+          quotation,
+          serviceRequest,
+          user: req.user,
+        })
+      ) {
+        const error = new Error(
+          "You cannot accept your own latest offer. Wait for the other participant to respond."
+        );
+        error.statusCode = 409;
+        throw error;
+      }
+
+      const latestOffer = getLatestQuotationOffer(quotation);
+      if (!latestOffer) {
+        const error = new Error("This quotation has no valid offer.");
         error.statusCode = 409;
         throw error;
       }
@@ -234,11 +356,11 @@ export const acceptQuotation = async (req, res) => {
           {
             request: serviceRequest._id,
             quotation: quotation._id,
-            customer: req.user._id,
+            customer: serviceRequest.customer,
             provider: quotation.provider,
             startTime,
             endTime,
-            agreedPrice: quotation.price,
+            agreedPrice: latestOffer.price,
             jobTitle: serviceRequest.title || serviceRequest.category,
             jobCategory: serviceRequest.category,
             jobDescription: serviceRequest.description,
@@ -319,6 +441,28 @@ export const acceptQuotation = async (req, res) => {
         error.statusCode = 409;
         throw error;
       }
+    });
+
+    emitToUsers(
+      [booking.customer, booking.provider],
+      "booking:created",
+      {
+        bookingId: booking._id.toString(),
+        requestId: booking.request.toString(),
+        status: booking.status,
+      }
+    );
+    emitToUsers(
+      [booking.customer, ...quotationProviderIds],
+      "quotation:updated",
+      {
+        requestId: booking.request.toString(),
+        quotationId: booking.quotation.toString(),
+      }
+    );
+    emitToApprovedProviders("request:updated", {
+      requestId: booking.request.toString(),
+      status: "hired",
     });
 
     return res.status(201).json({
@@ -468,6 +612,233 @@ export const getBookingById = async (req, res) => {
   }
 };
 
+export const getCustomerPendingEarlyStartRequests = async (req, res) => {
+  try {
+    const bookings = await Booking.find({
+      customer: req.user._id,
+      status: "confirmed",
+      "earlyStartRequest.status": "pending",
+      startTime: { $gt: new Date() },
+    })
+      .populate("provider", "name")
+      .populate("request", "title")
+      .sort({ "earlyStartRequest.requestedAt": 1 });
+
+    return res.status(200).json({ success: true, bookings });
+  } catch (error) {
+    console.error("Get pending early-start requests error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve early-start requests.",
+    });
+  }
+};
+
+export const requestEarlyStart = async (req, res) => {
+  const session = await mongoose.startSession();
+  try {
+    const { bookingId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(bookingId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid booking ID.",
+      });
+    }
+
+    let updatedBooking;
+    await session.withTransaction(async () => {
+      const booking = await Booking.findById(bookingId).session(session);
+      if (!booking) {
+        const error = new Error("Booking not found.");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      if (booking.provider.toString() !== req.user._id.toString()) {
+        const error = new Error("Only the assigned provider can request an early start.");
+        error.statusCode = 403;
+        throw error;
+      }
+
+      if (!canRequestEarlyStart({
+        booking,
+        providerId: req.user._id,
+      })) {
+        const error = new Error(
+          "An early start cannot be requested for this booking."
+        );
+        error.statusCode = 409;
+        throw error;
+      }
+
+      booking.earlyStartRequest = {
+        status: "pending",
+        requestedAt: new Date(),
+        respondedAt: null,
+        respondedBy: null,
+      };
+      await booking.save({ session });
+      updatedBooking = booking;
+    });
+
+    const payload = {
+      bookingId: updatedBooking._id.toString(),
+      requestId: updatedBooking.request.toString(),
+      status: updatedBooking.status,
+    };
+    emitToUsers(
+      [updatedBooking.customer],
+      "booking:early-start-requested",
+      payload
+    );
+    emitToUsers(
+      [updatedBooking.customer, updatedBooking.provider],
+      "booking:updated",
+      payload
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Early-start approval requested.",
+      booking: updatedBooking,
+    });
+  } catch (error) {
+    if (!error.statusCode) {
+      console.error("Request early start error:", error);
+    }
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.statusCode
+        ? error.message
+        : "Failed to request an early start.",
+    });
+  } finally {
+    await session.endSession();
+  }
+};
+
+export const respondToEarlyStartRequest = async (req, res) => {
+  const session = await mongoose.startSession();
+  try {
+    const { bookingId } = req.params;
+    const decision = req.body?.decision;
+
+    if (!mongoose.Types.ObjectId.isValid(bookingId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid booking ID.",
+      });
+    }
+    if (!["approve", "decline"].includes(decision)) {
+      return res.status(400).json({
+        success: false,
+        message: "Choose whether to approve or decline the early start.",
+      });
+    }
+
+    let updatedBooking;
+    let resolvedDecision;
+    await session.withTransaction(async () => {
+      const booking = await Booking.findById(bookingId).session(session);
+      if (!booking) {
+        const error = new Error("Booking not found.");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      if (booking.customer.toString() !== req.user._id.toString()) {
+        const error = new Error("Only the customer can decide this request.");
+        error.statusCode = 403;
+        throw error;
+      }
+      if (
+        booking.status !== "confirmed" ||
+        booking.earlyStartRequest?.status !== "pending"
+      ) {
+        const error = new Error("This early-start request is no longer pending.");
+        error.statusCode = 409;
+        throw error;
+      }
+
+      const respondedAt = new Date();
+      resolvedDecision = resolveEarlyStartRequest({
+        booking,
+        decision,
+        respondedBy: req.user._id,
+        now: respondedAt,
+      });
+      if (resolvedDecision === "expired") {
+        await booking.save({ session });
+        updatedBooking = booking;
+        return;
+      }
+
+      if (resolvedDecision === "approved") {
+        const serviceRequest = await ServiceRequest.findById(
+          booking.request
+        ).session(session);
+        if (!serviceRequest) {
+          const error = new Error("The associated service request was not found.");
+          error.statusCode = 404;
+          throw error;
+        }
+
+        await applyBookingProgress({
+          booking,
+          serviceRequest,
+          status: "in-progress",
+          changedBy: booking.provider,
+          session,
+        });
+      } else {
+        await booking.save({ session });
+      }
+      updatedBooking = booking;
+    });
+
+    const payload = {
+      bookingId: updatedBooking._id.toString(),
+      requestId: updatedBooking.request.toString(),
+      status: updatedBooking.status,
+      decision: resolvedDecision,
+    };
+    emitToUsers(
+      [updatedBooking.customer, updatedBooking.provider],
+      "booking:early-start-resolved",
+      payload
+    );
+    emitToUsers(
+      [updatedBooking.customer, updatedBooking.provider],
+      "booking:updated",
+      payload
+    );
+
+    return res.status(200).json({
+      success: true,
+      message:
+        resolvedDecision === "approved"
+          ? "Early start approved."
+          : resolvedDecision === "declined"
+            ? "Early start declined. The provider can start at the scheduled time."
+            : "The scheduled start time has arrived; the provider can start now.",
+      decision: resolvedDecision,
+      booking: updatedBooking,
+    });
+  } catch (error) {
+    if (!error.statusCode) {
+      console.error("Respond to early-start request error:", error);
+    }
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.statusCode
+        ? error.message
+        : "Failed to respond to the early-start request.",
+    });
+  } finally {
+    await session.endSession();
+  }
+};
+
 // Update booking status
 export const updateBookingStatus = async (req, res) => {
   const session = await mongoose.startSession();
@@ -506,6 +877,7 @@ export const updateBookingStatus = async (req, res) => {
     }
 
     let updatedBooking;
+    let earlyStartExpired = false;
     await session.withTransaction(async () => {
       const booking = await Booking.findById(bookingId).session(session);
       if (!booking) {
@@ -549,9 +921,9 @@ export const updateBookingStatus = async (req, res) => {
           error.statusCode = 400;
           throw error;
         }
-        if (new Date() < booking.startTime) {
+        if (!hasReachedScheduledStart(booking.startTime)) {
           const error = new Error(
-            "You cannot start this booking before its scheduled time."
+            "The customer must approve an early start before the scheduled time."
           );
           error.statusCode = 400;
           throw error;
@@ -575,57 +947,43 @@ export const updateBookingStatus = async (req, res) => {
       const serviceRequest = await ServiceRequest.findById(
         booking.request
       ).session(session);
-      const quotation = await Quotation.findById(booking.quotation).session(
-        session
-      );
-      if (!booking.statusHistory.length) {
-        booking.statusHistory = serviceRequest?.statusHistory?.length
-          ? serviceRequest.statusHistory
-          : createInitialHistory(serviceRequest, quotation, booking);
-      }
-
-      const changedAt = new Date();
-      booking.status = status;
-      booking.progressStatus = status;
-      booking.statusHistory.push({
+      earlyStartExpired =
+        booking.earlyStartRequest?.status === "pending" &&
+        ["in-progress", "cancelled"].includes(status);
+      await applyBookingProgress({
+        booking,
+        serviceRequest,
         status,
-        changedAt,
         changedBy: req.user._id,
+        session,
+        cancellationReason,
       });
-
-      if (status === "cancelled") {
-        booking.cancellationReason = cancellationReason.trim();
-        booking.cancelledBy = req.user._id;
-        booking.cancelledAt = changedAt;
-      }
-
-      await booking.save({ session });
-
-      if (serviceRequest) {
-        serviceRequest.progressStatus = status;
-        serviceRequest.statusHistory = booking.statusHistory;
-        if (status === "cancelled") {
-          serviceRequest.status = "cancelled";
-          serviceRequest.cancellationReason = booking.cancellationReason;
-          serviceRequest.cancelledBy = req.user._id;
-          serviceRequest.cancelledAt = changedAt;
-        }
-        await serviceRequest.save({ session });
-      }
-
-      await Quotation.updateMany(
-        { request: booking.request },
-        {
-          $set: {
-            progressStatus: status,
-            statusHistory: booking.statusHistory,
-          },
-        },
-        { session }
-      );
 
       updatedBooking = booking;
     });
+
+    if (earlyStartExpired) {
+      emitToUsers(
+        [updatedBooking.customer, updatedBooking.provider],
+        "booking:early-start-resolved",
+        {
+          bookingId: updatedBooking._id.toString(),
+          requestId: updatedBooking.request.toString(),
+          status: updatedBooking.status,
+          decision: "expired",
+        }
+      );
+    }
+
+    emitToUsers(
+      [updatedBooking.customer, updatedBooking.provider],
+      "booking:updated",
+      {
+        bookingId: updatedBooking._id.toString(),
+        requestId: updatedBooking.request.toString(),
+        status: updatedBooking.status,
+      }
+    );
 
     return res.status(200).json({
       success: true,

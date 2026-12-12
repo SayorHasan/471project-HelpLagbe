@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Search,
   RefreshCw,
@@ -23,8 +23,10 @@ import {
 
 import { getMarketplaceRequests } from "../../services/marketplaceService";
 import { createQuotation } from "../../services/quotationService";
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 
 function FindRequests() {
+  const socket = useRealtimeSocket();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -42,19 +44,16 @@ function FindRequests() {
     proposal: "",
   });
 
-  const fetchRequests = async (isRefresh = false) => {
+  const fetchRequests = useCallback(async (isRefresh = false) => {
     try {
       if (isRefresh) {
         setRefreshing(true);
-      } else {
-        setLoading(true);
       }
-
-      setError("");
 
       const data = await getMarketplaceRequests();
       setRequests(data.serviceRequests || []);
       setEmptyMessage(data.message || "");
+      setError("");
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -64,11 +63,46 @@ function FindRequests() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchRequests();
+    let active = true;
+    getMarketplaceRequests()
+      .then((data) => {
+        if (!active) return;
+        setRequests(data.serviceRequests || []);
+        setEmptyMessage(data.message || "");
+        setError("");
+      })
+      .catch((err) => {
+        if (active) {
+          setError(
+            err.response?.data?.message ||
+              "Failed to load service requests."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+
+    const refresh = () => fetchRequests(true);
+    socket.on("connect", refresh);
+    socket.on("request:updated", refresh);
+
+    return () => {
+      socket.off("connect", refresh);
+      socket.off("request:updated", refresh);
+    };
+  }, [fetchRequests, socket]);
 
   const formatDate = (date) =>
     new Date(date).toLocaleDateString("en-GB", {
