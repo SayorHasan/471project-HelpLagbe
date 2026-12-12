@@ -1,0 +1,261 @@
+.provider-bookings-page {
+  display: flex;
+  width: 100%;
+  max-width: 1120px;
+  flex-direction: column;
+  gap: 24px;
+  margin: 0 auto;
+  padding-bottom: 36px;
+  color: var(--ink-primary);
+}
+
+.provider-bookings-page .provider-bookings-header {
+  align-items: flex-end;
+  padding: 8px 0 2px;
+}
+
+.provider-bookings-page .provider-bookings-header h1 {
+  margin: 8px 0;
+  color: var(--ink-primary);
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+
+.provider-bookings-page .provider-bookings-header p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.provider-bookings-page .provider-bookings-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.provider-bookings-page .provider-bookings-refresh {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.provider-bookings-page .provider-bookings-refresh:hover {
+  border-color: rgba(225, 29, 72, 0.25);
+  background: rgba(225, 29, 72, 0.04);
+  color: var(--accent-primary);
+  transform: translateY(-1px);
+}
+
+.provider-bookings-page .provider-bookings-refresh:disabled {
+  cursor: wait;
+  opacity: 0.6;
+  transform: none;
+}
+
+.provider-bookings-page .activity-status-tabs {
+  margin: 0;
+}
+
+.provider-bookings-page .provider-booking-list-section {
+  gap: 15px;
+}
+
+.provider-bookings-page .provider-booking-section-heading h2 {
+  margin: 0 0 5px;
+  color: var(--ink-primary);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.provider-bookings-page .provider-booking-section-heading p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.provider-bookings-page .provider-booking-section-heading > span {
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.provider-bookings-page .provider-booking-list {
+  gap: 14px;
+}
+
+.provider-bookings-page .provider-booking-card {
+  padding: 22px;
+  border-color: var(--border-hairline);
+  border-radius: 18px;
+  box-shadow: var(--shadow-ambient);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.provider-bookings-page .provider-booking-card:hover {
+  border-color: rgba(225, 29, 72, 0.2);
+  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.14);
+  transform: translateY(-2px);
+}
+
+.provider-bookings-page .provider-booking-card-header {
+  border-color: var(--border-hairline);
+}
+
+.provider-bookings-page .provider-booking-category {
+  border-radius: 999px;
+  background: rgba(225, 29, 72, 0.08);
+  color: var(--accent-primary);
+}
+
+.provider-bookings-page .provider-booking-card-header h3 {
+  color: var(--ink-primary);
+  font-size: 19px;
+  letter-spacing: -0.025em;
+}
+
+.provider-bookings-page .provider-booking-detail > svg {
+  color: var(--accent-primary);
+}
+
+.provider-bookings-page .provider-booking-detail strong,
+.provider-bookings-page .provider-booking-customer-info strong {
+  color: var(--ink-primary);
+}
+
+.provider-bookings-page .provider-booking-customer {
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  background: #f8f8fa;
+}
+
+.provider-bookings-page .provider-booking-customer-avatar {
+  background: rgba(225, 29, 72, 0.09);
+  color: var(--accent-primary);
+}
+
+.provider-bookings-page .provider-booking-phone {
+  color: var(--accent-primary);
+}
+
+.provider-bookings-page .provider-booking-phone:hover {
+  color: var(--accent-primary-hover);
+}
+
+.provider-bookings-page .provider-booking-card-footer {
+  flex-wrap: wrap;
+  border-color: var(--border-hairline);
+}
+
+.provider-bookings-page .booking-details-link {
+  margin-left: auto;
+  color: var(--accent-primary);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.provider-bookings-page .booking-details-link:hover {
+  text-decoration: underline;
+}
+
+.provider-bookings-page .provider-booking-actions button {
+  min-height: 40px;
+  border-radius: 11px;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.provider-bookings-page .provider-booking-start,
+.provider-bookings-page .provider-booking-complete {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+}
+
+.provider-bookings-page .provider-booking-start:hover:not(:disabled),
+.provider-bookings-page .provider-booking-complete:hover:not(:disabled) {
+  border-color: var(--accent-primary-hover);
+  background: var(--accent-primary-hover);
+  transform: translateY(-1px);
+}
+
+.provider-bookings-page .provider-booking-cancel {
+  border-color: rgba(225, 29, 72, 0.2);
+  color: var(--accent-primary);
+}
+
+.provider-bookings-page .provider-booking-cancel:hover:not(:disabled) {
+  background: rgba(225, 29, 72, 0.06);
+}
+
+.provider-bookings-page .provider-booking-state {
+  border-color: var(--border-hairline);
+  border-radius: 18px;
+  box-shadow: var(--shadow-ambient);
+}
+
+.provider-bookings-page .provider-booking-state h3 {
+  color: var(--ink-primary);
+}
+
+@media (max-width: 900px) {
+  .provider-bookings-page .activity-status-tabs--provider-bookings {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .provider-bookings-page .provider-bookings-header {
+    align-items: flex-start;
+  }
+
+  .provider-bookings-page .provider-bookings-header-actions {
+    width: 100%;
+  }
+
+  .provider-bookings-page .provider-bookings-header-actions > * {
+    flex: 1 1 auto;
+  }
+
+  .provider-bookings-page .provider-booking-card-footer {
+    align-items: flex-start;
+  }
+
+  .provider-bookings-page .booking-details-link {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .provider-bookings-page *,
+  .provider-bookings-page *::before,
+  .provider-bookings-page *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

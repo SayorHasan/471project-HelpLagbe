@@ -1,0 +1,251 @@
+.dashboard-content .find-requests-page {
+  max-width: 1120px;
+  gap: 24px;
+  color: var(--ink-primary);
+}
+
+.find-requests-page .find-requests-header h1 {
+  color: var(--ink-primary);
+  font-size: clamp(26px, 3vw, 34px);
+  letter-spacing: -0.04em;
+}
+
+.find-requests-page .find-requests-header p,
+.find-requests-page .find-requests-section-heading p {
+  color: var(--ink-secondary);
+}
+
+.find-requests-page .find-requests-count {
+  border-color: var(--border-hairline);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  color: var(--accent-primary);
+  box-shadow: var(--shadow-ambient);
+}
+
+.find-requests-page .find-requests-count strong {
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.find-requests-page .find-opportunity-banner {
+  border: 1px solid rgba(225, 29, 72, 0.12);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 92% 10%, rgba(225, 29, 72, 0.1), transparent 38%),
+    linear-gradient(120deg, #fff 0%, #fff8f9 100%);
+  box-shadow: var(--shadow-ambient);
+  color: var(--ink-primary);
+}
+
+.find-requests-page .find-opportunity-banner-icon {
+  background: rgba(225, 29, 72, 0.09);
+  color: var(--accent-primary);
+}
+
+.find-requests-page .find-opportunity-banner p {
+  color: var(--ink-secondary);
+}
+
+.find-requests-page .find-opportunity-banner-decoration {
+  color: rgba(225, 29, 72, 0.2);
+}
+
+.find-requests-page .find-section-eyebrow {
+  color: var(--accent-primary);
+}
+
+.find-requests-page .find-requests-section-heading h2 {
+  color: var(--ink-primary);
+  letter-spacing: -0.03em;
+}
+
+.find-requests-page .find-refresh-button {
+  border-color: var(--border-hairline);
+  border-radius: 11px;
+  color: var(--ink-secondary);
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.find-requests-page .find-refresh-button:hover {
+  border-color: rgba(225, 29, 72, 0.25);
+  background: rgba(225, 29, 72, 0.04);
+  color: var(--accent-primary);
+  transform: translateY(-1px);
+}
+
+.find-requests-page .find-request-card {
+  border-color: var(--border-hairline);
+  border-radius: 18px;
+  box-shadow: var(--shadow-ambient);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.find-requests-page .find-request-card:hover {
+  border-color: rgba(225, 29, 72, 0.2);
+  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.14);
+  transform: translateY(-2px);
+}
+
+.find-requests-page .find-request-card-active {
+  border-color: rgba(225, 29, 72, 0.36);
+  box-shadow: 0 10px 28px rgba(225, 29, 72, 0.08);
+}
+
+.find-requests-page .find-request-card-header,
+.find-requests-page .find-request-details,
+.find-requests-page .find-request-description,
+.find-requests-page .find-request-bottom {
+  border-color: var(--border-hairline);
+}
+
+.find-requests-page .find-request-category {
+  border-radius: 999px;
+  background: rgba(225, 29, 72, 0.08);
+  color: var(--accent-primary);
+}
+
+.find-requests-page .find-request-title-group h3 {
+  color: var(--ink-primary);
+  letter-spacing: -0.025em;
+}
+
+.find-requests-page .find-request-detail-icon,
+.find-requests-page .find-request-customer-icon {
+  background: rgba(225, 29, 72, 0.07);
+  color: var(--accent-primary);
+}
+
+.find-requests-page .find-request-detail strong,
+.find-requests-page .find-request-customer-info strong {
+  color: var(--ink-primary);
+}
+
+.find-requests-page .find-request-description-heading {
+  color: var(--ink-primary);
+}
+
+.find-requests-page .find-quotation-button,
+.find-requests-page .find-submit-button {
+  border-radius: 11px;
+  background: var(--accent-primary);
+  transition:
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.find-requests-page .find-quotation-button:hover,
+.find-requests-page .find-submit-button:hover {
+  background: var(--accent-primary-hover);
+  transform: translateY(-1px);
+}
+
+.find-requests-page .find-quotation-button-open {
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--ink-secondary);
+}
+
+.find-requests-page .find-quotation-button-open:hover {
+  background: rgba(15, 23, 42, 0.1);
+  color: var(--ink-primary);
+}
+
+.find-requests-page .find-quotation-form {
+  border-color: var(--border-hairline);
+  border-radius: 16px;
+  background: #fafafa;
+}
+
+.find-requests-page .find-form-heading-icon {
+  background: rgba(225, 29, 72, 0.09);
+  color: var(--accent-primary);
+}
+
+.find-requests-page .find-quotation-form-heading > div:last-child > span {
+  color: var(--accent-primary);
+}
+
+.find-requests-page .find-quotation-form-heading h3 {
+  color: var(--ink-primary);
+}
+
+.find-requests-page .find-input-wrapper,
+.find-requests-page .find-quotation-proposal textarea {
+  border-color: var(--border-hairline);
+  border-radius: 11px;
+}
+
+.find-requests-page .find-input-wrapper:focus-within,
+.find-requests-page .find-quotation-proposal textarea:focus {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.1);
+}
+
+.find-requests-page .find-input-wrapper input,
+.find-requests-page .find-quotation-proposal textarea {
+  color: var(--ink-primary);
+}
+
+.find-requests-page .find-cancel-button,
+.find-requests-page .find-submit-button {
+  min-height: 42px;
+  border-radius: 11px;
+}
+
+.find-requests-page .find-cancel-button {
+  border-color: var(--border-hairline);
+}
+
+.find-requests-page .find-requests-state {
+  border-color: var(--border-hairline);
+  border-radius: 18px;
+  box-shadow: var(--shadow-ambient);
+}
+
+.find-requests-page .find-requests-state-icon {
+  background: rgba(225, 29, 72, 0.08);
+  color: var(--accent-primary);
+}
+
+.find-requests-page .find-requests-state h3 {
+  color: var(--ink-primary);
+}
+
+@media (max-width: 700px) {
+  .find-requests-page .find-opportunity-banner {
+    border-radius: 16px;
+  }
+
+  .find-requests-page .find-quotation-form {
+    padding: 17px;
+  }
+
+  .find-requests-page .find-quotation-form-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .find-requests-page .find-quotation-form-actions {
+    width: 100%;
+  }
+
+  .find-requests-page .find-quotation-form-actions > button {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .find-requests-page *,
+  .find-requests-page *::before,
+  .find-requests-page *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

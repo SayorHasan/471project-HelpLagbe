@@ -1,14 +1,17 @@
 // frontend/src/pages/booking/Workspace.jsx
 // MODULE 2: Service Workspace — chat + image sharing for one confirmed booking
-import { useEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { getWorkspace, getMessages, sendMessage, shareImage } from "../../services/workspaceService";
-import "../omor-modules.css";
+import { useAuth } from "../../context/AuthContext";
+import "../professional-shared.css";
+import "./workspace.css";
 
 const SERVER = "http://localhost:3000";
 
-export default function Workspace() {
+export default function Workspace({ embedded = false }) {
   const { bookingId } = useParams();
+  const { user } = useAuth();
   const [booking, setBooking] = useState(null);
   const [myId, setMyId] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -17,14 +20,14 @@ export default function Workspace() {
   const [error, setError] = useState("");
   const chatEnd = useRef(null);
 
-  const loadMessages = async () => {
+  const loadMessages = useCallback(async () => {
     try {
       const data = await getMessages(bookingId);
       setMessages(data.messages);
     } catch (err) {
       setError(err.response?.data?.message || "Could not load messages.");
     }
-  };
+  }, [bookingId]);
 
   useEffect(() => {
     getWorkspace(bookingId)
@@ -37,7 +40,7 @@ export default function Workspace() {
     // check for new messages every 5 seconds
     const timer = setInterval(loadMessages, 5000);
     return () => clearInterval(timer);
-  }, [bookingId]);
+  }, [bookingId, loadMessages]);
 
   // scroll to the newest message
   useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.length]);
@@ -61,11 +64,13 @@ export default function Workspace() {
     }
   };
 
-  if (error && !booking) return <div className="om-ws"><div className="om-error">{error}</div></div>;
-  if (!booking) return <div className="om-ws"><div className="om-loading">Opening workspace...</div></div>;
+  const workspaceClassName = embedded ? "om-ws om-ws-embedded" : "om-ws";
+
+  if (error && !booking) return <div className={workspaceClassName}><div className="om-error">{error}</div></div>;
+  if (!booking) return <div className={workspaceClassName}><div className="om-loading">Opening workspace...</div></div>;
 
   return (
-    <div className="om-ws">
+    <div className={workspaceClassName}>
       <div className="om-ws-head">
         <div>
           <h2>{booking.jobTitle || "Service workspace"}</h2>
@@ -73,11 +78,23 @@ export default function Workspace() {
             Customer: {booking.customer.name} &middot; Provider: {booking.provider.name}
           </p>
         </div>
-        <span className="om-status">{booking.status}</span>
+        <div className="om-ws-actions">
+          <span className="om-status">{booking.status}</span>
+          {!embedded && (
+            <Link
+              className="om-back-link"
+              to={user.role === "provider" ? "/provider/messages" : "/customer/messages"}
+            >
+              Back to messages
+            </Link>
+          )}
+        </div>
       </div>
 
       <div className="om-chat">
-        {messages.length === 0 && <p className="om-sub" style={{ textAlign: "center" }}>No messages yet. Say hello!</p>}
+        {messages.length === 0 && (
+          <p className="om-sub om-no-messages">No messages yet. Say hello!</p>
+        )}
         {messages.map((m) => {
           const mine = myId ? m.sender?._id === myId : m.sender?.role === "customer";
           return (
@@ -108,7 +125,7 @@ export default function Workspace() {
         <button className="om-btn" type="submit" disabled={!text.trim() && !file}>Send</button>
       </form>
       {file && <p className="om-file-name">Selected photo: {file.name}</p>}
-      {error && <p className="om-error" style={{ marginTop: 10, padding: 12 }}>{error}</p>}
+      {error && <p className="om-error om-inline-error">{error}</p>}
     </div>
   );
 }

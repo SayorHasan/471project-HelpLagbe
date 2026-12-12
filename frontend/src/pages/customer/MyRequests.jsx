@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  ArrowLeft,
   ClipboardList,
   CalendarDays,
   Clock3,
@@ -26,6 +27,8 @@ import JobProgressTracker from "../../components/common/JobProgressTracker";
 import { getImageLink } from "../../services/profileService";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import CancellationDialog from "../../components/common/CancellationDialog";
+import "../activity-status-tabs.css";
+import "./my-requests.css";
 
 const loadCustomerRequests = async () => {
   const data = await getMyServiceRequests();
@@ -270,65 +273,88 @@ function MyRequests() {
   });
 
   const filterOptions = [
-    { key: "all", label: "All", count: requests.length },
+    { key: "all", label: "All", count: requests.length, icon: ClipboardList },
     {
       key: "active",
       label: "Open",
       count: requests.filter((request) => request.status === "active").length,
+      icon: Search,
     },
     {
       key: "hired",
-    label: "Booked",
+      label: "Booked",
       count: requests.filter((request) => request.status === "hired").length,
+      icon: Banknote,
     },
     {
-    key: "in-progress",
-    label: "In progress",
-    count: requests.filter((request) => request.status === "in-progress").length,
+      key: "in-progress",
+      label: "In progress",
+      count: requests.filter((request) => request.status === "in-progress").length,
+      icon: Clock3,
     },
     {
-    key: "completed",
-    label: "Completed",
-    count: requests.filter((request) => request.status === "completed").length,
+      key: "completed",
+      label: "Completed",
+      count: requests.filter((request) => request.status === "completed").length,
+      icon: CalendarDays,
     },
     {
       key: "cancelled",
       label: "Cancelled",
       count: requests.filter((request) => request.status === "cancelled").length,
+      icon: XCircle,
     },
   ];
   return (
-    <div className="customer-dashboard">
-      <section className="customer-welcome">
-        <div>
+    <div className="customer-dashboard my-requests-page">
+      <header className="my-requests-header">
+        <Link
+          to="/customer/dashboard"
+          className="bookings-back-link"
+        >
+          <ArrowLeft size={17} />
+          Back to Dashboard
+        </Link>
+
+        <div className="bookings-heading-content">
+          <div className="my-requests-heading-copy">
           <span className="dashboard-eyebrow">CUSTOMER WORKSPACE</span>
           <h1>My Requests</h1>
-          <p>Manage your service requests and compare quotations from professionals.</p>
+            <p>
+              Keep every request, quotation, and service update organized in
+              one place.
+            </p>
+            <Link to="/customer/requests/new" className="request-create-cta">
+              <Plus size={17} />
+              Create a request
+            </Link>
+          </div>
+          <div className="bookings-heading-icon" aria-hidden="true">
+            <ClipboardList size={32} />
+          </div>
         </div>
-        <Link to="/customer/requests/new" className="customer-primary-button">
-          <Plus size={18} /> Create Request
-        </Link>
-      </section>
+      </header>
 
       <section className="customer-recent">
         <div className="my-requests-toolbar">
           <div
-            className="my-requests-filters"
+            className="activity-status-tabs activity-status-tabs--requests"
             role="group"
             aria-label="Filter requests by status"
           >
-            {filterOptions.map((option) => (
+            {filterOptions.map(({ key, label, count, icon: Icon }) => (
               <button
                 type="button"
-                key={option.key}
-                className={`my-requests-filter ${
-                  statusFilter === option.key ? "selected" : ""
+                key={key}
+                className={`activity-status-tab ${
+                  statusFilter === key ? "is-active" : ""
                 }`}
-                onClick={() => setStatusFilter(option.key)}
-                aria-pressed={statusFilter === option.key}
+                onClick={() => setStatusFilter(key)}
+                aria-pressed={statusFilter === key}
               >
-                {option.label}
-                <span>{option.count}</span>
+                <Icon size={15} />
+                <span>{label}</span>
+                <strong>{count}</strong>
               </button>
             ))}
           </div>

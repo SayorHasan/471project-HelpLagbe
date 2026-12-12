@@ -1,88 +1,329 @@
-// frontend/src/pages/ProfessionalProfile.jsx
-// MODULE 1: one professional's public profile
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
+import {
+  BadgeCheck,
+  BriefcaseBusiness,
+  CalendarDays,
+  ChevronLeft,
+  Eye,
+  Image as ImageIcon,
+  MapPin,
+  Sparkles,
+  Star,
+  Wallet,
+  Wrench,
+} from "lucide-react";
 import { getProfessional } from "../services/professionalService";
-import "./omor-modules.css";
+import { getImageLink } from "../services/profileService";
+import DashboardReturnLink from "../components/common/DashboardReturnLink";
+import "./professional-profile.css";
 
-const SERVER = "http://localhost:3000";
+const asList = (value) => (Array.isArray(value) ? value : []);
 const initials = (name = "") => name.trim().charAt(0).toUpperCase() || "?";
+
+function ProfileState({ children, isError = false }) {
+  return (
+    <div className="public-professional-page">
+      <div className="pp-top-actions">
+        <Link className="pp-back-link" to="/professionals">
+          <ChevronLeft size={17} aria-hidden="true" />
+          Back to professionals
+        </Link>
+        <DashboardReturnLink />
+      </div>
+      <div
+        className={`pp-state-card${isError ? " is-error" : ""}`}
+        role={isError ? "alert" : "status"}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export default function ProfessionalProfile() {
   const { id } = useParams();
-  const [pro, setPro] = useState(null);
-  const [error, setError] = useState("");
+  const [profileResult, setProfileResult] = useState(null);
 
   useEffect(() => {
+    let active = true;
+
     getProfessional(id)
-      .then((data) => setPro(data.professional))
-      .catch((err) => setError(err.response?.data?.message || "Could not load profile."));
+      .then((data) => {
+        if (active) {
+          setProfileResult({
+            id,
+            professional: data.professional,
+            error: "",
+          });
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setProfileResult({
+            id,
+            professional: null,
+            error:
+              err.response?.data?.message ||
+              "Could not load this professional's profile.",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
   }, [id]);
 
-  if (error) return <div className="om-page"><div className="om-error">{error}</div></div>;
-  if (!pro) return <div className="om-page"><div className="om-loading">Loading profile...</div></div>;
+  const currentResult = profileResult?.id === id ? profileResult : null;
+  const pro = currentResult?.professional;
+  const error = currentResult?.error;
+
+  if (error) {
+    return (
+      <ProfileState isError>
+        <div className="pp-state-icon">
+          <BriefcaseBusiness size={22} aria-hidden="true" />
+        </div>
+        <h1>Profile unavailable</h1>
+        <p>{error}</p>
+        <Link className="pp-primary-link" to="/professionals">
+          Browse professionals
+        </Link>
+      </ProfileState>
+    );
+  }
+
+  if (!pro) {
+    return (
+      <ProfileState>
+        <span className="pp-loading-mark" aria-hidden="true" />
+        <h1>Loading professional profile</h1>
+        <p>Getting their services, experience, and work samples ready.</p>
+      </ProfileState>
+    );
+  }
+
+  const categories = asList(pro.serviceCategories);
+  const areas = asList(pro.serviceAreas);
+  const skills = asList(pro.skills);
+  const charges = asList(pro.serviceCharges);
+  const portfolio = asList(pro.portfolioImages);
+  const experienceYears = Number(pro.experienceYears);
+  const averageRating = Number(pro.rating?.averageRating) || 0;
+  const reviewCount = Number(pro.rating?.reviewCount) || 0;
+  const profileViews = Number(pro.profileViews) || 0;
+  const memberYear = pro.createdAt ? new Date(pro.createdAt).getFullYear() : null;
 
   return (
-    <div className="om-page">
-      <Link className="om-back" to="/professionals">&larr; Back to search</Link>
+    <main className="public-professional-page">
+      <div className="pp-top-actions">
+        <Link className="pp-back-link" to="/professionals">
+          <ChevronLeft size={17} aria-hidden="true" />
+          Back to professionals
+        </Link>
+        <DashboardReturnLink />
+      </div>
 
-      <div className="om-profile-head">
-        {pro.profileImage
-          ? <img className="om-avatar om-avatar-lg" src={SERVER + pro.profileImage} alt={pro.name} />
-          : <div className="om-avatar om-avatar-lg">{initials(pro.name)}</div>}
-        <div>
-          <h1 className="om-name" style={{ fontSize: 26 }}>{pro.name}<span className="om-verified">Verified</span></h1>
-          <p className="om-sub">Member since {new Date(pro.createdAt).getFullYear()}</p>
-          <div className="om-stats">
-            <div className="om-stat"><strong>{pro.experienceYears}</strong><span>Years experience</span></div>
-            <div className="om-stat"><strong>{pro.serviceCategories.length}</strong><span>Services</span></div>
-            <div className="om-stat"><strong>{pro.serviceAreas.length}</strong><span>Areas covered</span></div>
+      <header className="pp-profile-hero">
+        <div className="pp-hero-glow" aria-hidden="true" />
+        <div className="pp-profile-identity">
+          {pro.profileImage ? (
+            <img
+              className="pp-avatar"
+              src={getImageLink(pro.profileImage)}
+              alt={`${pro.name}'s profile`}
+            />
+          ) : (
+            <div className="pp-avatar pp-avatar-fallback" aria-hidden="true">
+              {initials(pro.name)}
+            </div>
+          )}
+          <div className="pp-identity-copy">
+            <span className="pp-verified-badge">
+              <BadgeCheck size={15} aria-hidden="true" />
+              Verified professional
+            </span>
+            <h1>{pro.name}</h1>
+            <p className="pp-identity-description">
+              Trusted local services, tailored to your needs.
+            </p>
+            <div className="pp-member-since">
+              <CalendarDays size={15} aria-hidden="true" />
+              {memberYear ? `Member since ${memberYear}` : "HelpLagbe professional"}
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="om-section">
-        <h3>Services &amp; areas</h3>
-        <div className="om-tags" style={{ marginBottom: 10 }}>
-          {pro.serviceCategories.map((c) => <span className="om-tag" key={c}>{c}</span>)}
-          {pro.serviceCategories.length === 0 && <span className="om-sub">No services listed yet.</span>}
-        </div>
-        <div className="om-tags">
-          {pro.serviceAreas.map((a) => <span className="om-tag om-tag-gray" key={a}>{a}</span>)}
-        </div>
-      </div>
-
-      <div className="om-section">
-        <h3>Skills</h3>
-        <div className="om-tags">
-          {pro.skills.map((s) => <span className="om-tag om-tag-gray" key={s}>{s}</span>)}
-          {pro.skills.length === 0 && <span className="om-sub">No skills listed yet.</span>}
-        </div>
-      </div>
-
-      <div className="om-section">
-        <h3>Service charges</h3>
-        {pro.serviceCharges.length === 0 && <span className="om-sub">Price on request.</span>}
-        {pro.serviceCharges.map((c, i) => (
-          <div className="om-charge" key={i}>
-            <span>{c.category}</span>
-            <span className="om-price">{c.amount} Tk <span className="om-sub">/ {c.unit}</span></span>
+        <div className="pp-profile-stats" aria-label="Professional highlights">
+          <div className="pp-stat">
+            <span className="pp-stat-icon"><BriefcaseBusiness size={17} /></span>
+            <strong>
+              {Number.isFinite(experienceYears) && experienceYears > 0
+                ? `${experienceYears}+`
+                : "—"}
+            </strong>
+            <span>years experience</span>
           </div>
-        ))}
-      </div>
-
-      <div className="om-section">
-        <h3>Portfolio</h3>
-        {pro.portfolioImages.length === 0 && <span className="om-sub">No portfolio images yet.</span>}
-        <div className="om-portfolio">
-          {pro.portfolioImages.map((img, i) => (
-            <figure key={i}>
-              <img src={SERVER + img.imageUrl} alt={img.caption || "Portfolio work"} />
-              {img.caption && <figcaption>{img.caption}</figcaption>}
-            </figure>
-          ))}
+          <div className="pp-stat">
+            <span className="pp-stat-icon"><Wrench size={17} /></span>
+            <strong>{categories.length}</strong>
+            <span>services offered</span>
+          </div>
+          <div className="pp-stat pp-stat-rating">
+            <span className="pp-stat-icon"><Star size={17} fill="currentColor" /></span>
+            <strong>{reviewCount ? averageRating.toFixed(1) : "New"}</strong>
+            <span>
+              {reviewCount
+                ? `${reviewCount} ${reviewCount === 1 ? "review" : "reviews"}`
+                : "no ratings yet"}
+            </span>
+          </div>
+          <div className="pp-stat">
+            <span className="pp-stat-icon"><Eye size={17} /></span>
+            <strong>{profileViews.toLocaleString("en-BD")}</strong>
+            <span>profile views</span>
+          </div>
+          <div className="pp-stat">
+            <span className="pp-stat-icon"><ImageIcon size={17} /></span>
+            <strong>{portfolio.length}</strong>
+            <span>work samples</span>
+          </div>
         </div>
+      </header>
+
+      <div className="pp-content-grid">
+        <div className="pp-main-column">
+          <section className="pp-card">
+            <div className="pp-section-heading">
+              <span className="pp-section-icon"><Wrench size={18} /></span>
+              <div>
+                <h2>Services offered</h2>
+                <p>Explore the work this professional can help with.</p>
+              </div>
+            </div>
+            {categories.length > 0 ? (
+              <div className="pp-chip-list">
+                {categories.map((category) => (
+                  <span className="pp-chip pp-chip-service" key={category}>
+                    {category}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="pp-empty-copy">Services have not been added yet.</p>
+            )}
+          </section>
+
+          <section className="pp-card">
+            <div className="pp-section-heading">
+              <span className="pp-section-icon"><Sparkles size={18} /></span>
+              <div>
+                <h2>Skills &amp; expertise</h2>
+                <p>Specific skills and experience shared by the professional.</p>
+              </div>
+            </div>
+            {skills.length > 0 ? (
+              <div className="pp-chip-list">
+                {skills.map((skill) => (
+                  <span className="pp-chip pp-chip-skill" key={skill}>
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="pp-empty-copy">No additional skills listed yet.</p>
+            )}
+          </section>
+
+          <section className="pp-card">
+            <div className="pp-section-heading">
+              <span className="pp-section-icon"><ImageIcon size={18} /></span>
+              <div>
+                <h2>Recent work</h2>
+                <p>A look at projects from this professional’s portfolio.</p>
+              </div>
+            </div>
+            {portfolio.length > 0 ? (
+              <div className="pp-portfolio-grid">
+                {portfolio.map((image, index) => (
+                  <figure
+                    className="pp-portfolio-item"
+                    key={image._id || `${image.imageUrl}-${index}`}
+                  >
+                    <img
+                      src={getImageLink(image.imageUrl)}
+                      alt={image.caption || `${pro.name}'s work sample ${index + 1}`}
+                      loading="lazy"
+                    />
+                    {image.caption && <figcaption>{image.caption}</figcaption>}
+                  </figure>
+                ))}
+              </div>
+            ) : (
+              <div className="pp-portfolio-empty">
+                <ImageIcon size={20} aria-hidden="true" />
+                <span>Portfolio samples will appear here when available.</span>
+              </div>
+            )}
+          </section>
+        </div>
+
+        <aside className="pp-sidebar">
+          <section className="pp-card pp-pricing-card">
+            <div className="pp-section-heading">
+              <span className="pp-section-icon"><Wallet size={18} /></span>
+              <div>
+                <h2>Service rates</h2>
+                <p>Pricing shared by the professional.</p>
+              </div>
+            </div>
+            {charges.length > 0 ? (
+              <div className="pp-rate-list">
+                {charges.map((charge, index) => (
+                  <div
+                    className="pp-rate-row"
+                    key={`${charge.category}-${charge.unit}-${index}`}
+                  >
+                    <span>{charge.category}</span>
+                    <strong>
+                      ৳{Number(charge.amount).toLocaleString("en-BD")}
+                      <small> / {charge.unit}</small>
+                    </strong>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="pp-empty-copy">Contact the professional for a quote.</p>
+            )}
+            <Link className="pp-primary-link" to="/professionals">
+              Explore more professionals
+            </Link>
+          </section>
+
+          <section className="pp-card pp-areas-card">
+            <div className="pp-section-heading">
+              <span className="pp-section-icon"><MapPin size={18} /></span>
+              <div>
+                <h2>Service areas</h2>
+                <p>Areas this professional serves.</p>
+              </div>
+            </div>
+            {areas.length > 0 ? (
+              <div className="pp-chip-list">
+                {areas.map((area) => (
+                  <span className="pp-chip pp-chip-area" key={area}>
+                    <MapPin size={13} aria-hidden="true" />
+                    {area}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="pp-empty-copy">Service areas have not been listed.</p>
+            )}
+          </section>
+        </aside>
       </div>
-    </div>
+    </main>
   );
 }

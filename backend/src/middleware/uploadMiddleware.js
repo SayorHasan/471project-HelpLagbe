@@ -9,6 +9,11 @@ const imageExtensions = {
   "image/webp": ".webp",
 };
 
+const verificationDocumentExtensions = {
+  ...imageExtensions,
+  "application/pdf": ".pdf",
+};
+
 const createImageUpload = (folder, fileSize, fileCount) => {
   const uploadFolder = path.resolve(process.cwd(), "uploads", folder);
   fs.mkdirSync(uploadFolder, { recursive: true });
@@ -37,6 +42,33 @@ const createImageUpload = (folder, fileSize, fileCount) => {
 const profileUpload = createImageUpload("profile", 2 * 1024 * 1024, 1);
 const requestUpload = createImageUpload("requests", 1024 * 1024, 5);
 const evidenceUpload = createImageUpload("evidence", 5 * 1024 * 1024, 10);
+const verificationUploadFolder = path.resolve(
+  process.cwd(),
+  "private",
+  "provider-verification"
+);
+fs.mkdirSync(verificationUploadFolder, { recursive: true });
+
+const verificationDocumentUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, callback) =>
+      callback(null, verificationUploadFolder),
+    filename: (_req, file, callback) => {
+      callback(
+        null,
+        `${crypto.randomUUID()}${verificationDocumentExtensions[file.mimetype]}`
+      );
+    },
+  }),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, callback) => {
+    if (verificationDocumentExtensions[file.mimetype]) {
+      callback(null, true);
+    } else {
+      callback(new Error("Only PDF, JPG, PNG, or WEBP documents are allowed."));
+    }
+  },
+});
 
 const handleUpload = (upload, sizeMessage) => (req, res, next) => {
   upload(req, res, (error) => {
@@ -72,6 +104,10 @@ export const uploadWorkEvidence = handleUpload(
     { name: "afterImages", maxCount: 5 },
   ]),
   "Each evidence image must be 5 MB or smaller."
+);
+export const uploadProviderVerificationDocument = handleUpload(
+  verificationDocumentUpload.single("verificationDocument"),
+  "Verification document must be 5 MB or smaller."
 );
 
 export const removeUploadedFiles = async (files = []) => {

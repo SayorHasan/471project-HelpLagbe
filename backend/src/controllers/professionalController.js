@@ -1,13 +1,67 @@
 import mongoose from "mongoose";
+import Availability from "../models/Availability.js";
+import Booking from "../models/Booking.js";
+import Review from "../models/Review.js";
 import User from "../models/User.js";
+import checkProviderAvailability from "../utils/checkProviderAvailability.js";
 
 // Escape user text so it is safe inside a regular expression
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const getRatingSummaries = async (providerIds) => {
+  if (providerIds.length === 0) return new Map();
+
+  const ratings = await Review.aggregate([
+    { $match: { provider: { $in: providerIds } } },
+    {
+      $group: {
+        _id: "$provider",
+        averageRating: { $avg: "$rating" },
+        reviewCount: { $sum: 1 },
+      },
+    },
+  ]);
+
+  return new Map(
+    ratings.map((rating) => [rating._id.toString(), rating])
+  );
+};
+
 // MODULE 1: GET /api/professionals?keyword=&category=&area=&minExperience=
 export const searchProfessionals = async (req, res) => {
   try {
-    const { keyword, category, area, minExperience } = req.query;
+    const {
+      keyword,
+      category,
+      area,
+      minExperience,
+      minRating,
+      availableNow,
+    } = req.query;
+
+    const minimumRating =
+      minRating === undefined || minRating === "" ? 0 : Number(minRating);
+    if (
+      !Number.isFinite(minimumRating) ||
+      minimumRating < 0 ||
+      minimumRating > 5
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Minimum rating must be between 0 and 5.",
+      });
+    }
+
+    if (
+      availableNow !== undefined &&
+      availableNow !== "true" &&
+      availableNow !== "false"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Availability filter must be true or false.",
+      });
+    }
 
     // Only show verified, active providers
     const filter = {
@@ -32,9 +86,76 @@ export const searchProfessionals = async (req, res) => {
       filter.$or = [{ name: pattern }, { skills: pattern }];
     }
 
-    const professionals = await User.find(filter)
-      .select("name profileImage skills experienceYears serviceCategories serviceAreas serviceLocation serviceCharges")
+    const providers = await User.find(filter)
+      .select("name profileImage skills experienceYears serviceCategories serviceAreas serviceLocation serviceCharges portfolioImages")
       .sort({ experienceYears: -1, name: 1 });
+
+    const providerIds = providers.map((provider) => provider._id);
+    const now = new Date();
+    const availabilityWindowEnd = new Date(now.getTime() + 30 * 60 * 1000);
+    const [availabilityRecords, ratingsByProvider, activeBookings] =
+      providerIds.length
+        ? await Promise.all([
+            Availability.find({ provider: { $in: providerIds } }).lean(),
+            getRatingSummaries(providerIds),
+            Booking.find({
+              provider: { $in: providerIds },
+              status: { $in: ["confirmed", "in-progress"] },
+              startTime: { $lt: availabilityWindowEnd },
+              endTime: { $gt: now },
+            })
+              .select("provider startTime endTime")
+              .lean(),
+          ])
+        : [[], new Map(), []];
+
+    const availabilityByProvider = new Map(
+      availabilityRecords.map((record) => [record.provider.toString(), record])
+    );
+    const bookingsByProvider = new Map();
+    for (const booking of activeBookings) {
+      const providerId = booking.provider.toString();
+      const providerBookings = bookingsByProvider.get(providerId) || [];
+      providerBookings.push(booking);
+      bookingsByProvider.set(providerId, providerBookings);
+    }
+
+    const professionals = providers
+      .map((provider) => {
+        const providerId = provider._id.toString();
+        const rating = ratingsByProvider.get(providerId);
+        const scheduleCheck = checkProviderAvailability(
+          availabilityByProvider.get(providerId),
+          now,
+          availabilityWindowEnd
+        );
+        const hasBookingConflict = (
+          bookingsByProvider.get(providerId) || []
+        ).some(
+          (booking) =>
+            booking.startTime < availabilityWindowEnd &&
+            booking.endTime > now
+        );
+
+        return {
+          ...provider.toObject(),
+          rating: {
+            averageRating: rating?.averageRating || 0,
+            reviewCount: rating?.reviewCount || 0,
+          },
+          availability: {
+            available: scheduleCheck.available && !hasBookingConflict,
+            message: hasBookingConflict
+              ? "Provider already has a booking during this time."
+              : scheduleCheck.message,
+          },
+        };
+      })
+      .filter(
+        (provider) =>
+          provider.rating.averageRating >= minimumRating &&
+          (availableNow !== "true" || provider.availability.available)
+      );
 
     return res.status(200).json({ success: true, count: professionals.length, professionals });
   } catch (error) {
@@ -50,18 +171,37 @@ export const getProfessionalById = async (req, res) => {
       return res.status(400).json({ success: false, message: "Invalid professional ID." });
     }
 
-    const professional = await User.findOne({
-      _id: req.params.id,
-      role: "provider",
-      providerVerification: "approved",
-      isActive: true,
-    }).select("name profileImage phone skills experienceYears serviceCategories serviceAreas serviceCharges portfolioImages createdAt");
+    const professionalId = new mongoose.Types.ObjectId(req.params.id);
+    const ratingsByProvider = await getRatingSummaries([professionalId]);
+    const rating = ratingsByProvider.get(professionalId.toString());
+
+    const professional = await User.findOneAndUpdate(
+      {
+        _id: professionalId,
+        role: "provider",
+        providerVerification: "approved",
+        isActive: true,
+      },
+      { $inc: { profileViews: 1 } },
+      { new: true, timestamps: false }
+    ).select(
+      "name profileImage phone skills experienceYears serviceCategories serviceAreas serviceCharges portfolioImages createdAt profileViews"
+    );
 
     if (!professional) {
       return res.status(404).json({ success: false, message: "Professional not found." });
     }
 
-    return res.status(200).json({ success: true, professional });
+    return res.status(200).json({
+      success: true,
+      professional: {
+        ...professional.toObject(),
+        rating: {
+          averageRating: rating?.averageRating || 0,
+          reviewCount: rating?.reviewCount || 0,
+        },
+      },
+    });
   } catch (error) {
     console.error("Get professional error:", error);
     return res.status(500).json({ success: false, message: "Failed to load professional." });

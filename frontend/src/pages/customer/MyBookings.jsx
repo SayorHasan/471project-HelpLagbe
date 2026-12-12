@@ -24,9 +24,12 @@ import {
 } from "../../services/bookingService";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import CancellationDialog from "../../components/common/CancellationDialog";
+import { downloadBookingCalendar } from "../../utils/calendar";
+import "../activity-status-tabs.css";
+import "./my-bookings.css";
  
 const loadCustomerBookingData = () => getCustomerBookings();
- 
+
 function MyBookings() {
   const socket = useRealtimeSocket();
   const [bookings, setBookings] = useState([]);
@@ -36,7 +39,7 @@ function MyBookings() {
   const [cancelTarget, setCancelTarget] = useState(null);
  
   // Booking filter
-  const [activeFilter, setActiveFilter] = useState("all");
+  const [activeFilter, setActiveFilter] = useState("upcoming");
  
   const fetchBookings = useCallback(async () => {
     try {
@@ -161,36 +164,26 @@ function MyBookings() {
     return `booking-status status-${status}`;
   };
  
-  // Booking statistics
-  const activeBookings = bookings.filter(
-    (booking) =>
-      booking.status === "confirmed" || booking.status === "in-progress"
-  ).length;
- 
-  const completedBookings = bookings.filter(
-    (booking) => booking.status === "completed"
-  ).length;
- 
-  const cancelledBookings = bookings.filter(
-    (booking) => booking.status === "cancelled"
-  ).length;
- 
-  // Filter bookings according to selected statistic
+  const bookingCounts = {
+    upcoming: bookings.filter((booking) => booking.status === "confirmed").length,
+    "in-progress": bookings.filter((booking) => booking.status === "in-progress").length,
+    completed: bookings.filter((booking) => booking.status === "completed").length,
+    cancelled: bookings.filter((booking) => booking.status === "cancelled").length,
+  };
+
   const filteredBookings = bookings
     .filter((booking) => {
       switch (activeFilter) {
-        case "active":
-          return (
-            booking.status === "confirmed" ||
-            booking.status === "in-progress"
-          );
+        case "upcoming":
+          return booking.status === "confirmed";
+        case "in-progress":
+          return booking.status === "in-progress";
         case "completed":
           return booking.status === "completed";
         case "cancelled":
           return booking.status === "cancelled";
-        case "all":
         default:
-          return true;
+          return false;
       }
     })
     .sort((bookingA, bookingB) => {
@@ -199,23 +192,19 @@ function MyBookings() {
       if (!Number.isFinite(startA)) return 1;
       if (!Number.isFinite(startB)) return -1;
 
-      const terminalA = ["completed", "cancelled"].includes(bookingA.status);
-      const terminalB = ["completed", "cancelled"].includes(bookingB.status);
       if (activeFilter === "completed" || activeFilter === "cancelled") {
         return startB - startA;
       }
-      if (terminalA !== terminalB) return terminalA ? 1 : -1;
-      return terminalA ? startB - startA : startA - startB;
+      return startA - startB;
     });
  
-  // Update selected filter
   const handleFilterChange = (filter) => {
     setActiveFilter(filter);
   };
  
   const filterLabels = {
-    all: "All Bookings",
-    active: "Active Bookings",
+    upcoming: "Upcoming",
+    "in-progress": "In Progress",
     completed: "Completed Bookings",
     cancelled: "Cancelled Bookings",
   };
@@ -256,95 +245,33 @@ function MyBookings() {
         </div>
       </div>
  
-      {/* Booking statistics - CLICKABLE FILTERS */}
- 
-      <section className="bookings-summary">
- 
-        {/* Total Bookings */}
- 
-        <button
-          type="button"
-          className={`booking-summary-card booking-summary-card-button ${
-            activeFilter === "all" ? "summary-selected" : ""
-          }`}
-          onClick={() => handleFilterChange("all")}
-          aria-pressed={activeFilter === "all"}
-        >
-          <div className="booking-summary-icon summary-total-icon">
-            <BriefcaseBusiness size={21} />
-          </div>
- 
-          <div>
-            <span>Total Bookings</span>
-            <h3>{loading ? "..." : bookings.length}</h3>
-          </div>
-        </button>
- 
-        {/* Active Bookings */}
- 
-        <button
-          type="button"
-          className={`booking-summary-card booking-summary-card-button ${
-            activeFilter === "active" ? "summary-selected" : ""
-          }`}
-          onClick={() => handleFilterChange("active")}
-          aria-pressed={activeFilter === "active"}
-        >
-          <div className="booking-summary-icon summary-active-icon">
-            <Clock3 size={21} />
-          </div>
- 
-          <div>
-            <span>Active Bookings</span>
-            <h3>{loading ? "..." : activeBookings}</h3>
-          </div>
-        </button>
- 
-        {/* Completed Bookings */}
- 
-        <button
-          type="button"
-          className={`booking-summary-card booking-summary-card-button ${
-            activeFilter === "completed" ? "summary-selected" : ""
-          }`}
-          onClick={() => handleFilterChange("completed")}
-          aria-pressed={activeFilter === "completed"}
-        >
-          <div className="booking-summary-icon summary-completed-icon">
-            <CheckCircle2 size={21} />
-          </div>
- 
-          <div>
-            <span>Completed</span>
-            <h3>{loading ? "..." : completedBookings}</h3>
-          </div>
-        </button>
- 
-        {/* Cancelled Bookings */}
- 
-        <button
-          type="button"
-          className={`booking-summary-card booking-summary-card-button ${
-            activeFilter === "cancelled" ? "summary-selected" : ""
-          }`}
-          onClick={() => handleFilterChange("cancelled")}
-          aria-pressed={activeFilter === "cancelled"}
-        >
-          <div className="booking-summary-icon summary-cancelled-icon">
-            <XCircle size={21} />
-          </div>
- 
-          <div>
-            <span>Cancelled Bookings</span>
-            <h3>{loading ? "..." : cancelledBookings}</h3>
-          </div>
-        </button>
- 
-      </section>
+      <nav
+        className="activity-status-tabs activity-status-tabs--bookings"
+        aria-label="Filter bookings by status"
+      >
+        {[
+          { id: "upcoming", label: "Upcoming", icon: CalendarDays },
+          { id: "in-progress", label: "In Progress", icon: Clock3 },
+          { id: "completed", label: "Completed", icon: CheckCircle2 },
+          { id: "cancelled", label: "Cancelled", icon: XCircle },
+        ].map(({ id, label, icon: Icon }) => (
+          <button
+            type="button"
+            aria-pressed={activeFilter === id}
+            className={`activity-status-tab ${activeFilter === id ? "is-active" : ""}`}
+            key={id}
+            onClick={() => handleFilterChange(id)}
+          >
+            <Icon size={16} />
+            <span>{label}</span>
+            <strong>{loading ? "—" : bookingCounts[id]}</strong>
+          </button>
+        ))}
+      </nav>
  
       {/* Booking history */}
  
-      <section className="bookings-list-section">
+      <section className="bookings-list-section" id="bookings-tab-panel">
         <div className="bookings-section-heading">
           <div>
             <span className="bookings-section-eyebrow">
@@ -354,9 +281,7 @@ function MyBookings() {
             <h2>Booking History</h2>
  
             <p>
-              {activeFilter === "all"
-                ? "Your current and previous service bookings."
-                : `Showing ${filterLabels[activeFilter].toLowerCase()}.`}
+              {`Showing ${filterLabels[activeFilter].toLowerCase()}.`}
             </p>
           </div>
  
@@ -547,16 +472,26 @@ function MyBookings() {
                     </div>
  
                     {["confirmed", "in-progress"].includes(booking.status) && (
-                      <button
-                        type="button"
-                        className="booking-cancel-button"
-                        onClick={() => setCancelTarget(booking)}
-                        disabled={actionLoading === booking._id}
-                      >
-                        {actionLoading === booking._id
-                          ? "Cancelling..."
-                          : "Cancel Booking"}
-                      </button>
+                      <div className="booking-card-actions">
+                        <button
+                          type="button"
+                          className="booking-calendar-button"
+                          onClick={() => downloadBookingCalendar(booking)}
+                        >
+                          <CalendarDays size={15} />
+                          Add to calendar
+                        </button>
+                        <button
+                          type="button"
+                          className="booking-cancel-button"
+                          onClick={() => setCancelTarget(booking)}
+                          disabled={actionLoading === booking._id}
+                        >
+                          {actionLoading === booking._id
+                            ? "Cancelling..."
+                            : "Cancel booking"}
+                        </button>
+                      </div>
                     )}
                   </div>
  

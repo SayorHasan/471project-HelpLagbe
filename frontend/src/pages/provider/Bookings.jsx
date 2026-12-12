@@ -17,6 +17,8 @@ import {
   Play,
 } from "lucide-react";
 
+import "../activity-status-tabs.css";
+import "./bookings.css";
 import {
   getProviderBookings,
   requestEarlyStart,
@@ -362,7 +364,10 @@ function ProviderBookings() {
  
       {/* Clickable Booking Statistics */}
  
-      <section className="provider-booking-summary">
+      <nav
+        className="activity-status-tabs activity-status-tabs--provider-bookings"
+        aria-label="Filter bookings by status"
+      >
         {summary.map((item) => {
           const Icon = item.icon;
           const isSelected = activeFilter === item.id;
@@ -370,28 +375,18 @@ function ProviderBookings() {
           return (
             <button
               type="button"
-              className={`provider-booking-stat ${
-                isSelected ? "provider-stat-selected" : ""
-              }`}
+              className={`activity-status-tab ${isSelected ? "is-active" : ""}`}
               key={item.id}
               onClick={() => setActiveFilter(item.id)}
               aria-pressed={isSelected}
             >
-              <div className="provider-booking-stat-top">
-                <div className="provider-booking-stat-icon">
-                  <Icon size={20} />
-                </div>
- 
-                <span>{item.label}</span>
-              </div>
- 
-              <h2>{loading ? "..." : item.value}</h2>
- 
-              <p>{item.description}</p>
+              <Icon size={16} aria-hidden="true" />
+              <span>{item.label}</span>
+              <strong>{loading ? "—" : item.value}</strong>
             </button>
           );
         })}
-      </section>
+      </nav>
  
       {/* Error Message */}
  

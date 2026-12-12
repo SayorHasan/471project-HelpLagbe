@@ -1,0 +1,123 @@
+.customer-profile-page {
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  color: var(--ink-primary);
+}
+
+.customer-profile-page .customer-profile-heading {
+  align-items: flex-end;
+  margin-bottom: 22px;
+}
+
+.customer-profile-page .customer-profile-heading h1 {
+  color: var(--ink-primary);
+  letter-spacing: -0.04em;
+}
+
+.customer-profile-page .customer-profile-heading p {
+  color: var(--ink-secondary);
+}
+
+.customer-profile-page .customer-profile-card {
+  border-color: var(--border-hairline);
+  border-radius: 18px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-ambient);
+}
+
+.customer-profile-page .customer-profile-card-heading {
+  border-color: var(--border-hairline);
+}
+
+.customer-profile-page .customer-profile-avatar {
+  border-radius: 17px;
+  background: rgba(225, 29, 72, 0.09);
+  color: var(--accent-primary);
+}
+
+.customer-profile-page .customer-profile-eyebrow,
+.customer-profile-page .customer-profile-role svg,
+.customer-profile-page .customer-profile-detail > svg {
+  color: var(--accent-primary);
+}
+
+.customer-profile-page .customer-profile-card-heading h2,
+.customer-profile-page .customer-profile-detail strong {
+  color: var(--ink-primary);
+}
+
+.customer-profile-page .customer-profile-role,
+.customer-profile-page .customer-profile-detail span,
+.customer-profile-page .customer-profile-field > span {
+  color: var(--ink-secondary);
+}
+
+.customer-profile-page .customer-profile-form {
+  gap: 18px;
+}
+
+.customer-profile-page .customer-profile-field label {
+  color: var(--ink-primary);
+}
+
+.customer-profile-page .customer-profile-field label svg {
+  color: var(--accent-primary);
+}
+
+.customer-profile-page .customer-profile-field input {
+  border-color: var(--border-hairline);
+  border-radius: 11px;
+  background: #fff;
+  color: var(--ink-primary);
+}
+
+.customer-profile-page .customer-profile-field input:focus {
+  border-color: rgba(225, 29, 72, 0.55);
+  box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.1);
+}
+
+.customer-profile-page .customer-primary-button {
+  border-radius: 11px;
+  background: var(--accent-primary);
+}
+
+.customer-profile-page .customer-primary-button:hover {
+  background: var(--accent-primary-hover);
+}
+
+.customer-profile-page .profile-secondary-button {
+  border-color: var(--border-hairline);
+  border-radius: 11px;
+  color: var(--ink-secondary);
+}
+
+.customer-profile-page .profile-secondary-button:hover {
+  border-color: rgba(225, 29, 72, 0.25);
+  background: rgba(225, 29, 72, 0.04);
+  color: var(--accent-primary);
+}
+
+.customer-profile-page .profile-success {
+  border-color: rgba(16, 185, 129, 0.2);
+  background: rgba(16, 185, 129, 0.07);
+  color: #047857;
+}
+
+.customer-profile-page .customer-profile-loading {
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 620px) {
+  .customer-profile-page .customer-profile-heading {
+    align-items: flex-start;
+  }
+
+  .customer-profile-page .customer-welcome-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+}

@@ -1,7 +1,23 @@
 import api from "./api";
 
+const pendingProfessionalRequests = new Map();
+
 export const searchProfessionals = (filters) =>
   api.get("/professionals", { params: filters }).then((res) => res.data);
 
-export const getProfessional = (id) =>
-  api.get(`/professionals/${id}`).then((res) => res.data);
+export const getProfessional = (id) => {
+  const pendingRequest = pendingProfessionalRequests.get(id);
+  if (pendingRequest) return pendingRequest;
+
+  const request = api
+    .get(`/professionals/${id}`)
+    .then((res) => res.data)
+    .finally(() => {
+      if (pendingProfessionalRequests.get(id) === request) {
+        pendingProfessionalRequests.delete(id);
+      }
+    });
+
+  pendingProfessionalRequests.set(id, request);
+  return request;
+};

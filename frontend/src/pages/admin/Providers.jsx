@@ -7,15 +7,20 @@ import {
   Phone,
   MapPin,
   Check,
+  Download,
+  FileText,
   X,
   RefreshCw,
+  Eye,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
 import {
+  downloadProviderVerificationDocument,
   getPendingProviders,
   updateProviderStatus,
 } from "../../services/adminService";
+import "./providers.css";
 
 function Providers() {
   const { token } = useAuth();
@@ -24,6 +29,18 @@ function Providers() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [processingId, setProcessingId] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
+  const [previewingId, setPreviewingId] = useState(null);
+  const [previewedDocument, setPreviewedDocument] = useState(null);
+
+  useEffect(
+    () => () => {
+      if (previewedDocument?.url) {
+        window.URL.revokeObjectURL(previewedDocument.url);
+      }
+    },
+    [previewedDocument]
+  );
 
   const fetchProviders = async () => {
     try {
@@ -43,8 +60,28 @@ function Providers() {
   };
 
   useEffect(() => {
-    fetchProviders();
-  }, []);
+    let active = true;
+
+    getPendingProviders(token)
+      .then((data) => {
+        if (active) setProviders(data.providers);
+      })
+      .catch((err) => {
+        if (active) {
+          setError(
+            err.response?.data?.message ||
+              "Unable to load provider applications."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
   const handleDecision = async (providerId, status) => {
     const action = status === "approved" ? "approve" : "reject";
@@ -66,6 +103,9 @@ function Providers() {
           (provider) => provider._id !== providerId
         )
       );
+      setPreviewedDocument((current) =>
+        current?.providerId === providerId ? null : current
+      );
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -73,6 +113,66 @@ function Providers() {
       );
     } finally {
       setProcessingId(null);
+    }
+  };
+
+  const handleDocumentDownload = async (provider) => {
+    try {
+      setDownloadingId(provider._id);
+      setError("");
+
+      const document = await downloadProviderVerificationDocument(
+        provider._id,
+        token
+      );
+      const url = window.URL.createObjectURL(document);
+      const link = window.document.createElement("a");
+      link.href = url;
+      link.download =
+        provider.verificationDocument?.originalName || "verification-document";
+      window.document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Unable to download the verification document."
+      );
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  const handleDocumentPreview = async (provider) => {
+    if (previewedDocument?.providerId === provider._id) {
+      setPreviewedDocument(null);
+      return;
+    }
+
+    try {
+      setPreviewingId(provider._id);
+      setError("");
+
+      const document = await downloadProviderVerificationDocument(
+        provider._id,
+        token
+      );
+      setPreviewedDocument({
+        providerId: provider._id,
+        url: window.URL.createObjectURL(document),
+        mimeType:
+          provider.verificationDocument?.mimeType || document.type,
+        originalName:
+          provider.verificationDocument?.originalName || "Verification document",
+      });
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Unable to preview the verification document."
+      );
+    } finally {
+      setPreviewingId(null);
     }
   };
 
@@ -170,35 +270,146 @@ function Providers() {
                 </div>
               </div>
 
+              <div className="provider-review-profile">
+                <div>
+                  <span>Experience</span>
+                  <strong>{provider.experienceYears} years</strong>
+                </div>
+                <div>
+                  <span>Service areas</span>
+                  <strong>{provider.serviceAreas?.join(", ") || "Not provided"}</strong>
+                </div>
+                <div>
+                  <span>Categories</span>
+                  <strong>{provider.serviceCategories?.join(", ") || "Not provided"}</strong>
+                </div>
+                <div>
+                  <span>Skills</span>
+                  <strong>{provider.skills?.join(", ") || "Not provided"}</strong>
+                </div>
+              </div>
+
+              <div className="provider-document-row">
+                {provider.verificationDocument ? (
+                  <>
+                    <span className="provider-document-name">
+                      <FileText size={16} aria-hidden="true" />
+                      {provider.verificationDocument.originalName}
+                    </span>
+                    <div className="provider-document-actions">
+                      <button
+                        type="button"
+                        className="provider-document-button"
+                        onClick={() => handleDocumentPreview(provider)}
+                        disabled={Boolean(previewingId)}
+                      >
+                        <Eye size={15} aria-hidden="true" />
+                        {previewingId === provider._id
+                          ? "Loading preview..."
+                          : previewedDocument?.providerId === provider._id
+                            ? "Close preview"
+                            : "Preview"}
+                      </button>
+                      <button
+                        type="button"
+                        className="provider-document-button"
+                        onClick={() => handleDocumentDownload(provider)}
+                        disabled={downloadingId === provider._id}
+                      >
+                        <Download size={15} aria-hidden="true" />
+                        {downloadingId === provider._id
+                          ? "Downloading..."
+                          : "Download"}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <span className="provider-document-missing">
+                    No verification document was submitted.
+                  </span>
+                )}
+              </div>
+
+              {previewedDocument?.providerId === provider._id && (
+                <div className="provider-document-review">
+                  <div className="provider-document-preview">
+                    {previewedDocument.mimeType.startsWith("image/") ? (
+                      <img
+                        src={previewedDocument.url}
+                        alt={previewedDocument.originalName}
+                      />
+                    ) : previewedDocument.mimeType === "application/pdf" ? (
+                      <iframe
+                        src={previewedDocument.url}
+                        title={previewedDocument.originalName}
+                      />
+                    ) : (
+                      <p>This file type cannot be previewed in the browser.</p>
+                    )}
+                  </div>
+                  <div className="provider-document-review-actions">
+                    <span>Review application</span>
+                    <div className="provider-review-actions">
+                      <button
+                        type="button"
+                        className="provider-reject-button"
+                        onClick={() =>
+                          handleDecision(provider._id, "rejected")
+                        }
+                        disabled={processingId === provider._id}
+                      >
+                        <X size={16} />
+                        Reject
+                      </button>
+                      <button
+                        type="button"
+                        className="provider-approve-button"
+                        onClick={() =>
+                          handleDecision(provider._id, "approved")
+                        }
+                        disabled={processingId === provider._id}
+                      >
+                        <Check size={16} />
+                        Approve
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="provider-review-footer">
                 <span>
                   Applied:{" "}
                   {new Date(provider.createdAt).toLocaleDateString()}
                 </span>
 
-                <div className="provider-review-actions">
-                  <button
-                    className="provider-reject-button"
-                    onClick={() =>
-                      handleDecision(provider._id, "rejected")
-                    }
-                    disabled={processingId === provider._id}
-                  >
-                    <X size={16} />
-                    Reject
-                  </button>
+                {previewedDocument?.providerId !== provider._id && (
+                  <div className="provider-review-actions">
+                    <button
+                      type="button"
+                      className="provider-reject-button"
+                      onClick={() =>
+                        handleDecision(provider._id, "rejected")
+                      }
+                      disabled={processingId === provider._id}
+                    >
+                      <X size={16} />
+                      Reject
+                    </button>
 
-                  <button
-                    className="provider-approve-button"
-                    onClick={() =>
-                      handleDecision(provider._id, "approved")
-                    }
-                    disabled={processingId === provider._id}
-                  >
-                    <Check size={16} />
-                    Approve
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      className="provider-approve-button"
+                      onClick={() =>
+                        handleDecision(provider._id, "approved")
+                      }
+                      disabled={processingId === provider._id}
+                    >
+                      <Check size={16} />
+                      Approve
+                    </button>
+                  </div>
+                )}
               </div>
             </article>
           ))}
