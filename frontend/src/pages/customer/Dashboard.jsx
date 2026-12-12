@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
+import "./dashboard.css";
 import { getMyServiceRequests } from "../../services/serviceRequestService";
 import { customerServices } from "../../services/serviceCatalog";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
@@ -125,7 +126,7 @@ function CustomerDashboard() {
       <section className="customer-welcome">
         <div>
           <span className="dashboard-eyebrow">CUSTOMER WORKSPACE</span>
-          <h1>Hello, {user?.name?.split(" ")[0] || "there"} 👋</h1>
+          <h1>Hello, {user?.name?.split(" ")[0] || "there"}</h1>
           <p>
             Find trusted professionals and get your work done without the
             hassle.
@@ -157,6 +158,8 @@ function CustomerDashboard() {
 
         <div className="customer-services-grid">
           {customerServices.map((service) => {
+            const ServiceIcon = service.icon;
+
             return (
               <Link
                 to={`/customer/requests/new?service=${service.id}`}
@@ -164,7 +167,7 @@ function CustomerDashboard() {
                 key={service.id}
               >
                 <span className="customer-service-icon" aria-hidden="true">
-                  {service.icon}
+                  <ServiceIcon size={23} strokeWidth={1.8} />
                 </span>
                 <span className="customer-service-info">
                   <strong>{service.name}</strong>

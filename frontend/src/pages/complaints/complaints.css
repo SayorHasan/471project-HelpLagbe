@@ -403,3 +403,224 @@
     align-items: flex-start;
   }
 }
+
+.cp-page {
+  width: 100%;
+  max-width: 1150px;
+  margin: 0 auto;
+  padding: 0 0 36px;
+  color: var(--ink-primary);
+}
+
+.cp-hero {
+  border: 1px solid rgba(225, 29, 72, 0.1);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 92% 6%, rgba(225, 29, 72, 0.1), transparent 38%),
+    linear-gradient(120deg, #fff 0%, #fff8f9 100%);
+  box-shadow: var(--shadow-ambient);
+  color: var(--ink-primary);
+}
+
+.cp-eyebrow {
+  background: rgba(225, 29, 72, 0.08);
+  color: var(--accent-primary);
+}
+
+.cp-hero h1,
+.cp-card-title h2,
+.cp-card h3 {
+  color: var(--ink-primary);
+}
+
+.cp-hero p,
+.cp-meta {
+  color: var(--ink-secondary);
+}
+
+.cp-hero-stats div {
+  border: 1px solid var(--border-hairline);
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.cp-hero-stats strong {
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-hero-stats span {
+  color: var(--ink-secondary);
+}
+
+.cp-layout {
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.cp-form-card,
+.cp-list-section,
+.cp-card,
+.cp-empty {
+  border-color: var(--border-hairline);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-ambient);
+}
+
+.cp-form-card,
+.cp-list-section {
+  padding: 21px;
+}
+
+.cp-card-title {
+  color: var(--accent-primary);
+}
+
+.cp-form-card label {
+  color: var(--ink-primary);
+}
+
+.cp-form-card input,
+.cp-form-card select,
+.cp-form-card textarea,
+.cp-admin-actions select,
+.cp-admin-actions textarea {
+  border-color: var(--border-hairline);
+  border-radius: 11px;
+  background: #fff;
+  color: var(--ink-primary);
+}
+
+.cp-form-card input:focus,
+.cp-form-card select:focus,
+.cp-form-card textarea:focus,
+.cp-admin-actions select:focus,
+.cp-admin-actions textarea:focus {
+  border-color: rgba(225, 29, 72, 0.55);
+  box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.1);
+}
+
+.cp-button {
+  min-height: 42px;
+  border-radius: 11px;
+  background: var(--accent-primary);
+}
+
+.cp-button:hover {
+  background: var(--accent-primary-hover);
+}
+
+.cp-refresh {
+  min-height: 40px;
+  border-color: var(--border-hairline);
+  border-radius: 11px;
+  background: #fff;
+  color: var(--ink-secondary);
+}
+
+.cp-refresh:hover {
+  border-color: rgba(225, 29, 72, 0.25);
+  color: var(--accent-primary);
+}
+
+.cp-card {
+  border-left-width: 3px;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 180ms var(--motion-spring);
+}
+
+.cp-card:hover {
+  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.14);
+  transform: translateY(-1px);
+}
+
+.cp-description {
+  color: var(--ink-secondary);
+  line-height: 1.65;
+}
+
+.cp-people div {
+  border: 1px solid var(--border-hairline);
+  background: #fafafb;
+}
+
+.cp-people p {
+  color: var(--ink-primary);
+}
+
+.cp-filters {
+  position: sticky;
+  z-index: 7;
+  top: 100px;
+  max-width: 100%;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  border-color: var(--border-hairline);
+  border-radius: 15px;
+  background: var(--glass-bg);
+  box-shadow: var(--shadow-ambient);
+  backdrop-filter: var(--glass-blur);
+  scrollbar-width: thin;
+}
+
+.cp-filter {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  color: var(--ink-secondary);
+}
+
+.cp-filter:hover {
+  background: rgba(225, 29, 72, 0.06);
+  color: var(--accent-primary);
+}
+
+.cp-filter-active,
+.cp-filter-active:hover {
+  background: var(--accent-primary);
+  color: #fff;
+}
+
+.cp-admin-actions {
+  border-color: var(--border-hairline);
+}
+
+.cp-admin-note {
+  border: 1px solid rgba(16, 185, 129, 0.15);
+  background: rgba(16, 185, 129, 0.07);
+  color: #047857;
+}
+
+@media (max-width: 900px) {
+  .cp-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .cp-form-card {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .cp-hero {
+    align-items: flex-start;
+    padding: 21px;
+  }
+
+  .cp-hero-stats {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .cp-filters {
+    top: 84px;
+    width: 100%;
+    margin-top: 14px;
+  }
+
+  .cp-admin-actions {
+    grid-template-columns: 1fr;
+  }
+}

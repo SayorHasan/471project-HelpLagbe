@@ -1,8 +1,7 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, Check, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { LockKeyhole, Mail } from "lucide-react";
 import "./auth.css";
 
 function Login() {
@@ -21,17 +20,15 @@ function Login() {
 
     try {
       const data = await login({ email, password });
-
-        if (data.user.role === "customer") {
-        navigate("/customer/dashboard");
-        } else if (data.user.role === "provider") {
-        navigate("/provider/dashboard");
-        } else if (data.user.role === "admin") {
-        navigate("/admin/dashboard");
-    }
-    } catch (error) {
+      const dashboardPaths = {
+        customer: "/customer/dashboard",
+        provider: "/provider/dashboard",
+        admin: "/admin/dashboard",
+      };
+      navigate(dashboardPaths[data.user.role] || "/");
+    } catch (loginError) {
       setError(
-        error.response?.data?.message || "Login failed. Please try again."
+        loginError.response?.data?.message || "Login failed. Please try again."
       );
     } finally {
       setSubmitting(false);
@@ -40,66 +37,94 @@ function Login() {
 
   return (
     <div className="auth-page">
-      <div className="auth-card">
-        <Link to="/" className="auth-brand">
-          Help<span>Lagbe</span>
-        </Link>
+      <main className="auth-shell login-shell">
+        <section className="auth-story">
+          <Link to="/" className="auth-brand" aria-label="HelpLagbe home">
+            <span className="auth-brand-mark">H</span>
+            <span>Help<span>Lagbe</span></span>
+          </Link>
 
-        <div className="auth-heading">
-          <h1>Welcome back</h1>
-          <p>Log in to continue to your HelpLagbe account.</p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="auth-form">
-          <div className="auth-field">
-            <label htmlFor="email">Email address</label>
-            <div className="auth-input-wrapper">
-              <Mail size={18} />
-              <input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-              />
+          <div className="auth-story-content">
+            <span className="auth-story-kicker">WELCOME BACK</span>
+            <h1>
+              Your local help,
+              <br />
+              <span>all in one place.</span>
+            </h1>
+            <p>
+              Pick up where you left off: review requests, compare quotations,
+              and keep service updates close.
+            </p>
+            <div className="auth-story-points">
+              <span><Check size={16} /> Requests and bookings in one workspace</span>
+              <span><Check size={16} /> Clear updates from the people involved</span>
+              <span><ShieldCheck size={16} /> Your account stays yours</span>
+            </div>
+            <div className="auth-story-note">
+              <ShieldCheck size={18} />
+              <span>Secure sign-in for customers and service providers.</span>
             </div>
           </div>
+          <span className="auth-story-orbit auth-story-orbit-one" />
+          <span className="auth-story-orbit auth-story-orbit-two" />
+        </section>
 
-          <div className="auth-field">
-            <label htmlFor="password">Password</label>
-            <div className="auth-input-wrapper">
-              <LockKeyhole size={18} />
-              <input
-                id="password"
-                type="password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-              />
+        <section className="auth-panel">
+          <div className="auth-card">
+            <div className="auth-heading">
+              <span className="auth-eyebrow">YOUR HELP LAGBE ACCOUNT</span>
+              <h2>Welcome back</h2>
+              <p>Log in to continue to your workspace.</p>
             </div>
+
+            <form onSubmit={handleSubmit} className="auth-form">
+              <div className="auth-field">
+                <label htmlFor="email">Email address</label>
+                <div className="auth-input-wrapper">
+                  <Mail size={17} aria-hidden="true" />
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="auth-field">
+                <label htmlFor="password">Password</label>
+                <div className="auth-input-wrapper">
+                  <LockKeyhole size={17} aria-hidden="true" />
+                  <input
+                    id="password"
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              {error && <p className="auth-error" role="alert">{error}</p>}
+
+              <button type="submit" className="auth-submit" disabled={submitting}>
+                {submitting ? "Logging in..." : "Log in"}
+                {!submitting && <ArrowRight size={17} aria-hidden="true" />}
+              </button>
+            </form>
+
+            <p className="auth-switch">
+              Don&apos;t have an account? <Link to="/register">Create account</Link>
+            </p>
+            <Link to="/" className="auth-back-home">← Back to home</Link>
           </div>
-
-          {error && <p className="auth-error">{error}</p>}
-
-          <button
-            type="submit"
-            className="auth-submit"
-            disabled={submitting}
-          >
-            {submitting ? "Logging in..." : "Log in"}
-          </button>
-        </form>
-
-        <p className="auth-switch">
-          Don't have an account? <Link to="/register">Create account</Link>
-        </p>
-
-        <Link to="/" className="auth-back">
-          ← Back to home
-        </Link>
-      </div>
+        </section>
+      </main>
     </div>
   );
 }

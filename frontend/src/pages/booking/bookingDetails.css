@@ -323,3 +323,449 @@
     grid-template-columns: 1fr;
   }
 }
+
+.bd-page {
+  width: min(100% - 32px, 1380px);
+  max-width: 1380px;
+  padding: 28px 0 52px;
+  color: var(--ink-primary);
+}
+
+.bd-back {
+  margin-bottom: 20px;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.bd-back:hover {
+  color: var(--accent-primary);
+}
+
+.bd-header {
+  align-items: center;
+  padding: 0 0 22px;
+  border-bottom: 1px solid var(--border-hairline);
+  margin-bottom: 22px;
+}
+
+.bd-header h1 {
+  margin: 8px 0 6px;
+  color: var(--ink-primary);
+  font-size: clamp(24px, 3vw, 32px);
+  letter-spacing: -0.045em;
+}
+
+.bd-header small {
+  color: var(--ink-secondary);
+  font-size: 11px;
+}
+
+.bd-category {
+  color: var(--accent-primary);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bd-status {
+  padding: 7px 11px;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.bd-header-actions {
+  align-items: flex-end;
+}
+
+.bd-workspace-button,
+.bd-job-action-button,
+.bd-review-submit {
+  border-radius: 11px;
+  background: var(--accent-primary);
+  color: #fff;
+}
+
+.bd-workspace-button {
+  padding: 9px 13px;
+  font-size: 12px;
+}
+
+.bd-workspace-button:hover,
+.bd-job-action-button:hover:not(:disabled),
+.bd-review-submit:hover:not(:disabled) {
+  background: var(--accent-primary-hover);
+}
+
+.bd-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(340px, 0.8fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.bd-main-column,
+.bd-sidebar {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.bd-service-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.bd-section {
+  min-width: 0;
+  padding: 20px;
+  border-color: var(--border-hairline);
+  border-radius: 16px;
+  margin: 0;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-ambient);
+}
+
+.bd-section h2 {
+  color: var(--ink-primary);
+  font-size: 15px;
+  letter-spacing: -0.025em;
+}
+
+.bd-section p {
+  color: var(--ink-secondary);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.bd-description p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.bd-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.bd-section-heading h2 {
+  margin-bottom: 4px;
+}
+
+.bd-section-heading p {
+  margin: 0;
+}
+
+.bd-progress-section .job-progress {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  background: transparent;
+}
+
+.bd-progress-section .job-progress h2 {
+  margin-bottom: 18px;
+  font-size: 15px;
+}
+
+.bd-progress-section .job-progress-stage.is-complete,
+.bd-progress-section .job-progress-stage.is-current {
+  color: var(--accent-primary);
+}
+
+.bd-progress-section .job-progress-stage.is-complete .job-progress-marker,
+.bd-progress-section .job-progress-stage.is-current .job-progress-marker {
+  background: var(--accent-primary);
+}
+
+.bd-progress-section .job-progress-stage.is-complete:not(:last-child)::after {
+  background: var(--accent-primary);
+}
+
+.bd-booking-summary,
+.bd-participants,
+.bd-calendar-card,
+.bd-payment-card,
+.bd-chat-card {
+  padding: 18px;
+}
+
+.bd-summary-item {
+  display: grid;
+  gap: 5px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.bd-summary-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.bd-summary-item span,
+.bd-participants span {
+  color: var(--ink-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.bd-summary-item strong,
+.bd-participants strong {
+  color: var(--ink-primary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.bd-summary-item:first-of-type strong {
+  color: var(--accent-primary);
+  font-size: 20px;
+  letter-spacing: -0.04em;
+}
+
+.bd-participants {
+  display: grid;
+  gap: 14px;
+}
+
+.bd-participants > div {
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.bd-participants p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.bd-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 10px;
+  color: var(--accent-primary);
+}
+
+.bd-card-heading h2 {
+  margin: 0;
+}
+
+.bd-calendar-card > p,
+.bd-payment-card > p {
+  margin: 0 0 14px;
+}
+
+.bd-calendar-card > button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  border: 1px solid var(--accent-primary);
+  border-radius: 11px;
+  background: var(--accent-primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bd-calendar-card > button:hover:not(:disabled) {
+  border-color: var(--accent-primary-hover);
+  background: var(--accent-primary-hover);
+}
+
+.bd-calendar-card > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.bd-payment-unavailable {
+  display: inline-flex;
+  padding: 5px 8px;
+  border-radius: 999px;
+  margin-bottom: 9px;
+  background: rgba(100, 116, 139, 0.1);
+  color: var(--ink-secondary);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.bd-chat-card .om-ws-embedded {
+  max-width: none;
+  padding: 0;
+}
+
+.bd-chat-card .om-ws-embedded .om-ws-head {
+  padding: 0 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.bd-chat-card .om-ws-embedded .om-ws-head h2 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.bd-chat-card .om-ws-embedded .om-sub {
+  font-size: 10px;
+}
+
+.bd-chat-card .om-ws-embedded .om-ws-actions {
+  display: none;
+}
+
+.bd-chat-card .om-ws-embedded .om-chat {
+  height: min(45vh, 380px);
+  min-height: 260px;
+  padding: 14px;
+  border-radius: 12px 12px 0 0;
+}
+
+.bd-chat-card .om-ws-embedded .om-msg {
+  max-width: 92%;
+}
+
+.bd-chat-card .om-ws-embedded .om-bubble {
+  padding: 9px 11px;
+  font-size: 12px;
+}
+
+.bd-chat-card .om-ws-embedded .om-composer {
+  gap: 7px;
+  padding: 9px;
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+}
+
+.bd-chat-card .om-ws-embedded .om-attach,
+.bd-chat-card .om-ws-embedded .om-btn {
+  min-height: 36px;
+  padding: 0 9px;
+  font-size: 10px;
+}
+
+.bd-chat-card .om-ws-embedded .om-composer input[type="text"] {
+  min-height: 38px;
+  padding: 8px 10px;
+  font-size: 11px;
+}
+
+.bd-review form {
+  gap: 12px;
+}
+
+.bd-review textarea {
+  border-color: var(--border-hairline);
+  border-radius: 11px;
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-size: 12px;
+}
+
+.bd-review-submit {
+  padding: 10px 14px;
+}
+
+.bd-job-actions {
+  align-items: center;
+  border-color: rgba(225, 29, 72, 0.12);
+  background: linear-gradient(145deg, #fff, rgba(225, 29, 72, 0.025));
+}
+
+.bd-job-actions h2 {
+  margin: 0;
+}
+
+.bd-upload-control {
+  padding: 13px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  background: var(--bg-canvas);
+}
+
+.bd-upload-control label {
+  color: var(--ink-primary);
+  font-size: 11px;
+}
+
+.bd-upload-control input {
+  color: var(--ink-secondary);
+  font-size: 11px;
+}
+
+.bd-job-action-button,
+.bd-cancel-job-button {
+  min-height: 38px;
+  padding: 8px 12px;
+  font-size: 11px;
+}
+
+.bd-cancel-job-button {
+  border: 1px solid rgba(185, 28, 28, 0.15);
+  border-radius: 11px;
+}
+
+@media (max-width: 980px) {
+  .bd-workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bd-sidebar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .bd-chat-card,
+  .bd-review {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .bd-page {
+    width: min(100% - 24px, 1380px);
+    padding-top: 18px;
+  }
+
+  .bd-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .bd-header-actions {
+    align-items: flex-start;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .bd-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bd-service-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bd-chat-card,
+  .bd-review {
+    grid-column: auto;
+  }
+
+  .bd-section {
+    padding: 16px;
+  }
+}

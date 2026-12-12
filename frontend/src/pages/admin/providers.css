@@ -1,0 +1,355 @@
+.provider-review-profile {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 18px 0 0;
+  padding: 16px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  background: #fafafb;
+}
+
+.provider-review-profile > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.provider-review-profile span {
+  color: var(--ink-secondary);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.provider-review-profile strong {
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.provider-document-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(16, 185, 129, 0.2);
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.06);
+}
+
+.provider-document-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.provider-document-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  margin-top: 12px;
+  background: #fafafb;
+}
+
+.provider-document-preview {
+  display: grid;
+  min-width: 0;
+  min-height: 240px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  border-radius: 11px;
+  background: #fff;
+}
+
+.provider-document-preview img {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+  object-fit: contain;
+}
+
+.provider-document-preview iframe {
+  display: block;
+  width: 100%;
+  min-height: 460px;
+  border: 0;
+}
+
+.provider-document-preview p {
+  padding: 18px;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.provider-document-review-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+}
+
+.provider-document-review-actions > span {
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.provider-document-review-actions .provider-review-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.provider-document-review-actions .provider-review-actions button {
+  justify-content: center;
+}
+
+.provider-document-name {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-primary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.provider-document-name svg { flex: 0 0 auto; color: var(--accent-emerald); }
+
+.provider-document-button {
+  display: inline-flex;
+  min-height: 36px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  color: var(--ink-primary);
+  background: #fff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.provider-document-button:hover:not(:disabled) {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.provider-document-button:hover:not(:disabled) {
+  border-color: var(--accent-emerald);
+  color: #047857;
+}
+
+.provider-document-button:disabled { opacity: 0.6; cursor: wait; }
+.provider-document-missing { color: #b45309; font-size: 12px; }
+
+@media (max-width: 560px) {
+  .provider-review-profile { grid-template-columns: 1fr; }
+  .provider-document-row { align-items: stretch; flex-direction: column; }
+  .provider-document-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .provider-document-review { grid-template-columns: 1fr; }
+  .provider-document-review-actions .provider-review-actions { grid-template-columns: 1fr 1fr; }
+  .provider-document-preview,
+  .provider-document-preview iframe { min-height: 300px; }
+}
+
+.admin-providers-page {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  color: var(--ink-primary);
+}
+
+.admin-providers-page .providers-page-heading h1 {
+  color: var(--ink-primary);
+  font-size: clamp(26px, 3vw, 34px);
+  letter-spacing: -0.04em;
+}
+
+.admin-providers-page .providers-page-heading p {
+  color: var(--ink-secondary);
+  line-height: 1.65;
+}
+
+.admin-providers-page .providers-refresh-button {
+  min-height: 40px;
+  border-color: var(--border-hairline);
+  border-radius: 11px;
+  color: var(--ink-secondary);
+  transition:
+    border-color 160ms ease,
+    color 160ms ease,
+    background-color 160ms ease;
+}
+
+.admin-providers-page .providers-refresh-button:hover:not(:disabled) {
+  border-color: rgba(225, 29, 72, 0.25);
+  background: rgba(225, 29, 72, 0.04);
+  color: var(--accent-primary);
+}
+
+.admin-providers-page .providers-summary,
+.admin-providers-page .provider-review-card,
+.admin-providers-page .providers-empty-state,
+.admin-providers-page .providers-message {
+  border-color: var(--border-hairline);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-ambient);
+}
+
+.admin-providers-page .providers-summary-icon,
+.admin-providers-page .provider-avatar,
+.admin-providers-page .providers-empty-icon {
+  border-radius: 12px;
+  background: rgba(225, 29, 72, 0.08);
+  color: var(--accent-primary);
+}
+
+.admin-providers-page .providers-summary h2 {
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-providers-page .providers-summary span,
+.admin-providers-page .provider-review-identity span,
+.admin-providers-page .provider-review-footer > span {
+  color: var(--ink-secondary);
+}
+
+.admin-providers-page .provider-review-card {
+  padding: 22px;
+  transition:
+    border-color 160ms ease,
+    box-shadow 180ms ease,
+    transform 180ms var(--motion-spring);
+}
+
+.admin-providers-page .provider-review-card:hover {
+  border-color: rgba(225, 29, 72, 0.2);
+  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.14);
+  transform: translateY(-2px);
+}
+
+.admin-providers-page .provider-avatar {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #f0486b, #b61e65);
+  color: #fff;
+}
+
+.admin-providers-page .provider-review-identity h3 {
+  color: var(--ink-primary);
+}
+
+.admin-providers-page .provider-pending-badge {
+  border-radius: 999px;
+}
+
+.admin-providers-page .provider-review-details div {
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.admin-providers-page .provider-review-details svg {
+  color: var(--accent-primary);
+}
+
+.admin-providers-page .provider-review-footer {
+  border-color: var(--border-hairline);
+}
+
+.admin-providers-page .provider-review-actions button {
+  min-height: 40px;
+  border-radius: 11px;
+  transition:
+    border-color 160ms ease,
+    color 160ms ease,
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.admin-providers-page .provider-approve-button {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+}
+
+.admin-providers-page .provider-approve-button:hover:not(:disabled) {
+  border-color: var(--accent-primary-hover);
+  background: var(--accent-primary-hover);
+}
+
+.admin-providers-page .provider-reject-button {
+  border-color: rgba(225, 29, 72, 0.2);
+  background: #fff;
+  color: var(--accent-primary);
+}
+
+.admin-providers-page .provider-reject-button:hover:not(:disabled) {
+  background: rgba(225, 29, 72, 0.06);
+}
+
+.admin-providers-page .provider-document-row {
+  border-color: rgba(16, 185, 129, 0.16);
+}
+
+.admin-providers-page .provider-document-button:hover:not(:disabled) {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.admin-providers-page .providers-empty-state h2 {
+  color: var(--ink-primary);
+}
+
+.admin-providers-page .providers-empty-state p,
+.admin-providers-page .providers-message {
+  color: var(--ink-secondary);
+}
+
+.admin-providers-page .providers-error {
+  border: 1px solid rgba(225, 29, 72, 0.18);
+  border-radius: 12px;
+  background: rgba(225, 29, 72, 0.06);
+  color: #b42336;
+}
+
+@media (max-width: 700px) {
+  .admin-providers-page .providers-page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-providers-page .provider-review-card {
+    padding: 17px;
+  }
+
+  .admin-providers-page .provider-review-header {
+    flex-wrap: wrap;
+  }
+
+  .admin-providers-page .provider-review-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-providers-page .provider-review-actions {
+    width: 100%;
+  }
+}

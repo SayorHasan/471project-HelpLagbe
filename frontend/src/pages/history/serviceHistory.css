@@ -416,3 +416,171 @@
     grid-template-columns: 1fr;
   }
 }
+
+.sh-page {
+  max-width: 1120px;
+  padding: 0 0 36px;
+  color: var(--ink-primary);
+}
+
+.sh-hero {
+  border: 1px solid rgba(225, 29, 72, 0.1);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 92% 6%, rgba(225, 29, 72, 0.1), transparent 38%),
+    linear-gradient(120deg, #fff 0%, #fff8f9 100%);
+  box-shadow: var(--shadow-ambient);
+  color: var(--ink-primary);
+}
+
+.sh-eyebrow {
+  background: rgba(225, 29, 72, 0.08);
+  color: var(--accent-primary);
+}
+
+.sh-hero h1,
+.sh-empty h3,
+.sh-title {
+  color: var(--ink-primary);
+}
+
+.sh-hero p,
+.sh-stat-card p {
+  color: var(--ink-secondary);
+}
+
+.sh-hero-icon {
+  border-radius: 20px;
+  background: rgba(225, 29, 72, 0.08);
+  color: var(--accent-primary);
+}
+
+.sh-stats {
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.sh-stat-card,
+.sh-card,
+.sh-empty {
+  border-color: var(--border-hairline);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-ambient);
+}
+
+.sh-stat-card:hover,
+.sh-card:hover {
+  border-color: rgba(225, 29, 72, 0.2);
+  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.14);
+  transform: translateY(-2px);
+}
+
+.sh-tone-total,
+.sh-tone-ongoing,
+.sh-tone-completed,
+.sh-tone-money {
+  background: rgba(225, 29, 72, 0.08);
+  color: var(--accent-primary);
+}
+
+.sh-stat-card h3 {
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.sh-tabs {
+  position: sticky;
+  z-index: 8;
+  top: 100px;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  border-color: var(--border-hairline);
+  border-radius: 15px;
+  background: var(--glass-bg);
+  box-shadow: var(--shadow-ambient);
+  backdrop-filter: var(--glass-blur);
+  scrollbar-width: thin;
+}
+
+.sh-tab {
+  flex: 0 0 auto;
+  border-radius: 10px;
+  color: var(--ink-secondary);
+}
+
+.sh-tab:hover {
+  background: rgba(225, 29, 72, 0.06);
+  color: var(--accent-primary);
+}
+
+.sh-tab-active,
+.sh-tab-active:hover {
+  background: var(--accent-primary);
+  color: #fff;
+}
+
+.sh-tab-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.sh-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+}
+
+.sh-card {
+  border-top-width: 3px;
+}
+
+.sh-category {
+  background: rgba(225, 29, 72, 0.08);
+  color: var(--accent-primary);
+}
+
+.sh-person {
+  border: 1px solid var(--border-hairline);
+  background: #fafafb;
+}
+
+.sh-avatar {
+  background: var(--accent-primary);
+}
+
+.sh-details li {
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.sh-details svg,
+.sh-link {
+  color: var(--accent-primary);
+}
+
+.sh-link {
+  border-color: var(--border-hairline);
+}
+
+.sh-link:hover {
+  color: var(--accent-primary-hover);
+}
+
+@media (max-width: 760px) {
+  .sh-hero {
+    align-items: flex-start;
+    padding: 21px;
+  }
+
+  .sh-tabs {
+    top: 84px;
+    width: 100%;
+  }
+
+  .sh-tab {
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+}

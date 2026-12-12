@@ -7,10 +7,15 @@ import {
 } from "../controllers/authController.js";
 
 import { protect } from "../middleware/authMiddleware.js";
+import { uploadProviderVerificationDocument } from "../middleware/uploadMiddleware.js";
 
 const router = express.Router();
 
-router.post("/register", register);
+router.post(
+  "/register",
+  uploadProviderVerificationDocument,
+  register
+);
 router.post("/login", login);
 
 router.get("/me", protect, getMe);

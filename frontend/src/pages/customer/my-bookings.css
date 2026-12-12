@@ -1,0 +1,179 @@
+.my-bookings-page {
+  max-width: 1180px;
+  color: var(--ink-primary);
+}
+
+.my-bookings-page .bookings-page-header {
+  margin-bottom: 24px;
+}
+
+.my-bookings-page .bookings-back-link,
+.my-bookings-page .bookings-request-link,
+.my-bookings-page .bookings-bottom-link a {
+  color: var(--ink-secondary);
+}
+
+.my-bookings-page .bookings-back-link:hover,
+.my-bookings-page .bookings-request-link:hover,
+.my-bookings-page .bookings-bottom-link a:hover {
+  color: var(--accent-primary);
+}
+
+.my-bookings-page .bookings-heading-content h1 {
+  color: var(--ink-primary);
+  letter-spacing: -0.04em;
+}
+
+.my-bookings-page .bookings-heading-content p {
+  color: var(--ink-secondary);
+}
+
+.my-bookings-page .bookings-list-section {
+  margin-top: 0;
+  padding: clamp(18px, 3vw, 28px);
+  border-color: var(--border-hairline);
+  border-radius: 20px;
+  box-shadow: var(--shadow-ambient);
+}
+
+.my-bookings-page .bookings-section-eyebrow {
+  color: var(--accent-primary);
+}
+
+.my-bookings-page .bookings-section-heading h2 {
+  color: var(--ink-primary);
+  letter-spacing: -0.03em;
+}
+
+.my-bookings-page .bookings-section-heading p {
+  color: var(--ink-secondary);
+}
+
+.my-bookings-page .booking-card {
+  border-color: var(--border-hairline);
+  border-radius: 16px;
+  box-shadow: 0 5px 18px rgba(15, 23, 42, 0.04);
+  transition:
+    transform 180ms var(--motion-spring),
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.my-bookings-page .booking-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(225, 29, 72, 0.2);
+  box-shadow: var(--shadow-ambient);
+}
+
+.my-bookings-page .booking-card-header h3 {
+  color: var(--ink-primary);
+}
+
+.my-bookings-page .booking-category {
+  border-radius: 999px;
+  background: rgba(225, 29, 72, 0.08);
+  color: var(--accent-primary);
+}
+
+.my-bookings-page .booking-card-details {
+  border: 1px solid rgba(15, 23, 42, 0.04);
+  border-radius: 13px;
+  background: #fafafb;
+}
+
+.my-bookings-page .booking-info-icon,
+.my-bookings-page .booking-provider-icon {
+  border-radius: 11px;
+  background: rgba(225, 29, 72, 0.08);
+  color: var(--accent-primary);
+}
+
+.my-bookings-page .booking-info-item strong,
+.my-bookings-page .booking-provider-info > strong {
+  color: var(--ink-primary);
+}
+
+.my-bookings-page .booking-price strong {
+  color: var(--accent-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.booking-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.booking-calendar-button,
+.my-bookings-page .booking-cancel-button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  transition:
+    transform 180ms var(--motion-spring),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.booking-calendar-button {
+  border: 1px solid var(--border-hairline);
+  background: #fff;
+  color: var(--ink-secondary);
+}
+
+.booking-calendar-button:hover {
+  transform: translateY(-1px);
+  border-color: rgba(225, 29, 72, 0.35);
+  color: var(--accent-primary);
+}
+
+.my-bookings-page .booking-cancel-button {
+  border-color: rgba(225, 29, 72, 0.22);
+  background: rgba(225, 29, 72, 0.06);
+  color: var(--accent-primary);
+}
+
+.my-bookings-page .booking-cancel-button:hover:not(:disabled) {
+  background: rgba(225, 29, 72, 0.12);
+}
+
+.my-bookings-page .booking-reference {
+  color: var(--ink-secondary);
+}
+
+.my-bookings-page .booking-details-link {
+  color: var(--accent-primary);
+}
+
+@media (max-width: 560px) {
+  .my-bookings-page .bookings-heading-content {
+    gap: 14px;
+  }
+
+  .my-bookings-page .bookings-heading-icon {
+    width: 48px;
+    height: 48px;
+  }
+
+  .my-bookings-page .booking-card-footer {
+    align-items: flex-start;
+  }
+
+  .booking-card-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .booking-card-actions > button {
+    flex: 1 1 130px;
+  }
+}

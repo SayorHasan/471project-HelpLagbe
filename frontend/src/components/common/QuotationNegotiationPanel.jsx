@@ -118,7 +118,9 @@ function QuotationNegotiationPanel({
             disabled={accepting || acceptDisabled}
           >
             <CheckCircle2 size={16} />
-            {accepting ? "Accepting..." : `Accept ${formatPrice(latestOffer.price)}`}
+            {accepting
+              ? "Hiring..."
+              : `Hire for ${formatPrice(latestOffer.price)}`}
           </button>
         </div>
       ) : quotation.status === "pending" ? (
