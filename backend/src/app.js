@@ -18,6 +18,7 @@ import reviewRoutes from "./routes/reviewRoutes.js";
 import imageRoutes from "./routes/imageRoutes.js";
 import historyRoutes from "./routes/historyRoutes.js";
 import complaintRoutes from "./routes/complaintRoutes.js";
+import geocodingRoutes from "./routes/geocodingRoutes.js";
 import { getClientOrigin } from "./utils/clientOrigin.js";
 
 const app = express();
@@ -62,5 +63,6 @@ app.use("/api/reviews", reviewRoutes);
 app.use("/api/images", imageRoutes);
 app.use("/api/history", historyRoutes);
 app.use("/api/complaints", complaintRoutes);
+app.use("/api/geocoding", geocodingRoutes);
 
 export default app;

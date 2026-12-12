@@ -159,11 +159,12 @@ function CreateRequest() {
     if (
       !formData.category.trim() ||
       !formData.address.trim() ||
+      !formData.coordinates ||
       !formData.preferredStart ||
       !formData.description.trim()
     ) {
       setError(
-        "Service category, location, preferred date and time, and job description are required."
+        "Service category, a selected map location, preferred date and time, and job description are required."
       );
       return;
     }

@@ -33,7 +33,7 @@ export const searchProfessionals = async (req, res) => {
     }
 
     const professionals = await User.find(filter)
-      .select("name profileImage skills experienceYears serviceCategories serviceAreas serviceCharges")
+      .select("name profileImage skills experienceYears serviceCategories serviceAreas serviceLocation serviceCharges")
       .sort({ experienceYears: -1, name: 1 });
 
     return res.status(200).json({ success: true, count: professionals.length, professionals });

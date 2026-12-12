@@ -1,8 +1,10 @@
 // frontend/src/pages/customer/FindProfessionals.jsx
 // MODULE 1: Professional Search & Discovery
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { searchProfessionals } from "../../services/professionalService";
+import { SERVICE_AREAS } from "../../constants/serviceOptions";
+import ServiceAreaMap from "../../components/common/ServiceAreaMap";
 import "../omor-modules.css";
 
 const SERVER = "http://localhost:3000";
@@ -21,25 +23,58 @@ const startingPrice = (charges = []) => {
 export default function FindProfessionals() {
   const [filters, setFilters] = useState({ keyword: "", category: "", area: "", minExperience: "" });
   const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const searchRequestId = useRef(0);
 
   const runSearch = async (activeFilters = filters) => {
+    const requestId = searchRequestId.current + 1;
+    searchRequestId.current = requestId;
     setLoading(true);
     setError("");
     try {
       // only send the filters the user actually filled in
       const params = Object.fromEntries(Object.entries(activeFilters).filter(([, v]) => v !== ""));
       const data = await searchProfessionals(params);
-      setResults(data.professionals);
+      if (searchRequestId.current === requestId) {
+        setResults(data.professionals);
+      }
     } catch (err) {
-      setError(err.response?.data?.message || "Search failed. Is the backend running?");
+      if (searchRequestId.current === requestId) {
+        setError(err.response?.data?.message || "Search failed. Is the backend running?");
+      }
     } finally {
-      setLoading(false);
+      if (searchRequestId.current === requestId) setLoading(false);
     }
   };
 
-  useEffect(() => { runSearch(); }, []);
+  useEffect(() => {
+    let active = true;
+    const requestId = searchRequestId.current + 1;
+    searchRequestId.current = requestId;
+    searchProfessionals({})
+      .then((data) => {
+        if (active && searchRequestId.current === requestId) {
+          setResults(data.professionals);
+        }
+      })
+      .catch((err) => {
+        if (active && searchRequestId.current === requestId) {
+          setError(
+            err.response?.data?.message || "Search failed. Is the backend running?"
+          );
+        }
+      })
+      .finally(() => {
+        if (active && searchRequestId.current === requestId) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const update = (name) => (e) => setFilters({ ...filters, [name]: e.target.value });
 
@@ -59,7 +94,12 @@ export default function FindProfessionals() {
         <form className="om-searchbar" onSubmit={onSubmit}>
           <input placeholder="What do you need? (name or skill)" value={filters.keyword} onChange={update("keyword")} />
           <input placeholder="Category" value={filters.category} onChange={update("category")} />
-          <input placeholder="Area (e.g. Mirpur)" value={filters.area} onChange={update("area")} />
+          <select value={filters.area} onChange={update("area")} aria-label="Service area">
+            <option value="">All service areas</option>
+            {SERVICE_AREAS.map((area) => (
+              <option value={area} key={area}>{area}</option>
+            ))}
+          </select>
           <input type="number" min="0" placeholder="Min. years" value={filters.minExperience} onChange={update("minExperience")} />
           <button className="om-btn" type="submit">Search</button>
         </form>
@@ -82,6 +122,9 @@ export default function FindProfessionals() {
       {!loading && !error && results.length > 0 && (
         <>
           <p className="om-count">{results.length} professional{results.length > 1 ? "s" : ""} found</p>
+          {filters.area && (
+            <ServiceAreaMap area={filters.area} professionals={results} />
+          )}
           <div className="om-grid">
             {results.map((p) => (
               <div className="om-card" key={p._id}>
