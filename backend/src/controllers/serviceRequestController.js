@@ -9,6 +9,7 @@ import {
   emitToApprovedProviders,
   emitToUsers,
 } from "../realtime.js";
+import { isValidLocationCoordinates } from "../utils/locationCoordinates.js";
 
 const requiredFieldsMessage =
   "Service category, location, preferred date and time, and job description are required.";
@@ -16,14 +17,7 @@ const requiredFieldsMessage =
 const isValidCoordinatePair = (coordinates) => {
   if (coordinates == null) return true;
 
-  return (
-    Number.isFinite(coordinates.lat) &&
-    coordinates.lat >= -90 &&
-    coordinates.lat <= 90 &&
-    Number.isFinite(coordinates.lng) &&
-    coordinates.lng >= -180 &&
-    coordinates.lng <= 180
-  );
+  return isValidLocationCoordinates(coordinates);
 };
 
 const isValidReferenceImage = (image) => {
@@ -95,6 +89,9 @@ const validateRequiredFields = (data) => {
     !data.preferredStart
   ) {
     return requiredFieldsMessage;
+  }
+  if (!data.coordinates || !isValidCoordinatePair(data.coordinates)) {
+    return "Search for the address or choose the exact service location on the map.";
   }
 
   const preferredStart = new Date(data.preferredStart);
