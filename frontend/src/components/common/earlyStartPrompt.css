@@ -1,0 +1,103 @@
+.early-start-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(15 23 42 / 58%);
+}
+
+.early-start-load-error {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 2001;
+  max-width: min(28rem, calc(100vw - 2rem));
+  padding: 0.85rem 1rem;
+  border: 1px solid #fecaca;
+  border-radius: 0.6rem;
+  color: #991b1b;
+  background: #fef2f2;
+  box-shadow: 0 0.5rem 1.5rem rgb(15 23 42 / 12%);
+}
+
+.early-start-dialog {
+  width: min(100%, 28rem);
+  padding: 1.75rem;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 1.5rem 4rem rgb(15 23 42 / 25%);
+}
+
+.early-start-icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 50%;
+  color: #155e75;
+  background: #cffafe;
+}
+
+.early-start-dialog h2 {
+  margin: 1rem 0 0.5rem;
+  color: #0f172a;
+  font-size: 1.35rem;
+}
+
+.early-start-dialog p {
+  margin: 0.5rem 0;
+  color: #475569;
+  line-height: 1.55;
+}
+
+.early-start-schedule {
+  font-size: 0.9rem;
+}
+
+.early-start-error {
+  color: #b91c1c !important;
+}
+
+.early-start-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.early-start-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.9rem;
+  border: 0;
+  border-radius: 0.6rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.early-start-actions button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.early-start-decline {
+  color: #334155;
+  background: #e2e8f0;
+}
+
+.early-start-approve {
+  color: #fff;
+  background: #0f766e;
+}
+
+@media (max-width: 420px) {
+  .early-start-actions {
+    flex-direction: column-reverse;
+  }
+}

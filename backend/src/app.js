@@ -18,12 +18,13 @@ import reviewRoutes from "./routes/reviewRoutes.js";
 import imageRoutes from "./routes/imageRoutes.js";
 import historyRoutes from "./routes/historyRoutes.js";
 import complaintRoutes from "./routes/complaintRoutes.js";
+import { getClientOrigin } from "./utils/clientOrigin.js";
 
 const app = express();
 
 app.use(
   cors({
-    origin: process.env.CLIENT_URL,
+    origin: getClientOrigin(),
     credentials: true,
   })
 );

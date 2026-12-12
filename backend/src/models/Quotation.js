@@ -35,6 +35,21 @@ const quotationSchema = new mongoose.Schema(
       maxlength: 1500,
     },
 
+    offers: {
+      type: [
+        {
+          price: { type: Number, required: true, min: 1 },
+          proposedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            required: true,
+          },
+          createdAt: { type: Date, required: true, default: Date.now },
+        },
+      ],
+      default: [],
+    },
+
     status: {
       type: String,
       enum: ["pending", "accepted", "closed", "withdrawn"],

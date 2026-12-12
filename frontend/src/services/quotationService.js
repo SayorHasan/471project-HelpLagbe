@@ -25,3 +25,15 @@ export const createQuotation = async (requestId, quotationData) => {
 
   return response.data;
 };
+
+export const getProviderQuotations = async () => {
+  const response = await api.get("/quotations/provider");
+  return response.data;
+};
+
+export const createCounterOffer = async (quotationId, price) => {
+  const response = await api.post(`/quotations/${quotationId}/offers`, {
+    price,
+  });
+  return response.data;
+};

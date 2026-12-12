@@ -1,5 +1,5 @@
  
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   CalendarDays,
@@ -16,55 +16,56 @@ import {
   RefreshCw,
   Play,
 } from "lucide-react";
- 
+
 import {
   getProviderBookings,
+  requestEarlyStart,
   updateBookingStatus,
 } from "../../services/bookingService";
- 
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
+
+const sortBookings = (bookings) => {
+  const sortedBookings = [...bookings];
+  const statusPriority = {
+    "in-progress": 1,
+    confirmed: 2,
+    completed: 3,
+    cancelled: 4,
+  };
+
+  sortedBookings.sort((a, b) => {
+    const priorityA = statusPriority[a.status] || 5;
+    const priorityB = statusPriority[b.status] || 5;
+
+    if (priorityA !== priorityB) {
+      return priorityA - priorityB;
+    }
+
+    if (a.status === "confirmed" || a.status === "in-progress") {
+      return new Date(a.startTime) - new Date(b.startTime);
+    }
+
+    return new Date(b.updatedAt) - new Date(a.updatedAt);
+  });
+  return sortedBookings;
+};
+
 function ProviderBookings() {
+  const socket = useRealtimeSocket();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatingId, setUpdatingId] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
  
   // Booking filter
   const [activeFilter, setActiveFilter] = useState("all");
  
-  const fetchBookings = async () => {
+  const fetchBookings = useCallback(async () => {
     try {
-      setLoading(true);
-      setError("");
- 
       const data = await getProviderBookings();
-      const sortedBookings = [...(data.bookings || [])];
- 
-      const statusPriority = {
-        "in-progress": 1,
-        confirmed: 2,
-        completed: 3,
-        cancelled: 4,
-      };
- 
-      sortedBookings.sort((a, b) => {
-        const priorityA = statusPriority[a.status] || 5;
-        const priorityB = statusPriority[b.status] || 5;
- 
-        if (priorityA !== priorityB) {
-          return priorityA - priorityB;
-        }
- 
-        if (
-          a.status === "confirmed" ||
-          a.status === "in-progress"
-        ) {
-          return new Date(a.startTime) - new Date(b.startTime);
-        }
- 
-        return new Date(b.updatedAt) - new Date(a.updatedAt);
-      });
- 
-      setBookings(sortedBookings);
+      setBookings(sortBookings(data.bookings || []));
+      setError("");
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -73,11 +74,53 @@ function ProviderBookings() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
  
   useEffect(() => {
-    fetchBookings();
+    let active = true;
+    getProviderBookings()
+      .then((data) => {
+        if (active) {
+          setBookings(sortBookings(data.bookings || []));
+          setError("");
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(
+            err.response?.data?.message ||
+              "Failed to load your bookings."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+
+    const refresh = () => fetchBookings();
+    socket.on("connect", refresh);
+    socket.on("booking:created", refresh);
+    socket.on("booking:updated", refresh);
+
+    return () => {
+      socket.off("connect", refresh);
+      socket.off("booking:created", refresh);
+      socket.off("booking:updated", refresh);
+    };
+  }, [fetchBookings, socket]);
  
   const formatDate = (date) => {
     if (!date) return "Date unavailable";
@@ -145,6 +188,27 @@ function ProviderBookings() {
       setError(
         err.response?.data?.message ||
           "Failed to update booking status."
+      );
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleStart = async (booking) => {
+    if (Date.now() >= new Date(booking.startTime).getTime()) {
+      await handleStatusUpdate(booking._id, "in-progress");
+      return;
+    }
+
+    try {
+      setUpdatingId(booking._id);
+      setError("");
+      await requestEarlyStart(booking._id);
+      await fetchBookings();
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Failed to request an early start."
       );
     } finally {
       setUpdatingId(null);
@@ -404,8 +468,14 @@ function ProviderBookings() {
  
               const isUpdating = updatingId === booking._id;
  
-              const canStartService =
-                new Date() >= new Date(booking.startTime);
+              const beforeStart =
+                now < new Date(booking.startTime).getTime();
+              const earlyStartStatus = booking.earlyStartRequest?.status;
+              const canRequestEarlyStart =
+                beforeStart && !earlyStartStatus;
+              const waitingForCustomer = earlyStartStatus === "pending";
+              const declinedEarlyStart = earlyStartStatus === "declined";
+              const canStartService = !beforeStart;
  
               return (
                 <article
@@ -565,23 +635,21 @@ function ProviderBookings() {
  
                           <button
                             className="provider-booking-start"
-                            onClick={() =>
-                              handleStatusUpdate(
-                                booking._id,
-                                "in-progress"
-                              )
-                            }
+                            onClick={() => handleStart(booking)}
                             disabled={
-                              isUpdating || !canStartService
+                              isUpdating ||
+                              (beforeStart && !canRequestEarlyStart)
                             }
                             title={
-                              !canStartService
-                                ? `Available from ${formatDate(
-                                    booking.startTime
-                                  )} at ${formatTime(
-                                    booking.startTime
-                                  )}`
-                                : "Start this service"
+                              canRequestEarlyStart
+                                ? "Ask the customer to approve an early start"
+                                : waitingForCustomer
+                                  ? "Waiting for the customer to decide"
+                                  : declinedEarlyStart && beforeStart
+                                    ? `Available from ${formatDate(
+                                        booking.startTime
+                                      )} at ${formatTime(booking.startTime)}`
+                                    : "Start this service"
                             }
                           >
                             {isUpdating ? (
@@ -592,7 +660,11 @@ function ProviderBookings() {
  
                             {canStartService
                               ? "Start Service"
-                              : "Not Started Yet"}
+                              : waitingForCustomer
+                                ? "Waiting for Customer"
+                                : canRequestEarlyStart
+                                  ? "Request Early Start"
+                                  : "Start at Scheduled Time"}
                           </button>
                         </>
                       )}

@@ -1,0 +1,199 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ClipboardList, RefreshCw } from "lucide-react";
+import QuotationNegotiationPanel from "../../components/common/QuotationNegotiationPanel";
+import { useAuth } from "../../context/AuthContext";
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
+import {
+  acceptQuotation,
+  createCounterOffer,
+  getProviderQuotations,
+} from "../../services/quotationService";
+import "./quotations.css";
+
+const formatPrice = (price) => `৳${Number(price).toLocaleString("en-BD")}`;
+
+function ProviderQuotations() {
+  const { user } = useAuth();
+  const socket = useRealtimeSocket();
+  const navigate = useNavigate();
+  const [quotations, setQuotations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [acceptingId, setAcceptingId] = useState(null);
+
+  const fetchQuotations = useCallback(async () => {
+    try {
+      const data = await getProviderQuotations();
+      setQuotations(data.quotations || []);
+      setError("");
+    } catch (fetchError) {
+      setError(
+        fetchError.response?.data?.message ||
+          "Unable to load your quotations."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    getProviderQuotations()
+      .then((data) => {
+        if (active) {
+          setQuotations(data.quotations || []);
+          setError("");
+        }
+      })
+      .catch((fetchError) => {
+        if (active) {
+          setError(
+            fetchError.response?.data?.message ||
+              "Unable to load your quotations."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+
+    const refresh = () => fetchQuotations();
+    socket.on("connect", refresh);
+    socket.on("quotation:updated", refresh);
+    socket.on("request:updated", refresh);
+    socket.on("booking:created", refresh);
+    socket.on("booking:updated", refresh);
+
+    return () => {
+      socket.off("connect", refresh);
+      socket.off("quotation:updated", refresh);
+      socket.off("request:updated", refresh);
+      socket.off("booking:created", refresh);
+      socket.off("booking:updated", refresh);
+    };
+  }, [fetchQuotations, socket]);
+
+  const handleCounterOffer = async (quotation, price) => {
+    await createCounterOffer(quotation._id, price);
+    await fetchQuotations();
+  };
+
+  const handleAccept = async (quotation) => {
+    if (
+      !window.confirm(
+        `Accept the customer's latest offer of ${formatPrice(quotation.price)}?`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setAcceptingId(quotation._id);
+      setError("");
+      await acceptQuotation(quotation._id, quotation.request._id);
+      navigate("/provider/bookings");
+    } catch (acceptError) {
+      setError(
+        acceptError.response?.data?.message ||
+          "Unable to accept this offer."
+      );
+    } finally {
+      setAcceptingId(null);
+    }
+  };
+
+  return (
+    <div className="provider-quotations-page">
+      <header className="provider-quotations-header">
+        <div>
+          <span className="dashboard-eyebrow">PROVIDER WORKSPACE</span>
+          <h1>My Quotations</h1>
+          <p>Review customer responses and negotiate your pending offers.</p>
+        </div>
+        <button
+          type="button"
+          className="provider-quotations-refresh"
+          onClick={() => fetchQuotations()}
+          disabled={loading}
+        >
+          <RefreshCw size={16} />
+          Refresh
+        </button>
+      </header>
+
+      {error && <p className="provider-quotations-error">{error}</p>}
+
+      {loading ? (
+        <div className="provider-quotations-empty">
+          <RefreshCw size={24} className="find-spin" />
+          <p>Loading your quotations...</p>
+        </div>
+      ) : quotations.length === 0 ? (
+        <div className="provider-quotations-empty">
+          <ClipboardList size={28} />
+          <h2>No quotations submitted yet</h2>
+          <p>Submit an offer from the available service requests page.</p>
+          <Link to="/provider/requests">Find service requests</Link>
+        </div>
+      ) : (
+        <div className="provider-quotations-list">
+          {quotations.map((quotation) => (
+            <article
+              className="provider-quotation-card"
+              key={quotation._id}
+            >
+              <div className="provider-quotation-heading">
+                <div>
+                  <span>{quotation.request?.category || "Service request"}</span>
+                  <h2>
+                    {quotation.request?.title ||
+                      quotation.request?.requestId ||
+                      "Request"}
+                  </h2>
+                </div>
+                <span className={`provider-quotation-status status-${quotation.status}`}>
+                  {quotation.status}
+                </span>
+              </div>
+
+              <p>
+                Customer: {quotation.request?.customer?.name || "Customer"}
+              </p>
+              {quotation.request?.description && (
+                <p className="provider-quotation-description">
+                  {quotation.request.description}
+                </p>
+              )}
+              {quotation.status === "accepted" && quotation.request?.booking && (
+                <Link to={`/provider/bookings/${quotation.request.booking}`}>
+                  View booking
+                </Link>
+              )}
+
+              <QuotationNegotiationPanel
+                quotation={quotation}
+                user={user}
+                onCounterOffer={(price) =>
+                  handleCounterOffer(quotation, price)
+                }
+                onAccept={() => handleAccept(quotation)}
+                accepting={acceptingId === quotation._id}
+              />
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default ProviderQuotations;

@@ -4,6 +4,10 @@ import mongoose from "mongoose";
 import ServiceRequest from "../models/ServiceRequest.js";
 import Quotation from "../models/Quotation.js";
 import { removeUploadedFiles } from "../middleware/uploadMiddleware.js";
+import {
+  emitToApprovedProviders,
+  emitToUsers,
+} from "../realtime.js";
 
 const requiredFieldsMessage =
   "Service category, location, preferred date and time, and job description are required.";
@@ -232,6 +236,14 @@ export const createServiceRequest = async (req, res) => {
     });
 
     keepUploadedFiles = true;
+    emitToUsers([serviceRequest.customer], "request:updated", {
+      requestId: serviceRequest._id.toString(),
+      status: serviceRequest.status,
+    });
+    emitToApprovedProviders("request:updated", {
+      requestId: serviceRequest._id.toString(),
+      status: serviceRequest.status,
+    });
     return res.status(201).json({
       success: true,
       message: "Service request created successfully.",
@@ -394,6 +406,15 @@ export const updateServiceRequest = async (req, res) => {
       serviceRequest.referenceImages.filter((image) => !retainedImages.has(image))
     );
 
+    emitToUsers([updatedRequest.customer], "request:updated", {
+      requestId: updatedRequest._id.toString(),
+      status: updatedRequest.status,
+    });
+    emitToApprovedProviders("request:updated", {
+      requestId: updatedRequest._id.toString(),
+      status: updatedRequest.status,
+    });
+
     return res.status(200).json({
       success: true,
       message: "Service request updated successfully.",
@@ -479,6 +500,9 @@ export const cancelServiceRequest = async (req, res) => {
       }
     }
 
+    const quotationProviders = await Quotation.distinct("provider", {
+      request: serviceRequest._id,
+    });
     session = await mongoose.startSession();
     let cancelledRequest;
     await session.withTransaction(async () => {
@@ -526,6 +550,19 @@ export const cancelServiceRequest = async (req, res) => {
         },
         { session }
       );
+    });
+
+    emitToUsers(
+      [cancelledRequest.customer, ...quotationProviders],
+      "request:updated",
+      {
+        requestId: cancelledRequest._id.toString(),
+        status: cancelledRequest.status,
+      }
+    );
+    emitToApprovedProviders("request:updated", {
+      requestId: cancelledRequest._id.toString(),
+      status: cancelledRequest.status,
     });
 
     return res.status(200).json({

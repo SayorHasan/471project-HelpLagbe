@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -13,11 +19,13 @@ import {
  
 import {
   getBookingById,
+  requestEarlyStart,
   updateBookingStatus,
   uploadBookingEvidence,
 } from "../../services/bookingService";
 import { submitBookingReview } from "../../services/reviewService";
 import { useAuth } from "../../context/AuthContext";
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import JobProgressTracker from "../../components/common/JobProgressTracker";
 import { getImageLink } from "../../services/profileService";
 import "./bookingDetails.css";
@@ -48,6 +56,7 @@ const formatPrice = (price) => `৳${Number(price).toLocaleString("en-BD")}`;
 function BookingDetails() {
   const { bookingId } = useParams();
   const { user } = useAuth();
+  const socket = useRealtimeSocket();
  
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -59,12 +68,14 @@ function BookingDetails() {
   const [reviewSuccess, setReviewSuccess] = useState("");
   const [progressError, setProgressError] = useState("");
   const [progressLoading, setProgressLoading] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const [evidenceError, setEvidenceError] = useState("");
   const [evidenceLoading, setEvidenceLoading] = useState("");
   const [evidenceFiles, setEvidenceFiles] = useState({
     beforeImages: [],
     afterImages: [],
   });
+  const fetchVersion = useRef(0);
   const evidencePreviews = useMemo(
     () =>
       Object.fromEntries(
@@ -87,20 +98,76 @@ function BookingDetails() {
     },
     [evidencePreviews]
   );
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
  
   const backLink =
     user?.role === "provider" ? "/provider/bookings" : "/customer/bookings";
  
-  useEffect(() => {
-    getBookingById(bookingId)
-      .then((data) => setBooking(data.booking))
-      .catch((error) => {
+  const fetchBooking = useCallback(async () => {
+    const version = ++fetchVersion.current;
+    try {
+      const data = await getBookingById(bookingId);
+      if (version === fetchVersion.current) {
+        setBooking(data.booking);
+        setError("");
+      }
+    } catch (error) {
+      if (version === fetchVersion.current) {
         setError(
           error.response?.data?.message || "Unable to load this booking."
         );
-      })
-      .finally(() => setLoading(false));
+      }
+    } finally {
+      if (version === fetchVersion.current) setLoading(false);
+    }
   }, [bookingId]);
+
+  useEffect(() => {
+    let active = true;
+    const version = ++fetchVersion.current;
+    getBookingById(bookingId)
+      .then((data) => {
+        if (active && version === fetchVersion.current) {
+          setBooking(data.booking);
+          setError("");
+        }
+      })
+      .catch((error) => {
+        if (active && version === fetchVersion.current) {
+          setError(
+            error.response?.data?.message || "Unable to load this booking."
+          );
+        }
+      })
+      .finally(() => {
+        if (active && version === fetchVersion.current) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [bookingId]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+
+    const refresh = () => fetchBooking();
+    const refreshThisBooking = (event) => {
+      if (event.bookingId === bookingId) refresh();
+    };
+
+    socket.on("connect", refresh);
+    socket.on("booking:updated", refreshThisBooking);
+
+    return () => {
+      socket.off("connect", refresh);
+      socket.off("booking:updated", refreshThisBooking);
+    };
+  }, [bookingId, fetchBooking, socket]);
 
   const handleProgressUpdate = async (status) => {
     let cancellationReason;
@@ -134,10 +201,30 @@ function BookingDetails() {
             ? { name: user?.name || "You", role: user?.role }
             : response.booking.cancelledBy,
         cancelledAt: response.booking.cancelledAt,
+        earlyStartRequest: response.booking.earlyStartRequest,
       }));
     } catch (updateError) {
       setProgressError(
         updateError.response?.data?.message || "Unable to update job progress."
+      );
+    } finally {
+      setProgressLoading(false);
+    }
+  };
+
+  const handleEarlyStartRequest = async () => {
+    try {
+      setProgressLoading(true);
+      setProgressError("");
+      const response = await requestEarlyStart(bookingId);
+      setBooking((current) => ({
+        ...current,
+        earlyStartRequest: response.booking.earlyStartRequest,
+      }));
+    } catch (requestError) {
+      setProgressError(
+        requestError.response?.data?.message ||
+          "Unable to request an early start."
       );
     } finally {
       setProgressLoading(false);
@@ -250,6 +337,11 @@ function BookingDetails() {
     user?.role === "customer" &&
     booking.customer?._id?.toString() === currentUserId?.toString();
   const isActiveBooking = ["confirmed", "in-progress"].includes(booking.status);
+  const beforeScheduledStart =
+    now < new Date(booking.startTime).getTime();
+  const earlyStartStatus = booking.earlyStartRequest?.status;
+  const canRequestEarlyStart =
+    beforeScheduledStart && !earlyStartStatus;
  
   return (
     <div className="bd-page">
@@ -332,11 +424,24 @@ function BookingDetails() {
             <button
               type="button"
               className="bd-job-action-button"
-              onClick={() => handleProgressUpdate("in-progress")}
-              disabled={progressLoading || new Date() < new Date(booking.startTime)}
+              onClick={() =>
+                Date.now() < new Date(booking.startTime).getTime()
+                  ? handleEarlyStartRequest()
+                  : handleProgressUpdate("in-progress")
+              }
+              disabled={
+                progressLoading ||
+                (beforeScheduledStart && !canRequestEarlyStart)
+              }
             >
               {progressLoading ? <LoaderCircle size={16} /> : <Play size={16} />}
-              Start Work
+              {beforeScheduledStart
+                ? earlyStartStatus === "pending"
+                  ? "Waiting for Customer"
+                  : canRequestEarlyStart
+                    ? "Request Early Start"
+                    : "Start at Scheduled Time"
+                : "Start Work"}
             </button>
           )}
           {isAssignedProvider && booking.status === "in-progress" && (
