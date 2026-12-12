@@ -3,8 +3,11 @@ import express from "express";
 import {
   acceptQuotation,
   getCustomerBookings,
+  getCustomerPendingEarlyStartRequests,
   getProviderBookings,
   getBookingById,
+  requestEarlyStart,
+  respondToEarlyStartRequest,
   updateBookingStatus,
   uploadBookingEvidence,
 } from "../controllers/bookingController.js";
@@ -20,10 +23,10 @@ const router = express.Router();
 
 router.use(protect);
 
-// Customer accepts a quotation.
+// Either participant can accept the other participant's latest offer.
 router.post(
   "/accept/:quotationId",
-  authorizeRoles("customer"),
+  authorizeRoles("customer", "provider"),
   acceptQuotation
 );
 
@@ -32,6 +35,12 @@ router.get(
   "/customer",
   authorizeRoles("customer"),
   getCustomerBookings
+);
+
+router.get(
+  "/customer/early-start-requests",
+  authorizeRoles("customer"),
+  getCustomerPendingEarlyStartRequests
 );
 
 // Approved provider views bookings.
@@ -54,6 +63,19 @@ router.patch(
   "/:bookingId/status",
   authorizeRoles("customer", "provider"),
   updateBookingStatus
+);
+
+router.post(
+  "/:bookingId/early-start-request",
+  authorizeRoles("provider"),
+  requireApprovedProvider,
+  requestEarlyStart
+);
+
+router.post(
+  "/:bookingId/early-start-decision",
+  authorizeRoles("customer"),
+  respondToEarlyStartRequest
 );
 
 router.post(

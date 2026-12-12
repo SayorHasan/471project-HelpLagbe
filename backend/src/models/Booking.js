@@ -1,6 +1,24 @@
  
 import mongoose from "mongoose";
  
+const earlyStartRequestSchema = new mongoose.Schema(
+  {
+    status: {
+      type: String,
+      enum: ["pending", "approved", "declined", "expired"],
+      required: true,
+    },
+    requestedAt: { type: Date, required: true },
+    respondedAt: { type: Date, default: null },
+    respondedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+  },
+  { _id: false }
+);
+
 const bookingSchema = new mongoose.Schema(
   {
     request: {
@@ -149,6 +167,10 @@ quotation: {
     cancelledAt: {
       type: Date,
       default: null,
+    },
+    earlyStartRequest: {
+      type: earlyStartRequestSchema,
+      default: undefined,
     },
   },
   {
