@@ -1,11 +1,15 @@
 
-import { useEffect, useState } from "react";
-import { CalendarDays, Clock, Plus, Trash2, Save } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { CalendarDays, Clock, Plus, Trash2, Save, RefreshCw } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import {
   getMyAvailability,
   updateMyAvailability,
 } from "../../services/availabilityService";
+import {
+  dateTimeLocalInZoneToISO,
+  formatDateTimeLocalInZone,
+} from "../../utils/timezone";
 
 const weekdays = [
   "Sunday",
@@ -16,6 +20,7 @@ const weekdays = [
   "Friday",
   "Saturday",
 ];
+const defaultTimezone = "Asia/Dhaka";
 
 const defaultWorkingDays = weekdays.map((_, index) => ({
   day: index,
@@ -24,12 +29,20 @@ const defaultWorkingDays = weekdays.map((_, index) => ({
   endTime: "17:00",
 }));
 
+const formatUnavailableTime = (value, timezone) =>
+  new Date(dateTimeLocalInZoneToISO(value, timezone)).toLocaleString("en-GB", {
+    timeZone: timezone,
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+
 function Schedule() {
   const { token } = useAuth();
 
   const [workingDays, setWorkingDays] = useState(defaultWorkingDays);
   const [holidays, setHolidays] = useState([]);
   const [unavailablePeriods, setUnavailablePeriods] = useState([]);
+  const [timezone, setTimezone] = useState(defaultTimezone);
 
   const [newHoliday, setNewHoliday] = useState("");
   const [newPeriod, setNewPeriod] = useState({
@@ -40,29 +53,89 @@ function Schedule() {
   });
 
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  useEffect(() => {
-    const loadAvailability = async () => {
-      try {
-        const response = await getMyAvailability(token);
+  const fetchAvailability = useCallback(async () => {
+    const response = await getMyAvailability(token);
+    const availability = response?.availability;
+    if (
+      !availability ||
+      !Array.isArray(availability.workingDays) ||
+      availability.workingDays.length !== 7 ||
+      !Array.isArray(availability.holidays) ||
+      !Array.isArray(availability.unavailablePeriods)
+    ) {
+      throw new Error("The saved schedule data is incomplete.");
+    }
 
-        setWorkingDays(response.availability.workingDays);
-        setHolidays(response.availability.holidays);
-        setUnavailablePeriods(response.availability.unavailablePeriods);
-      } catch (err) {
-        setError(
-          err.response?.data?.message || "Failed to load your schedule."
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadAvailability();
+    return availability;
   }, [token]);
+
+  const applyAvailability = useCallback((availability) => {
+    const loadedTimezone = availability.timezone || defaultTimezone;
+    const loadedPeriods = availability.unavailablePeriods.map((period) => ({
+      ...period,
+      startDate: formatDateTimeLocalInZone(period.startDate, loadedTimezone),
+      endDate: formatDateTimeLocalInZone(period.endDate, loadedTimezone),
+    }));
+    if (
+      loadedPeriods.some((period) => !period.startDate || !period.endDate)
+    ) {
+      throw new Error("The saved unavailable periods contain invalid dates.");
+    }
+
+    setTimezone(loadedTimezone);
+    setWorkingDays(availability.workingDays);
+    setHolidays(availability.holidays);
+    setUnavailablePeriods(loadedPeriods);
+  }, []);
+
+  const setLoadError = useCallback((err) => {
+    setLoadFailed(true);
+    setError(
+      err.response?.data?.message ||
+        err.message ||
+        "Failed to load your schedule."
+    );
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetchAvailability()
+      .then((availability) => {
+        if (!active) return;
+        applyAvailability(availability);
+        setLoadFailed(false);
+        setError("");
+      })
+      .catch((err) => {
+        if (active) setLoadError(err);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [applyAvailability, fetchAvailability, setLoadError]);
+
+  const loadAvailability = useCallback(async () => {
+    setLoading(true);
+    setLoadFailed(false);
+    setError("");
+
+    try {
+      applyAvailability(await fetchAvailability());
+    } catch (err) {
+      setLoadError(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [applyAvailability, fetchAvailability, setLoadError]);
 
   const updateWorkingDay = (dayNumber, field, value) => {
     setWorkingDays((previous) =>
@@ -101,9 +174,17 @@ function Schedule() {
       return;
     }
 
-    if (
-      new Date(newPeriod.startDate) >= new Date(newPeriod.endDate)
-    ) {
+    let startDate;
+    let endDate;
+    try {
+      startDate = dateTimeLocalInZoneToISO(newPeriod.startDate, timezone);
+      endDate = dateTimeLocalInZoneToISO(newPeriod.endDate, timezone);
+    } catch (dateError) {
+      setError(dateError.message);
+      return;
+    }
+
+    if (new Date(startDate) >= new Date(endDate)) {
       setError("End date and time must be after the start date and time.");
       return;
     }
@@ -132,6 +213,7 @@ function Schedule() {
   };
 
   const saveSchedule = async () => {
+    if (loadFailed) return;
     setSaving(true);
     setError("");
     setSuccess("");
@@ -143,8 +225,8 @@ function Schedule() {
           holidays,
           unavailablePeriods: unavailablePeriods.map((period) => ({
             title: period.title,
-            startDate: period.startDate,
-            endDate: period.endDate,
+            startDate: dateTimeLocalInZoneToISO(period.startDate, timezone),
+            endDate: dateTimeLocalInZoneToISO(period.endDate, timezone),
             reason: period.reason,
           })),
         },
@@ -153,8 +235,18 @@ function Schedule() {
 
       setWorkingDays(response.availability.workingDays);
       setHolidays(response.availability.holidays);
-      setUnavailablePeriods(response.availability.unavailablePeriods);
+      setUnavailablePeriods(
+        response.availability.unavailablePeriods.map((period) => ({
+          ...period,
+          startDate: formatDateTimeLocalInZone(
+            period.startDate,
+            timezone
+          ),
+          endDate: formatDateTimeLocalInZone(period.endDate, timezone),
+        }))
+      );
 
+      setLoadFailed(false);
       setSuccess("Your schedule has been saved successfully.");
     } catch (err) {
       setError(
@@ -169,19 +261,45 @@ function Schedule() {
     return <div className="schedule-loading">Loading your schedule...</div>;
   }
 
+  if (loadFailed) {
+    return (
+      <div className="schedule-page">
+        <div className="schedule-header">
+          <div>
+            <span className="schedule-eyebrow">PROVIDER WORKSPACE</span>
+            <h1>My Schedule</h1>
+          </div>
+        </div>
+        <div className="schedule-alert error" role="alert">{error}</div>
+        <button
+          type="button"
+          className="schedule-add-button"
+          onClick={loadAvailability}
+        >
+          <RefreshCw size={17} />
+          Retry loading schedule
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="schedule-page">
       <div className="schedule-header">
         <div>
           <span className="schedule-eyebrow">PROVIDER WORKSPACE</span>
           <h1>My Schedule</h1>
-          <p>Manage your working hours, holidays, and unavailable periods.</p>
+          <p>
+            Manage your working hours, holidays, and unavailable periods.
+            Times use {timezone}.
+          </p>
         </div>
 
         <button
+          type="button"
           className="schedule-save-button"
           onClick={saveSchedule}
-          disabled={saving}
+          disabled={saving || loadFailed}
         >
           <Save size={18} />
           {saving ? "Saving..." : "Save Schedule"}
@@ -221,6 +339,7 @@ function Schedule() {
                   <input
                     type="time"
                     value={day.startTime}
+                    aria-label={`${weekdays[day.day]} start time`}
                     onChange={(e) =>
                       updateWorkingDay(day.day, "startTime", e.target.value)
                     }
@@ -229,6 +348,7 @@ function Schedule() {
                   <input
                     type="time"
                     value={day.endTime}
+                    aria-label={`${weekdays[day.day]} end time`}
                     onChange={(e) =>
                       updateWorkingDay(day.day, "endTime", e.target.value)
                     }
@@ -254,12 +374,18 @@ function Schedule() {
         </div>
 
         <div className="schedule-add-row">
+          <label htmlFor="schedule-holiday-date">Holiday date</label>
           <input
+            id="schedule-holiday-date"
             type="date"
             value={newHoliday}
             onChange={(e) => setNewHoliday(e.target.value)}
           />
-          <button className="schedule-add-button" onClick={addHoliday}>
+          <button
+            type="button"
+            className="schedule-add-button"
+            onClick={addHoliday}
+          >
             <Plus size={17} />
             Add Holiday
           </button>
@@ -273,9 +399,10 @@ function Schedule() {
               <div className="schedule-item" key={date}>
                 <span>{date}</span>
                 <button
+                  type="button"
                   className="schedule-remove-button"
                   onClick={() => removeHoliday(date)}
-                  aria-label="Remove holiday"
+                  aria-label={`Remove holiday on ${date}`}
                 >
                   <Trash2 size={17} />
                 </button>
@@ -298,8 +425,9 @@ function Schedule() {
 
         <div className="unavailable-form">
           <div className="schedule-form-field">
-            <label>Title</label>
+            <label htmlFor="unavailable-title">Title</label>
             <input
+              id="unavailable-title"
               type="text"
               placeholder="e.g. Personal appointment"
               value={newPeriod.title}
@@ -311,8 +439,9 @@ function Schedule() {
 
           <div className="schedule-form-grid">
             <div className="schedule-form-field">
-              <label>Start date and time</label>
+              <label htmlFor="unavailable-start">Start date and time</label>
               <input
+                id="unavailable-start"
                 type="datetime-local"
                 value={newPeriod.startDate}
                 onChange={(e) =>
@@ -322,8 +451,9 @@ function Schedule() {
             </div>
 
             <div className="schedule-form-field">
-              <label>End date and time</label>
+              <label htmlFor="unavailable-end">End date and time</label>
               <input
+                id="unavailable-end"
                 type="datetime-local"
                 value={newPeriod.endDate}
                 onChange={(e) =>
@@ -334,8 +464,9 @@ function Schedule() {
           </div>
 
           <div className="schedule-form-field">
-            <label>Reason (optional)</label>
+            <label htmlFor="unavailable-reason">Reason (optional)</label>
             <input
+              id="unavailable-reason"
               type="text"
               placeholder="Add a short reason"
               value={newPeriod.reason}
@@ -346,6 +477,7 @@ function Schedule() {
           </div>
 
           <button
+            type="button"
             className="schedule-add-button"
             onClick={addUnavailablePeriod}
           >
@@ -368,18 +500,15 @@ function Schedule() {
                 <div>
                   <strong>{period.title}</strong>
                   <p>
-                    {new Date(period.startDate).toLocaleString("en-GB", {
-                      timeZone: "Asia/Dhaka",
-                    })}
+                    {formatUnavailableTime(period.startDate, timezone)}
                     {" — "}
-                    {new Date(period.endDate).toLocaleString("en-GB", {
-                      timeZone: "Asia/Dhaka",
-                    })}
+                    {formatUnavailableTime(period.endDate, timezone)}
                   </p>
                   {period.reason && <small>{period.reason}</small>}
                 </div>
 
                 <button
+                  type="button"
                   className="schedule-remove-button"
                   onClick={() => {
                     if (period._id) {
@@ -391,7 +520,7 @@ function Schedule() {
                     }
                     setSuccess("");
                   }}
-                  aria-label="Remove unavailable period"
+                  aria-label={`Remove unavailable period: ${period.title}`}
                 >
                   <Trash2 size={17} />
                 </button>

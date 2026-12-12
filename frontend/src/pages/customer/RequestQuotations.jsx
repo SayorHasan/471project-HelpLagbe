@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -40,17 +40,16 @@ function RequestQuotations() {
   const [acceptingId, setAcceptingId] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [liveUpdate, setLiveUpdate] = useState("");
   const [sortBy, setSortBy] = useState("price");
+  const liveUpdateTimer = useRef(null);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (isActive = () => true) => {
     try {
       const [quotationData, requestData] = await Promise.all([
         getRequestQuotations(requestId),
         getMyServiceRequests(),
       ]);
-
-      setQuotations(quotationData.quotations || []);
-      setError("");
 
       const currentRequest = (requestData.serviceRequests || []).find(
         (request) => request._id === requestId
@@ -59,72 +58,57 @@ function RequestQuotations() {
         throw new Error("Service request not found.");
       }
 
+      if (!isActive()) return;
+      setQuotations(quotationData.quotations || []);
       setServiceRequest(currentRequest);
+      setError("");
     } catch (error) {
-      setError(
-        error.response?.data?.message ||
-          error.message ||
-          "Unable to load request information."
-      );
+      if (isActive()) {
+        setError(
+          error.response?.data?.message ||
+            error.message ||
+            "Unable to load request information."
+        );
+      }
     } finally {
-      setLoading(false);
+      if (isActive()) setLoading(false);
     }
   }, [requestId]);
 
   useEffect(() => {
     let active = true;
-    Promise.all([getRequestQuotations(requestId), getMyServiceRequests()])
-      .then(([quotationData, requestData]) => {
-        if (!active) return;
-        const currentRequest = (requestData.serviceRequests || []).find(
-          (request) => request._id === requestId
-        );
-        if (!currentRequest) {
-          throw new Error("Service request not found.");
-        }
+    const refresh = () => fetchData(() => active);
+    const refreshForRequest = (event) => {
+      if (event?.requestId !== requestId) return;
 
-        setQuotations(quotationData.quotations || []);
-        setServiceRequest(currentRequest);
-        setError("");
-      })
-      .catch((error) => {
-        if (active) {
-          setError(
-            error.response?.data?.message ||
-              error.message ||
-              "Unable to load request information."
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      setLiveUpdate("Offers and request status updated automatically.");
+      refresh();
+
+      if (liveUpdateTimer.current) {
+        clearTimeout(liveUpdateTimer.current);
+      }
+      liveUpdateTimer.current = setTimeout(() => {
+        setLiveUpdate("");
+      }, 4000);
+    };
+
+    refresh();
+    socket?.on("connect", refresh);
+    socket?.on("quotation:updated", refreshForRequest);
+    socket?.on("request:updated", refreshForRequest);
+    socket?.on("booking:created", refreshForRequest);
+    socket?.on("booking:updated", refreshForRequest);
 
     return () => {
       active = false;
-    };
-  }, [requestId]);
-
-  useEffect(() => {
-    if (!socket) return undefined;
-
-    const refresh = () => fetchData();
-    const refreshForRequest = (event) => {
-      if (event.requestId === requestId) refresh();
-    };
-
-    socket.on("connect", refresh);
-    socket.on("quotation:updated", refreshForRequest);
-    socket.on("request:updated", refreshForRequest);
-    socket.on("booking:created", refreshForRequest);
-    socket.on("booking:updated", refreshForRequest);
-
-    return () => {
-      socket.off("connect", refresh);
-      socket.off("quotation:updated", refreshForRequest);
-      socket.off("request:updated", refreshForRequest);
-      socket.off("booking:created", refreshForRequest);
-      socket.off("booking:updated", refreshForRequest);
+      socket?.off("connect", refresh);
+      socket?.off("quotation:updated", refreshForRequest);
+      socket?.off("request:updated", refreshForRequest);
+      socket?.off("booking:created", refreshForRequest);
+      socket?.off("booking:updated", refreshForRequest);
+      if (liveUpdateTimer.current) {
+        clearTimeout(liveUpdateTimer.current);
+      }
     };
   }, [fetchData, requestId, socket]);
 
@@ -162,7 +146,11 @@ function RequestQuotations() {
         error.response?.data?.message ||
           "Unable to accept this quotation. Please try again."
       );
-
+      await fetchData();
+      setError(
+        error.response?.data?.message ||
+          "Unable to accept this quotation. Please try again."
+      );
       setAcceptingId(null);
     }
   };
@@ -226,14 +214,18 @@ function RequestQuotations() {
     if (sortBy === "duration") {
       return (
         first.estimatedDurationMinutes -
-        second.estimatedDurationMinutes
+        second.estimatedDurationMinutes ||
+        first.price - second.price
       );
     }
 
     if (sortBy === "rating") {
       return (
         (second.providerRating?.averageRating || 0) -
-        (first.providerRating?.averageRating || 0)
+          (first.providerRating?.averageRating || 0) ||
+        (second.providerRating?.reviewCount || 0) -
+          (first.providerRating?.reviewCount || 0) ||
+        first.price - second.price
       );
     }
 
@@ -243,10 +235,29 @@ function RequestQuotations() {
       const secondAvailable =
         second.availability?.available === true ? 0 : 1;
 
-      return firstAvailable - secondAvailable;
+      return firstAvailable - secondAvailable || first.price - second.price;
     }
 
-    return first.price - second.price;
+    if (sortBy === "experience") {
+      return (
+        (second.provider?.experienceYears || 0) -
+          (first.provider?.experienceYears || 0) ||
+        first.price - second.price
+      );
+    }
+
+    if (sortBy === "portfolio") {
+      return (
+        (second.provider?.portfolioImages?.length || 0) -
+          (first.provider?.portfolioImages?.length || 0) ||
+        first.price - second.price
+      );
+    }
+
+    return (
+      first.price - second.price ||
+      String(first._id).localeCompare(String(second._id))
+    );
   });
 
   return (
@@ -325,8 +336,15 @@ function RequestQuotations() {
       {/* Notifications */}
 
       {error && (
-        <div className="quotations-message quotations-error">
-          {error}
+        <div className="quotations-message quotations-error" role="alert">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="quotations-retry-button"
+            onClick={() => fetchData()}
+          >
+            Try again
+          </button>
         </div>
       )}
 
@@ -334,6 +352,13 @@ function RequestQuotations() {
         <div className="quotations-message quotations-success">
           <CheckCircle2 size={19} />
           <span>{success} Redirecting to your bookings...</span>
+        </div>
+      )}
+
+      {liveUpdate && (
+        <div className="quotations-message quotations-success">
+          <CheckCircle2 size={19} />
+          <span>{liveUpdate}</span>
         </div>
       )}
 
@@ -445,6 +470,8 @@ function RequestQuotations() {
                 <option value="price">Lowest price first</option>
                 <option value="duration">Shortest duration first</option>
                 <option value="rating">Highest rated first</option>
+                <option value="experience">Most experienced first</option>
+                <option value="portfolio">Largest portfolio first</option>
                 <option value="availability">Available first</option>
               </select>
             </label>
@@ -463,6 +490,7 @@ function RequestQuotations() {
               {sortedQuotations.map((quotation) => {
                 const isAvailable =
                   quotation.availability?.available === true;
+                const isAccepted = quotation.status === "accepted";
                 const isPending = quotation.status === "pending";
                 const canRespond = canUserRespondToQuotation(quotation, user);
                 const averageRating =
@@ -492,12 +520,16 @@ function RequestQuotations() {
                     </span>
                     <span
                       className={
-                        isAvailable
+                        isAvailable || isAccepted
                           ? "comparison-available"
                           : "comparison-unavailable"
                       }
                     >
-                      {isAvailable ? "Available" : "Unavailable"}
+                      {isAccepted
+                        ? "Hired"
+                        : isAvailable
+                          ? "Available"
+                          : "Unavailable"}
                     </span>
 
                     {isPending && isAvailable && (
@@ -639,16 +671,18 @@ function RequestQuotations() {
                         <span>Requested time</span>
                         <strong
                           className={
-                            isAvailable
+                            isAvailable || isAccepted
                               ? "quotation-availability-available"
                               : "quotation-availability-conflict"
                           }
                         >
-                          {isAvailable
-                            ? "Available"
-                            : "Unavailable"}
+                          {isAccepted
+                            ? "Hired"
+                            : isAvailable
+                              ? "Available"
+                              : "Unavailable"}
                         </strong>
-                        {!isAvailable && (
+                        {!isAvailable && !isAccepted && (
                           <small className="quotation-availability-message">
                             {quotation.availability?.message ||
                               "Availability has not been confirmed"}

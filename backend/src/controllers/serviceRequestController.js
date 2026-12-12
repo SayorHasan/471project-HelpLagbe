@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import mongoose from "mongoose";
 import ServiceRequest from "../models/ServiceRequest.js";
+import Booking from "../models/Booking.js";
 import Quotation from "../models/Quotation.js";
 import { removeUploadedFiles } from "../middleware/uploadMiddleware.js";
 import {
@@ -263,17 +264,84 @@ export const createServiceRequest = async (req, res) => {
 // Get requests created by the logged-in customer.
 export const getMyServiceRequests = async (req, res) => {
   try {
-    const serviceRequests = await ServiceRequest.find({
-      customer: req.user._id,
-    })
-      .populate("hiredQuotation")
-      .populate("booking")
-      .sort({ createdAt: -1 });
+    const [serviceRequests, customerBookings] = await Promise.all([
+      ServiceRequest.find({
+        customer: req.user._id,
+      })
+        .populate("hiredQuotation")
+        .populate("cancelledBy", "name role")
+        .sort({ createdAt: -1 })
+        .lean(),
+      Booking.find({ customer: req.user._id })
+        .select("_id request status cancelledBy cancelledAt cancellationReason createdAt")
+        .populate("cancelledBy", "name role")
+        .sort({ createdAt: -1 })
+        .lean(),
+    ]);
+
+    const requestIds = serviceRequests.map((request) => request._id);
+    const requestIdSet = new Set(requestIds.map((id) => id.toString()));
+    const bookingsByRequest = new Map();
+    let unlinkedBookingCount = 0;
+    for (const booking of customerBookings) {
+      const requestId = booking.request?.toString();
+      if (!requestId || !requestIdSet.has(requestId)) {
+        unlinkedBookingCount += 1;
+        continue;
+      }
+
+      const requestBookings = bookingsByRequest.get(requestId) || [];
+      requestBookings.push(booking);
+      bookingsByRequest.set(requestId, requestBookings);
+    }
+    const duplicateBookingCount = [...bookingsByRequest.values()].reduce(
+      (count, requestBookings) => count + Math.max(requestBookings.length - 1, 0),
+      0
+    );
+
+    const quotationCounts = requestIds.length
+      ? await Quotation.aggregate([
+          {
+            $match: {
+              request: { $in: requestIds },
+              status: { $in: ["pending", "accepted", "closed"] },
+            },
+          },
+          {
+            $group: {
+              _id: "$request",
+              count: { $sum: 1 },
+            },
+          },
+        ])
+      : [];
+    const quotationCountByRequest = new Map(
+      quotationCounts.map(({ _id, count }) => [_id.toString(), count])
+    );
+    const requestsWithQuotationCounts = serviceRequests.map((request) => {
+      const requestBookings = bookingsByRequest.get(request._id.toString()) || [];
+      const referencedBookingId = request.booking?.toString();
+      const booking =
+        requestBookings.find(
+          (candidate) => candidate._id.toString() === referencedBookingId
+        ) ||
+        requestBookings[0] ||
+        null;
+
+      return {
+        ...request,
+        booking,
+        quotationCount: quotationCountByRequest.get(request._id.toString()) || 0,
+      };
+    });
 
     return res.status(200).json({
       success: true,
-      count: serviceRequests.length,
-      serviceRequests,
+      count: requestsWithQuotationCounts.length,
+      bookingCount: customerBookings.length,
+      unlinkedBookingCount,
+      duplicateBookingCount,
+      serviceRequests: requestsWithQuotationCounts,
     });
   } catch (error) {
     console.error("Get customer service requests error:", error);
@@ -470,6 +538,12 @@ export const cancelServiceRequest = async (req, res) => {
       typeof req.body?.cancellationReason === "string"
         ? req.body.cancellationReason.trim()
         : "";
+    if (!cancellationReason) {
+      return res.status(400).json({
+        success: false,
+        message: "A cancellation reason is required.",
+      });
+    }
     if (cancellationReason.length > 500) {
       return res.status(400).json({
         success: false,
