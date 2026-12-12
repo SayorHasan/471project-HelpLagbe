@@ -14,6 +14,7 @@ import {
   Search,
   History,
   MessageSquareWarning,
+  HandCoins,
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
@@ -35,6 +36,7 @@ const navigation = {
 provider: [
   { label: "Overview", path: "/provider/dashboard", icon: LayoutDashboard },
   { label: "Find Requests", path: "/provider/requests", icon: ClipboardList },
+  { label: "My Quotations", path: "/provider/quotations", icon: HandCoins },
   { label: "My Bookings", path: "/provider/bookings", icon: BriefcaseBusiness },
   { label: "Service History", path: "/provider/history", icon: History },
   { label: "Complaints", path: "/provider/complaints", icon: MessageSquareWarning },

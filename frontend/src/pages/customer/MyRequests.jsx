@@ -23,6 +23,7 @@ import {
 import { getRequestQuotations } from "../../services/quotationService";
 import JobProgressTracker from "../../components/common/JobProgressTracker";
 import { getImageLink } from "../../services/profileService";
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 
 const loadCustomerRequests = async () => {
   const data = await getMyServiceRequests();
@@ -64,6 +65,7 @@ const loadCustomerRequests = async () => {
 };
 
 function MyRequests() {
+  const socket = useRealtimeSocket();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -91,6 +93,40 @@ function MyRequests() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+
+    let active = true;
+    const refresh = async () => {
+      try {
+        const loadedRequests = await loadCustomerRequests();
+        if (active) setRequests(loadedRequests);
+      } catch (requestError) {
+        if (active) {
+          setError(
+            requestError.response?.data?.message ||
+              "Unable to load your service requests."
+          );
+        }
+      }
+    };
+
+    socket.on("connect", refresh);
+    socket.on("request:updated", refresh);
+    socket.on("quotation:updated", refresh);
+    socket.on("booking:created", refresh);
+    socket.on("booking:updated", refresh);
+
+    return () => {
+      active = false;
+      socket.off("connect", refresh);
+      socket.off("request:updated", refresh);
+      socket.off("quotation:updated", refresh);
+      socket.off("booking:created", refresh);
+      socket.off("booking:updated", refresh);
+    };
+  }, [socket]);
 
   const getStatusLabel = (status) => {
     const labels = {

@@ -1,5 +1,5 @@
  
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -23,11 +23,13 @@ import {
   updateBookingStatus,
 } from "../../services/bookingService";
 import { getMyServiceRequests } from "../../services/serviceRequestService";
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
  
 const loadCustomerBookingData = () =>
   Promise.all([getCustomerBookings(), getMyServiceRequests()]);
  
 function MyBookings() {
+  const socket = useRealtimeSocket();
   const [bookings, setBookings] = useState([]);
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -37,14 +39,12 @@ function MyBookings() {
   // Booking filter
   const [activeFilter, setActiveFilter] = useState("all");
  
-  const fetchBookings = async () => {
+  const fetchBookings = useCallback(async () => {
     try {
-      setLoading(true);
-      setError("");
- 
       const [bookingData, requestData] = await loadCustomerBookingData();
       setBookings(bookingData.bookings || []);
       setRequests(requestData.serviceRequests || []);
+      setError("");
     } catch (error) {
       setError(
         error.response?.data?.message ||
@@ -53,7 +53,7 @@ function MyBookings() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
  
   useEffect(() => {
     let active = true;
@@ -62,6 +62,7 @@ function MyBookings() {
         if (!active) return;
         setBookings(bookingData.bookings || []);
         setRequests(requestData.serviceRequests || []);
+        setError("");
       })
       .catch((error) => {
         if (active) {
@@ -74,11 +75,26 @@ function MyBookings() {
       .finally(() => {
         if (active) setLoading(false);
       });
- 
+
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+
+    const refresh = () => fetchBookings();
+    socket.on("connect", refresh);
+    socket.on("booking:created", refresh);
+    socket.on("booking:updated", refresh);
+
+    return () => {
+      socket.off("connect", refresh);
+      socket.off("booking:created", refresh);
+      socket.off("booking:updated", refresh);
+    };
+  }, [fetchBookings, socket]);
  
   const formatDate = (date) => {
     return new Date(date).toLocaleDateString("en-GB", {

@@ -17,6 +17,7 @@ import RequestQuotations from "./pages/customer/RequestQuotations";
 import MyBookings from "./pages/customer/MyBookings";
 import ProviderBookings from "./pages/provider/Bookings";
 import FindRequests from "./pages/provider/FindRequests";
+import ProviderQuotations from "./pages/provider/Quotations";
 import MyRequests from "./pages/customer/MyRequests";
 import CustomerProfile from "./pages/customer/Profile";
 import ProviderProfile from "./pages/provider/Profile";
@@ -27,6 +28,7 @@ import Workspace from "./pages/booking/Workspace";
 import ServiceHistory from "./pages/history/ServiceHistory";
 import MyComplaints from "./pages/complaints/MyComplaints";
 import AdminComplaints from "./pages/admin/Complaints";
+import EarlyStartPrompt from "./components/common/EarlyStartPrompt";
  
  
 function NotFound() {
@@ -116,6 +118,10 @@ function App() {
               element={<FindRequests />}
             />
             <Route
+              path="/provider/quotations"
+              element={<ProviderQuotations />}
+            />
+            <Route
               path="/provider/profile"
               element={<ProviderProfile />}
             />
@@ -144,6 +150,7 @@ function App() {
  
         <Route path="*" element={<NotFound />} />
       </Routes>
+      <EarlyStartPrompt />
     </BrowserRouter>
   );
 }
