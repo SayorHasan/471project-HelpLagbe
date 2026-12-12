@@ -9,6 +9,10 @@ import {
 import L from "leaflet";
 import { Crosshair, MapPin } from "lucide-react";
 import "leaflet/dist/leaflet.css";
+import {
+  reverseGeocode,
+  searchAddresses,
+} from "../../services/geocodingService";
 
 const DEFAULT_CENTER = [23.8103, 90.4125];
 
@@ -29,25 +33,8 @@ const toCoordinates = (lat, lng) => ({
   lng: Number(lng),
 });
 
-async function reverseGeocode({ lat, lng }, signal) {
-  const params = new URLSearchParams({
-    format: "jsonv2",
-    lat: String(lat),
-    lon: String(lng),
-  });
-  const response = await fetch(
-    `https://nominatim.openstreetmap.org/reverse?${params}`,
-    { headers: { Accept: "application/json" }, signal }
-  );
-  if (!response.ok) {
-    throw new Error("Unable to find an address for this map location.");
-  }
-  const result = await response.json();
-  if (!result.display_name) {
-    throw new Error("No address was found for this map location.");
-  }
-  return result.display_name;
-}
+const isRequestCancelled = (error) =>
+  error.name === "AbortError" || error.code === "ERR_CANCELED";
 
 function MapEvents({ onSelect }) {
   useMapEvents({
@@ -73,6 +60,12 @@ function LocationPicker({
   coordinates,
   onAddressChange,
   onLocationChange,
+  inputId = "address",
+  label = "Service address",
+  placeholder = "Enter the complete address where the service is needed",
+  required = true,
+  showCurrentLocation = true,
+  helperText = "Click the map or drag the pin to fine-tune the service location.",
 }) {
   const [suggestions, setSuggestions] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -80,74 +73,84 @@ function LocationPicker({
   const [locating, setLocating] = useState(false);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const reverseController = useRef(null);
+  const searchController = useRef(null);
   const geolocationRequest = useRef(0);
   const markerPosition = useMemo(
     () => (coordinates ? [coordinates.lat, coordinates.lng] : DEFAULT_CENTER),
     [coordinates]
   );
 
-  useEffect(() => {
+  useEffect(
+    () => () => {
+      reverseController.current?.abort();
+      searchController.current?.abort();
+    },
+    []
+  );
+
+  const searchAddress = async () => {
     const query = address.trim();
-    if (query.length < 3 || !suggestionsOpen) {
-      return undefined;
+    if (query.length < 3) {
+      setLocationError("Enter at least 3 characters to search for an address.");
+      return;
     }
-
+    searchController.current?.abort();
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(async () => {
-      try {
-        setSearching(true);
-        const params = new URLSearchParams({
-          q: query,
-          format: "jsonv2",
-          addressdetails: "1",
-          limit: "5",
-        });
-        const response = await fetch(
-          `https://nominatim.openstreetmap.org/search?${params}`,
-          { headers: { Accept: "application/json" }, signal: controller.signal }
-        );
-        if (!response.ok) {
-          throw new Error("Location search is temporarily unavailable.");
-        }
-        setSuggestions(await response.json());
-        setLocationError("");
-      } catch (error) {
-        if (error.name !== "AbortError") {
-          setSuggestions([]);
-          setLocationError(error.message);
-        }
-      } finally {
-        if (!controller.signal.aborted) setSearching(false);
+    searchController.current = controller;
+    setSearching(true);
+    setLocationError("");
+    setSuggestions([]);
+    setSuggestionsOpen(true);
+    try {
+      const locations = await searchAddresses(query, controller.signal);
+      setSuggestions(locations);
+      if (locations.length === 0) {
+        setLocationError("No matching addresses found. Try a nearby landmark.");
       }
-    }, 400);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [address, suggestionsOpen]);
+    } catch (error) {
+      if (!isRequestCancelled(error)) {
+        setLocationError(
+          error.response?.data?.message ||
+            "Location search is temporarily unavailable."
+        );
+      }
+    } finally {
+      if (searchController.current === controller) {
+        searchController.current = null;
+        setSearching(false);
+      }
+    }
+  };
 
   const geocodeCoordinates = async (nextCoordinates) => {
     reverseController.current?.abort();
+    searchController.current?.abort();
+    searchController.current = null;
+    setSearching(false);
     const controller = new AbortController();
     reverseController.current = controller;
-    onLocationChange(nextCoordinates, null);
+    onLocationChange(nextCoordinates, "");
     try {
-      const nextAddress = await reverseGeocode(
-        nextCoordinates,
-        controller.signal
-      );
+      const nextAddress = await reverseGeocode(nextCoordinates, controller.signal);
       if (!controller.signal.aborted) {
         onLocationChange(nextCoordinates, nextAddress);
       }
     } catch (error) {
-      if (error.name !== "AbortError") setLocationError(error.message);
+      if (!isRequestCancelled(error)) {
+        setLocationError(
+          error.response?.data?.message ||
+            "Unable to find an address for this map location."
+        );
+      }
     }
   };
 
   const selectCoordinates = async (nextCoordinates) => {
     geolocationRequest.current += 1;
     setLocating(false);
+    searchController.current?.abort();
+    searchController.current = null;
+    setSearching(false);
     setSuggestionsOpen(false);
     setSuggestions([]);
     setLocationError("");
@@ -157,6 +160,9 @@ function LocationPicker({
   const selectSuggestion = (suggestion) => {
     geolocationRequest.current += 1;
     setLocating(false);
+    searchController.current?.abort();
+    searchController.current = null;
+    setSearching(false);
     reverseController.current?.abort();
     const nextCoordinates = toCoordinates(suggestion.lat, suggestion.lon);
     onLocationChange(nextCoordinates, suggestion.display_name);
@@ -167,6 +173,11 @@ function LocationPicker({
 
   const useCurrentLocation = () => {
     setLocationError("");
+    searchController.current?.abort();
+    searchController.current = null;
+    setSearching(false);
+    setSuggestionsOpen(false);
+    setSuggestions([]);
     if (!navigator.geolocation) {
       setLocationError("Location access is not available in this browser.");
       return;
@@ -197,40 +208,42 @@ function LocationPicker({
 
   return (
     <div className="location-picker">
-      <label htmlFor="address">
+      <label htmlFor={inputId}>
         <MapPin size={15} />
-        Service address
+        {label}
       </label>
       <div className="location-address-input">
         <textarea
-          id="address"
-          name="address"
-          placeholder="Enter the complete address where the service is needed"
+          id={inputId}
+          name={inputId}
+          placeholder={placeholder}
           value={address}
           onChange={(event) => {
             geolocationRequest.current += 1;
+            searchController.current?.abort();
+            searchController.current = null;
             reverseController.current?.abort();
             setLocating(false);
             onAddressChange(event.target.value);
             onLocationChange(null, null);
             setSuggestions([]);
             setSearching(false);
-            setSuggestionsOpen(true);
+            setSuggestionsOpen(false);
+            setLocationError("");
           }}
-          onFocus={() => {
-            setSuggestions([]);
-            setSuggestionsOpen(true);
-          }}
-          onBlur={() =>
-            window.setTimeout(() => {
-              setSuggestionsOpen(false);
-              setSearching(false);
-            }, 150)
-          }
           rows={2}
           maxLength={300}
-          required
+          required={required}
         />
+        <button
+          type="button"
+          className="location-search-button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={searchAddress}
+          disabled={searching || address.trim().length < 3}
+        >
+          {searching ? "Searching..." : "Search address"}
+        </button>
         {suggestionsOpen && suggestions.length > 0 && (
           <div className="location-suggestions" role="listbox">
             {suggestions.map((suggestion) => (
@@ -256,15 +269,17 @@ function LocationPicker({
               ? `Pin: ${coordinates.lat.toFixed(5)}, ${coordinates.lng.toFixed(5)}`
               : "Search an address or place the pin on the map."}
         </span>
-        <button
-          type="button"
-          className="use-current-location-button"
-          onClick={useCurrentLocation}
-          disabled={locating}
-        >
-          <Crosshair size={15} />
-          {locating ? "Finding location..." : "Use Current Location"}
-        </button>
+        {showCurrentLocation && (
+          <button
+            type="button"
+            className="use-current-location-button"
+            onClick={useCurrentLocation}
+            disabled={locating}
+          >
+            <Crosshair size={15} />
+            {locating ? "Finding location..." : "Use Current Location"}
+          </button>
+        )}
       </div>
       {locationError && (
         <p className="location-picker-error" role="status">
@@ -296,8 +311,7 @@ function LocationPicker({
         />
       </MapContainer>
       <span className="request-field-hint">
-        Click the map or drag the pin to fine-tune the service location. Search
-        suggestions and map data by OpenStreetMap contributors.
+        {helperText} Map and search data by OpenStreetMap contributors.
       </span>
     </div>
   );
