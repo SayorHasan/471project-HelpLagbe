@@ -1,0 +1,451 @@
+.my-requests-page {
+  width: 100%;
+  max-width: 1180px;
+  padding-bottom: 42px;
+  color: var(--ink-primary);
+}
+
+.my-requests-header {
+  margin-bottom: 24px;
+}
+
+.my-requests-page .bookings-back-link {
+  color: var(--ink-secondary);
+}
+
+.my-requests-page .bookings-back-link:hover {
+  color: var(--accent-primary);
+}
+
+.my-requests-page .bookings-heading-content {
+  align-items: center;
+  margin-top: 20px;
+}
+
+.my-requests-page .bookings-heading-content h1 {
+  color: var(--ink-primary);
+  letter-spacing: -0.04em;
+}
+
+.my-requests-page .bookings-heading-content p {
+  max-width: 620px;
+  margin-bottom: 15px;
+  color: var(--ink-secondary);
+}
+
+.my-requests-page .bookings-heading-icon {
+  border: 1px solid rgba(225, 29, 72, 0.1);
+  background: rgba(225, 29, 72, 0.07);
+  color: var(--accent-primary);
+}
+
+.request-create-cta {
+  display: inline-flex;
+  min-height: 43px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  border: 1px solid var(--accent-primary);
+  border-radius: 11px;
+  background: var(--accent-primary);
+  box-shadow: 0 8px 18px rgba(225, 29, 72, 0.16);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  transition:
+    transform 180ms var(--motion-spring),
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.request-create-cta:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent-primary-hover);
+  background: var(--accent-primary-hover);
+  box-shadow: 0 10px 22px rgba(225, 29, 72, 0.2);
+  color: #fff;
+}
+
+.my-requests-page .customer-recent {
+  margin-top: 0;
+  padding: clamp(16px, 2.5vw, 26px);
+  border: 1px solid var(--border-hairline);
+  border-radius: 20px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-ambient);
+}
+
+.my-requests-page .my-requests-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 290px);
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 23px;
+}
+
+.my-requests-page .activity-status-tabs--requests {
+  margin: 0;
+}
+
+.my-requests-page .my-requests-search {
+  min-height: 44px;
+  border-color: var(--border-hairline);
+  border-radius: 11px;
+  color: var(--ink-secondary);
+}
+
+.my-requests-page .my-requests-search:focus-within {
+  border-color: rgba(225, 29, 72, 0.5);
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.09);
+}
+
+.my-requests-page .my-requests-search input {
+  color: var(--ink-primary);
+}
+
+.my-requests-page .customer-section-heading {
+  align-items: end;
+  margin: 0 0 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.my-requests-page .customer-section-heading h2 {
+  color: var(--ink-primary);
+  font-size: 19px;
+  letter-spacing: -0.03em;
+}
+
+.my-requests-page .customer-section-heading p {
+  color: var(--ink-secondary);
+}
+
+.my-requests-page .request-sort-control {
+  min-height: 40px;
+  border-color: var(--border-hairline);
+  border-radius: 10px;
+  color: var(--ink-secondary);
+}
+
+.my-requests-page .request-sort-control:focus-within {
+  border-color: rgba(225, 29, 72, 0.5);
+}
+
+.my-requests-page .request-sort-control select {
+  color: var(--ink-primary);
+}
+
+.my-requests-page .my-requests-data-warning {
+  align-items: center;
+  margin-bottom: 16px;
+  border-color: rgba(217, 119, 6, 0.2);
+  border-radius: 13px;
+  background: #fffbf2;
+  color: #745a25;
+}
+
+.my-requests-page .my-requests-data-warning a {
+  color: var(--accent-primary);
+}
+
+.my-requests-page .customer-request-list {
+  gap: 14px;
+}
+
+.my-requests-page .customer-request-card {
+  grid-template-columns: 52px minmax(0, 1fr) minmax(118px, auto) !important;
+  align-items: start !important;
+  gap: 15px !important;
+  padding: 20px;
+  border-color: var(--border-hairline);
+  border-radius: 17px;
+  box-shadow: 0 5px 18px rgba(15, 23, 42, 0.035);
+  transition:
+    transform 180ms var(--motion-spring),
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.my-requests-page .customer-request-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(225, 29, 72, 0.22);
+  box-shadow: var(--shadow-ambient);
+}
+
+.my-requests-page .request-service-icon {
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgba(225, 29, 72, 0.1);
+  border-radius: 14px;
+  background: rgba(225, 29, 72, 0.07);
+  color: var(--accent-primary);
+}
+
+.my-requests-page .request-service-icon.ac-icon {
+  border-color: rgba(16, 185, 129, 0.14);
+  background: rgba(16, 185, 129, 0.08);
+  color: #047857;
+}
+
+.my-requests-page .request-title-row h3 {
+  color: var(--ink-primary);
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+
+.my-requests-page .request-status {
+  min-height: 28px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.my-requests-page .status-active,
+.my-requests-page .status-completed {
+  border-color: rgba(16, 185, 129, 0.16);
+  background: rgba(16, 185, 129, 0.09);
+  color: #047857;
+}
+
+.my-requests-page .status-hired,
+.my-requests-page .status-in-progress {
+  border-color: rgba(225, 29, 72, 0.14);
+  background: rgba(225, 29, 72, 0.07);
+  color: var(--accent-primary);
+}
+
+.my-requests-page .status-cancelled {
+  border-color: rgba(100, 116, 139, 0.14);
+  background: rgba(100, 116, 139, 0.08);
+  color: var(--ink-secondary);
+}
+
+.my-requests-page .request-details {
+  gap: 8px;
+  color: var(--ink-secondary);
+  font-size: 11px;
+}
+
+.my-requests-page .request-id {
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.my-requests-page .request-date svg,
+.my-requests-page .request-card-location > svg {
+  color: var(--accent-primary);
+}
+
+.my-requests-page .request-card-location {
+  color: var(--ink-secondary);
+  font-size: 11px;
+}
+
+.my-requests-page .request-card-location a {
+  color: var(--accent-primary);
+}
+
+.my-requests-page .request-coordinates {
+  color: var(--ink-secondary);
+}
+
+.my-requests-page .request-card-description {
+  color: var(--ink-secondary);
+  font-size: 12px;
+}
+
+.my-requests-page .request-reference-images img,
+.my-requests-page .request-reference-images a {
+  width: 64px;
+  height: 64px;
+  border-radius: 11px;
+}
+
+.my-requests-page .request-reference-images img {
+  border-color: var(--border-hairline);
+}
+
+.my-requests-page .job-progress {
+  margin-top: 15px;
+  border-color: var(--border-hairline);
+  border-radius: 13px;
+  background: #fafafb;
+}
+
+.my-requests-page .job-progress h2 {
+  color: var(--ink-primary);
+  font-size: 13px;
+}
+
+.my-requests-page .job-progress-stage.is-complete,
+.my-requests-page .job-progress-stage.is-current {
+  color: var(--accent-primary);
+}
+
+.my-requests-page .job-progress-stage.is-complete .job-progress-marker,
+.my-requests-page .job-progress-stage.is-current .job-progress-marker {
+  background: var(--accent-primary);
+}
+
+.my-requests-page .job-progress-stage.is-complete:not(:last-child)::after {
+  background: var(--accent-primary);
+}
+
+.my-requests-page .request-cancellation-note {
+  border-color: rgba(225, 29, 72, 0.15);
+  border-radius: 12px;
+  background: rgba(225, 29, 72, 0.04);
+  color: var(--ink-secondary);
+}
+
+.my-requests-page .request-cancellation-note strong {
+  color: var(--accent-primary);
+}
+
+.my-requests-page .request-card-actions {
+  align-items: stretch;
+  gap: 7px;
+  padding-top: 1px;
+}
+
+.my-requests-page .request-card-action {
+  min-height: 37px;
+  padding: 8px 10px;
+  border-color: var(--border-hairline);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink-secondary);
+  font-size: 10px;
+  transition:
+    transform 180ms var(--motion-spring),
+    color 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.my-requests-page .request-card-action:hover {
+  transform: translateY(-1px);
+  border-color: rgba(225, 29, 72, 0.32);
+  color: var(--accent-primary);
+}
+
+.my-requests-page .request-card-action.request-card-cancel {
+  border-color: rgba(225, 29, 72, 0.18);
+  background: rgba(225, 29, 72, 0.05);
+  color: var(--accent-primary);
+}
+
+.my-requests-page .customer-empty-state {
+  border-color: var(--border-hairline);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+}
+
+.my-requests-page .empty-state-icon {
+  background: rgba(225, 29, 72, 0.08);
+  color: var(--accent-primary);
+}
+
+.my-requests-page .customer-empty-state h3 {
+  color: var(--ink-primary);
+}
+
+.my-requests-page .customer-empty-state p {
+  color: var(--ink-secondary);
+}
+
+.my-requests-page .empty-state-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent-primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.my-requests-page .empty-state-button:hover {
+  background: var(--accent-primary-hover);
+  color: #fff;
+}
+
+@media (max-width: 760px) {
+  .my-requests-page .my-requests-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .my-requests-page .activity-status-tabs--requests {
+    margin: 0;
+  }
+
+  .my-requests-page .customer-request-card {
+    grid-template-columns: 42px minmax(0, 1fr) !important;
+    gap: 12px !important;
+    padding: 16px;
+  }
+
+  .my-requests-page .request-card-actions {
+    grid-column: 2;
+    flex-direction: row;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .my-requests-page .request-card-action {
+    flex: 0 1 auto;
+  }
+
+  .my-requests-page .request-title-row {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .my-requests-page .bookings-heading-content {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .my-requests-page .bookings-heading-icon {
+    width: 48px;
+    height: 48px;
+  }
+
+  .my-requests-page .bookings-heading-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .my-requests-page .bookings-heading-content h1 {
+    font-size: 26px;
+  }
+
+  .my-requests-page .customer-recent {
+    padding: 14px;
+    border-radius: 17px;
+  }
+
+  .my-requests-page .customer-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .my-requests-page .request-sort-control {
+    width: 100%;
+  }
+
+  .my-requests-page .request-sort-control select {
+    flex: 1;
+  }
+
+  .my-requests-page .request-title-row {
+    flex-direction: column;
+  }
+}

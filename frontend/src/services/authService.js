@@ -1,7 +1,11 @@
 import api from "./api";
 
 export const registerUser = async (userData) => {
-  const response = await api.post("/auth/register", userData);
+  const config =
+    typeof FormData !== "undefined" && userData instanceof FormData
+      ? { headers: { "Content-Type": "multipart/form-data" } }
+      : undefined;
+  const response = await api.post("/auth/register", userData, config);
   return response.data;
 };
 

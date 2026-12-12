@@ -14,6 +14,7 @@ import {
   Award,
   CalendarDays,
   Star,
+  BadgeCheck,
 } from "lucide-react";
 
 import {
@@ -27,6 +28,8 @@ import { useAuth } from "../../context/AuthContext";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import QuotationNegotiationPanel from "../../components/common/QuotationNegotiationPanel";
 import { canUserRespondToQuotation } from "../../utils/quotationOffers";
+import { getImageLink } from "../../services/profileService";
+import "./request-quotations.css";
 
 function RequestQuotations() {
   const { requestId } = useParams();
@@ -490,6 +493,9 @@ function RequestQuotations() {
               {sortedQuotations.map((quotation) => {
                 const isAvailable =
                   quotation.availability?.available === true;
+                const isVerified =
+                  quotation.provider?.providerVerification === "approved" &&
+                  quotation.provider?.isActive === true;
                 const isAccepted = quotation.status === "accepted";
                 const isPending = quotation.status === "pending";
                 const canRespond = canUserRespondToQuotation(quotation, user);
@@ -505,6 +511,12 @@ function RequestQuotations() {
                   >
                     <strong>
                       {quotation.provider?.name || "Service Professional"}
+                      {isVerified && (
+                        <span className="quotation-comparison-verified">
+                          <BadgeCheck size={14} />
+                          Verified
+                        </span>
+                      )}
                     </strong>
                     <span>{formatPrice(quotation.price)}</span>
                     <span>
@@ -539,7 +551,7 @@ function RequestQuotations() {
                         onClick={() => handleAccept(quotation)}
                         disabled={acceptingId !== null || !canRespond}
                       >
-                        Hire
+                        Hire professional
                       </button>
                     )}
                   </div>
@@ -553,6 +565,9 @@ function RequestQuotations() {
               const isAccepted = quotation.status === "accepted";
               const isHiring = acceptingId === quotation._id;
               const isAvailable = quotation.availability?.available === true;
+              const isVerified =
+                quotation.provider?.providerVerification === "approved" &&
+                quotation.provider?.isActive === true;
 
               const providerName =
                 quotation.provider?.name || "Service Professional";
@@ -592,6 +607,12 @@ function RequestQuotations() {
                         </span>
 
                         <h3>{providerName}</h3>
+                        {isVerified && (
+                          <span className="quotation-provider-verified">
+                            <BadgeCheck size={14} />
+                            Verified professional
+                          </span>
+                        )}
 
                         <span className="quotation-provider-subtitle">
                           {experienceYears > 0
@@ -716,7 +737,7 @@ function RequestQuotations() {
                             key={image._id || `${image.imageUrl}-${imageIndex}`}
                           >
                             <img
-                              src={image.imageUrl}
+                              src={getImageLink(image.imageUrl)}
                               alt={
                                 image.caption ||
                                 `${providerName} portfolio work`

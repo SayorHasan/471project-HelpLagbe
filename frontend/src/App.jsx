@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { useEffect } from "react";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
  
 import Home from "./pages/Home";
 import Login from "./pages/Login";
@@ -28,6 +29,7 @@ import Workspace from "./pages/booking/Workspace";
 import ServiceHistory from "./pages/history/ServiceHistory";
 import MyComplaints from "./pages/complaints/MyComplaints";
 import AdminComplaints from "./pages/admin/Complaints";
+import MessageCenter from "./pages/messages/MessageCenter";
 import EarlyStartPrompt from "./components/common/EarlyStartPrompt";
  
  
@@ -35,9 +37,34 @@ function NotFound() {
   return <h1>404 — Page Not Found</h1>;
 }
  
+function RouteScrollManager() {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(hash.slice(1));
+      if (target) {
+        const prefersReducedMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches;
+        target.scrollIntoView({
+          behavior: prefersReducedMotion ? "auto" : "smooth",
+          block: "start",
+        });
+        return;
+      }
+    }
+
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [pathname, hash]);
+
+  return null;
+}
+
 function App() {
   return (
     <BrowserRouter>
+      <RouteScrollManager />
       <Routes>
         {/* Public routes */}
         <Route path="/" element={<Home />} />
@@ -45,7 +72,9 @@ function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/professionals" element={<FindProfessionals />} />
         <Route path="/professionals/:id" element={<ProfessionalProfile />} />
-        <Route path="/workspace/:bookingId" element={<Workspace />} />
+        <Route element={<ProtectedRoute allowedRoles={["customer", "provider"]} />}>
+          <Route path="/workspace/:bookingId" element={<Workspace />} />
+        </Route>
  
         {/* Customer routes */}
         <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
@@ -90,6 +119,10 @@ function App() {
                 path="/customer/complaints"
                 element={<MyComplaints />}
               />
+              <Route
+                path="/customer/messages"
+                element={<MessageCenter />}
+              />
                         </Route>
         </Route>
  
@@ -132,6 +165,10 @@ function App() {
             <Route
               path="/provider/complaints"
               element={<MyComplaints />}
+            />
+            <Route
+              path="/provider/messages"
+              element={<MessageCenter />}
             />
           </Route>
         </Route>

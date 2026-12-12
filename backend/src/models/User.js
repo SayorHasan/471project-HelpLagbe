@@ -61,6 +61,21 @@ const userSchema = new mongoose.Schema(
       default: "not-applicable",
     },
 
+    verificationDocument: {
+      type: new mongoose.Schema(
+        {
+          storedName: { type: String, required: true },
+          originalName: { type: String, required: true },
+          mimeType: { type: String, required: true },
+          size: { type: Number, required: true },
+          uploadedAt: { type: Date, default: Date.now },
+        },
+        { _id: true }
+      ),
+      select: false,
+      default: undefined,
+    },
+
     isActive: {
       type: Boolean,
       default: true,
@@ -78,6 +93,12 @@ const userSchema = new mongoose.Schema(
       type: Number,
       min: 0,
       max: 60,
+      default: 0,
+    },
+
+    profileViews: {
+      type: Number,
+      min: 0,
       default: 0,
     },
 

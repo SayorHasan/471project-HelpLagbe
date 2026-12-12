@@ -1,45 +1,83 @@
 
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Users,
-  UserRound,
   ShieldCheck,
   Clock3,
   ArrowRight,
-  ClipboardList,
-  Settings,
+  MessageSquareWarning,
   Activity,
+  ClipboardList,
+  CheckCircle2,
+  Layers3,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
+import { getAdminDashboardSummary } from "../../services/adminService";
+import { serviceRequestCategories } from "../../services/serviceCatalog";
+import "./dashboard.css";
 
 function AdminDashboard() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    getAdminDashboardSummary(token)
+      .then((data) => {
+        if (active) setSummary(data.summary);
+      })
+      .catch((loadError) => {
+        if (active) {
+          setError(
+            loadError.response?.data?.message ||
+              "Unable to load platform metrics."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
   const stats = [
     {
       label: "Total Users",
-      value: "—",
+      value: summary?.totalUsers,
       icon: Users,
       description: "Registered platform users",
     },
     {
-      label: "Customers",
-      value: "—",
-      icon: UserRound,
-      description: "Customer accounts",
-    },
-    {
-      label: "Service Providers",
-      value: "—",
+      label: "Verified Pros",
+      value: summary?.verifiedProviders,
       icon: ShieldCheck,
-      description: "Provider accounts",
+      description: "Approved provider accounts",
     },
     {
-      label: "Pending Verification",
-      value: "—",
+      label: "Pending Verifications",
+      value: summary?.pendingVerifications,
       icon: Clock3,
       description: "Awaiting admin review",
+    },
+    {
+      label: "Active Requests",
+      value: summary?.activeRequests,
+      icon: ClipboardList,
+      description: "Open customer requests",
+    },
+    {
+      label: "Completed Bookings",
+      value: summary?.completedBookings,
+      icon: CheckCircle2,
+      description: "Completed service jobs",
     },
   ];
 
@@ -48,7 +86,7 @@ function AdminDashboard() {
       <section className="admin-welcome">
         <div>
           <span className="dashboard-eyebrow">ADMIN WORKSPACE</span>
-          <h1>Hello, {user.name.split(" ")[0]} 👋</h1>
+          <h1>Hello, {user.name.split(" ")[0]}</h1>
           <p>Monitor and manage the HelpLagbe platform.</p>
         </div>
 
@@ -71,12 +109,14 @@ function AdminDashboard() {
                 <span>{stat.label}</span>
               </div>
 
-              <h2>{stat.value}</h2>
+              <h2>{loading ? "..." : stat.value ?? "—"}</h2>
               <p>{stat.description}</p>
             </div>
           );
         })}
       </section>
+
+      {error && <p className="admin-dashboard-error" role="alert">{error}</p>}
 
       <section className="admin-verification">
         <div className="admin-section-heading">
@@ -97,8 +137,8 @@ function AdminDashboard() {
 
           <h3>Verification management</h3>
           <p>
-            Provider applications will appear here when the verification
-            API is connected.
+            Review submitted provider documents and approve or reject
+            applications from the verification queue.
           </p>
 
           <Link to="/admin/providers" className="admin-action-button">
@@ -112,26 +152,56 @@ function AdminDashboard() {
         <p>Quick access to administrative tools.</p>
 
         <div className="admin-management-grid">
-          <Link to="/admin/users" className="admin-management-card">
-            <Users size={23} />
-            <h3>User Management</h3>
-            <p>Manage customer and provider accounts.</p>
+          <Link to="/admin/providers" className="admin-management-card">
+            <ShieldCheck size={23} />
+            <h3>Provider Verification</h3>
+            <p>Review and manage provider applications.</p>
             <ArrowRight size={17} />
           </Link>
 
-          <Link to="/admin/categories" className="admin-management-card">
-            <ClipboardList size={23} />
-            <h3>Service Categories</h3>
-            <p>Manage available service categories.</p>
+          <Link to="/admin/complaints" className="admin-management-card">
+            <MessageSquareWarning size={23} />
+            <h3>Complaint Management</h3>
+            <p>Review reports and record resolution updates.</p>
             <ArrowRight size={17} />
           </Link>
+        </div>
+      </section>
 
-          <Link to="/admin/settings" className="admin-management-card">
-            <Settings size={23} />
-            <h3>Platform Settings</h3>
-            <p>Configure platform administration.</p>
-            <ArrowRight size={17} />
-          </Link>
+      <section className="admin-category-manager">
+        <div className="admin-section-heading">
+          <div>
+            <h2>Category Manager</h2>
+            <p>Current service categories available across HelpLagbe.</p>
+          </div>
+          <span className="admin-catalog-badge">
+            <Layers3 size={15} /> Read-only catalog
+          </span>
+        </div>
+
+        <p className="admin-catalog-note">
+          Category changes are managed in the shared service configuration.
+        </p>
+
+        <div className="admin-category-table-wrap">
+          <table className="admin-category-table">
+            <thead>
+              <tr>
+                <th scope="col">Category</th>
+                <th scope="col">Catalog status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {serviceRequestCategories.map((category) => (
+                <tr key={category}>
+                  <td>{category}</td>
+                  <td>
+                    <span className="admin-category-status">Available</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
     </div>

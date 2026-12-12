@@ -23,6 +23,7 @@ import {
 
 import { getMarketplaceRequests } from "../../services/marketplaceService";
 import { createQuotation } from "../../services/quotationService";
+import "./find-requests.css";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 
 function FindRequests() {

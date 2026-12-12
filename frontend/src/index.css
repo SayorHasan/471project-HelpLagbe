@@ -1,20 +1,7 @@
 
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap");
-
 :root {
-  font-family: "DM Sans", sans-serif;
-  color: #202d36;
-  background: #ffffff;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-
-  --navy: #142b3b;
-  --navy-light: #203d4e;
-  --teal: #159a91;
-  --teal-dark: #107c75;
-  --ivory: #f7f8f5;
-  --muted: #71808a;
-  --border: #e8ece9;
 }
 
 * {

@@ -1,4 +1,5 @@
 
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ClipboardList,
@@ -10,48 +11,157 @@ import {
   ShieldCheck,
   BriefcaseBusiness,
   HandCoins,
+  MapPin,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
+import { getProviderBookings } from "../../services/bookingService";
+import { getMyReviews } from "../../services/reviewService";
+import { getMarketplaceRequests } from "../../services/marketplaceService";
+import { getProviderQuotations } from "../../services/quotationService";
+import "./dashboard.css";
 
 function ProviderDashboard() {
   const { user } = useAuth();
+  const isApproved = user.providerVerification === "approved";
+  const [dashboardData, setDashboardData] = useState({
+    requests: null,
+    quotations: null,
+    bookings: null,
+    averageRating: null,
+    reviewCount: null,
+  });
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const requestSource = isApproved
+      ? getMarketplaceRequests()
+      : Promise.resolve({ serviceRequests: [] });
+
+    Promise.allSettled([
+      requestSource,
+      getProviderQuotations(),
+      getProviderBookings(),
+      getMyReviews(),
+    ])
+      .then(([requestsResult, quotationsResult, bookingsResult, reviewsResult]) => {
+        if (!active) return;
+
+        const failures = [
+          requestsResult.status === "rejected" && "matching requests",
+          quotationsResult.status === "rejected" && "quotations",
+          bookingsResult.status === "rejected" && "bookings",
+          reviewsResult.status === "rejected" && "ratings",
+        ].filter(Boolean);
+
+        setDashboardData({
+          requests:
+            requestsResult.status === "fulfilled"
+              ? requestsResult.value.serviceRequests || []
+              : null,
+          quotations:
+            quotationsResult.status === "fulfilled"
+              ? quotationsResult.value.quotations || []
+              : null,
+          bookings:
+            bookingsResult.status === "fulfilled"
+              ? bookingsResult.value.bookings || []
+              : null,
+          averageRating:
+            reviewsResult.status === "fulfilled"
+              ? Number(reviewsResult.value.averageRating) || 0
+              : null,
+          reviewCount:
+            reviewsResult.status === "fulfilled"
+              ? Number(reviewsResult.value.reviewCount) || 0
+              : null,
+        });
+        setLoadError(
+          failures.length
+            ? `Could not load ${failures.join(", ")}. Try again later.`
+            : ""
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isApproved]);
+
+  const openRequests = (dashboardData.requests || []).filter(
+    (request) => !request.alreadyQuoted
+  );
+  const upcomingBookings = (dashboardData.bookings || []).filter(
+    (booking) => booking.status === "confirmed"
+  );
+  const completedValue = (dashboardData.bookings || [])
+    .filter((booking) => booking.status === "completed")
+    .reduce((total, booking) => total + Number(booking.agreedPrice || 0), 0);
 
   const stats = [
     {
       label: "Available Requests",
-      value: "0",
+      value:
+        dashboardData.requests === null ? "—" : openRequests.length,
       icon: ClipboardList,
       description: "Requests matching your services",
     },
     {
       label: "Submitted Quotes",
-      value: "0",
+      value:
+        dashboardData.quotations === null
+          ? "—"
+          : dashboardData.quotations.length,
       icon: Send,
       description: "Your submitted quotations",
     },
     {
       label: "Upcoming Jobs",
-      value: "0",
+      value:
+        dashboardData.bookings === null ? "—" : upcomingBookings.length,
       icon: CalendarDays,
       description: "Scheduled service bookings",
     },
     {
+      label: "Completed Job Value",
+      value:
+        dashboardData.bookings === null
+          ? "—"
+          : `৳${completedValue.toLocaleString("en-BD")}`,
+      icon: HandCoins,
+      description: "Agreed value of completed bookings",
+    },
+    {
       label: "Average Rating",
-      value: "—",
+      value:
+        dashboardData.reviewCount === null
+          ? "—"
+          : dashboardData.reviewCount
+            ? dashboardData.averageRating.toFixed(1)
+            : "New",
       icon: Star,
-      description: "Customer feedback",
+      description:
+        dashboardData.reviewCount === null
+          ? "Rating unavailable"
+          : dashboardData.reviewCount
+        ? `${dashboardData.reviewCount} customer ${
+            dashboardData.reviewCount === 1 ? "review" : "reviews"
+          }`
+        : "No customer reviews yet",
     },
   ];
-
-  const isApproved = user.providerVerification === "approved";
 
   return (
     <div className="provider-dashboard">
       <section className="provider-welcome">
         <div>
           <span className="dashboard-eyebrow">PROVIDER WORKSPACE</span>
-          <h1>Hello, {user.name.split(" ")[0]} 👋</h1>
+          <h1>Hello, {user.name.split(" ")[0]}</h1>
           <p>Manage your services, quotations, and work schedule.</p>
         </div>
 
@@ -99,12 +209,18 @@ function ProviderDashboard() {
                 <span>{stat.label}</span>
               </div>
 
-              <h2>{stat.value}</h2>
+              <h2>{loading ? "..." : stat.value}</h2>
               <p>{stat.description}</p>
             </div>
           );
         })}
       </section>
+
+      {loadError && (
+        <p className="provider-dashboard-error" role="alert">
+          {loadError}
+        </p>
+      )}
 
       <section className="provider-quick-actions">
         <div>
@@ -166,18 +282,74 @@ function ProviderDashboard() {
       <section className="provider-activity">
         <div className="provider-section-heading">
           <div>
-            <h2>Recent Activity</h2>
-            <p>Keep track of your latest provider activities.</p>
+            <h2>Matching service requests</h2>
+            <p>New opportunities in your selected services and areas.</p>
           </div>
+          <Link to="/provider/requests" className="provider-activity-link">
+            Browse all requests <ArrowRight size={15} />
+          </Link>
         </div>
 
-        <div className="provider-empty-state">
-          <Clock3 size={32} />
-          <h3>No recent activity</h3>
-          <p>
-            Your quotations and booking activities will appear here.
-          </p>
-        </div>
+        {loading ? (
+          <div className="provider-empty-state">
+            <Clock3 size={28} />
+            <p>Loading matching requests...</p>
+          </div>
+        ) : dashboardData.requests === null ? (
+          <div className="provider-empty-state">
+            <Clock3 size={28} />
+            <h3>Requests could not be loaded</h3>
+            <p>{loadError || "Try opening the request marketplace again."}</p>
+            <Link to="/provider/requests" className="provider-profile-button">
+              Open request marketplace <ArrowRight size={15} />
+            </Link>
+          </div>
+        ) : openRequests.length === 0 ? (
+          <div className="provider-empty-state">
+            <Clock3 size={28} />
+            <h3>
+              {isApproved
+                ? "No matching requests right now"
+                : "Verification is required"}
+            </h3>
+            <p>
+              {isApproved
+                ? "New requests matching your services and areas will appear here."
+                : "Once your account is verified, matching service requests will appear here."}
+            </p>
+          </div>
+        ) : (
+          <div className="provider-request-feed">
+            {openRequests.slice(0, 3).map((request) => (
+              <article
+                className="provider-request-preview"
+                key={request._id}
+              >
+                <div className="provider-request-preview-main">
+                  <span className="provider-request-category">
+                    {request.category}
+                  </span>
+                  <h3>{request.title || request.category}</h3>
+                  <p>{request.description}</p>
+                  <span className="provider-request-area">
+                    <MapPin size={14} />
+                    {request.area || "Dhaka"}
+                  </span>
+                </div>
+                <div className="provider-request-preview-action">
+                  <span>
+                    {request.budget
+                      ? `Budget ৳${Number(request.budget).toLocaleString("en-BD")}`
+                      : "Quote requested"}
+                  </span>
+                  <Link to="/provider/requests">
+                    Submit custom quotation <ArrowRight size={14} />
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );
