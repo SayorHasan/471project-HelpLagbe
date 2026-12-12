@@ -9,6 +9,7 @@ import {
   Clock3,
   ShieldCheck,
   BriefcaseBusiness,
+  HandCoins,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
@@ -133,6 +134,30 @@ function ProviderDashboard() {
             </div>
             <h3>My Schedule</h3>
             <p>Manage your availability.</p>
+            <ArrowRight size={17} />
+          </Link>
+
+          <Link
+            to="/provider/bookings"
+            className="provider-action-card"
+          >
+            <div className="provider-action-icon">
+              <BriefcaseBusiness size={23} />
+            </div>
+            <h3>My Bookings</h3>
+            <p>Review upcoming, active, and past jobs.</p>
+            <ArrowRight size={17} />
+          </Link>
+
+          <Link
+            to="/provider/quotations"
+            className="provider-action-card"
+          >
+            <div className="provider-action-icon">
+              <HandCoins size={23} />
+            </div>
+            <h3>My Quotations</h3>
+            <p>Track offers and customer responses.</p>
             <ArrowRight size={17} />
           </Link>
         </div>

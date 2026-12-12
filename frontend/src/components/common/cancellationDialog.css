@@ -1,0 +1,172 @@
+.cancellation-dialog-backdrop {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(15, 29, 39, 0.58);
+}
+
+.cancellation-dialog {
+  position: relative;
+  width: min(100%, 470px);
+  padding: 28px;
+  border: 1px solid #e6ebed;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(13, 30, 42, 0.24);
+}
+
+.cancellation-dialog-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: #f3f6f5;
+  color: #52636b;
+  cursor: pointer;
+}
+
+.cancellation-dialog-eyebrow {
+  color: #b24e4e;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.1px;
+}
+
+.cancellation-dialog h2 {
+  margin: 8px 40px 8px 0;
+  color: #142b3b;
+  font-size: 23px;
+}
+
+.cancellation-dialog-description {
+  margin: 0 0 20px;
+  color: #687983;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.cancellation-dialog form {
+  display: flex;
+  flex-direction: column;
+}
+
+.cancellation-dialog form > label {
+  margin: 0 0 7px;
+  color: #344a56;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cancellation-dialog form > label:not(:first-child) {
+  margin-top: 16px;
+}
+
+.cancellation-dialog form > label span {
+  color: #87949b;
+  font-weight: 400;
+}
+
+.cancellation-dialog select,
+.cancellation-dialog textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #dce4e5;
+  border-radius: 9px;
+  padding: 11px 12px;
+  color: #253d49;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+
+.cancellation-dialog textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.cancellation-dialog select:focus,
+.cancellation-dialog textarea:focus {
+  outline: 3px solid rgba(21, 154, 145, 0.15);
+  border-color: #159a91;
+}
+
+.cancellation-character-count {
+  align-self: flex-end;
+  margin-top: 5px;
+  color: #84929a;
+  font-size: 11px;
+}
+
+.cancellation-dialog-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 13px 0 0;
+  color: #b23d3d;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.cancellation-dialog-error svg {
+  flex-shrink: 0;
+}
+
+.cancellation-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.cancellation-dialog-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cancellation-dialog-actions button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.cancellation-dialog-keep {
+  border: 1px solid #dce4e5;
+  background: #fff;
+  color: #425760;
+}
+
+.cancellation-dialog-confirm {
+  border: 1px solid #b84949;
+  background: #b84949;
+  color: #fff;
+}
+
+@media (max-width: 480px) {
+  .cancellation-dialog {
+    padding: 23px 19px;
+  }
+
+  .cancellation-dialog-actions {
+    flex-direction: column-reverse;
+  }
+
+  .cancellation-dialog-actions button {
+    width: 100%;
+  }
+}

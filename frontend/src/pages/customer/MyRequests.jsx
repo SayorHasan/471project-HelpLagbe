@@ -14,69 +14,84 @@ import {
   XCircle,
   Image,
   Banknote,
+  Search,
+  AlertCircle,
 } from "lucide-react";
 
 import {
   cancelServiceRequest,
   getMyServiceRequests,
 } from "../../services/serviceRequestService";
-import { getRequestQuotations } from "../../services/quotationService";
 import JobProgressTracker from "../../components/common/JobProgressTracker";
 import { getImageLink } from "../../services/profileService";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
+import CancellationDialog from "../../components/common/CancellationDialog";
 
 const loadCustomerRequests = async () => {
   const data = await getMyServiceRequests();
   const serviceRequests = data.serviceRequests || [];
-  return Promise.all(
-    serviceRequests.map(async (request) => {
-      if (request.status !== "active") {
-        const bookingStatus = request.booking?.status;
-        return {
-          ...request,
-          progressStatus:
-            request.progressStatus ||
-            (request.status === "cancelled"
-              ? "cancelled"
-              : bookingStatus === "completed" ||
-                  bookingStatus === "in-progress"
-                ? bookingStatus
-                : "booked"),
-          quotationCount: null,
-        };
-      }
-      try {
-        const quotationData = await getRequestQuotations(request._id);
-        const quotations = Array.isArray(quotationData)
-          ? quotationData
-          : quotationData.quotations || [];
-        return {
-          ...request,
-          progressStatus:
-            request.progressStatus ||
-            (quotations.length ? "quotation-received" : "requested"),
-          quotationCount: quotations.length,
-        };
-      } catch {
-        return { ...request, quotationCount: null };
-      }
-    })
-  );
+  return {
+    unlinkedBookingCount: data.unlinkedBookingCount || 0,
+    duplicateBookingCount: data.duplicateBookingCount || 0,
+    requests: serviceRequests.map((request) => {
+      const bookingStatus = request.booking?.status;
+      const status =
+        bookingStatus === "cancelled"
+          ? "cancelled"
+          : bookingStatus === "completed"
+            ? "completed"
+            : bookingStatus === "in-progress"
+              ? "in-progress"
+              : request.booking
+                ? "hired"
+                : request.status;
+      const progressStatus =
+        bookingStatus === "cancelled"
+          ? "cancelled"
+          : bookingStatus === "in-progress" || bookingStatus === "completed"
+            ? bookingStatus
+            : bookingStatus === "confirmed"
+              ? "booked"
+              : request.progressStatus ||
+                (status === "cancelled"
+                  ? "cancelled"
+                  : status === "hired"
+                    ? "booked"
+                    : request.quotationCount > 0
+                      ? "quotation-received"
+                      : "requested");
+
+      return { ...request, status, progressStatus };
+    }),
+  };
 };
 
 function MyRequests() {
   const socket = useRealtimeSocket();
   const [requests, setRequests] = useState([]);
+  const [unlinkedBookingCount, setUnlinkedBookingCount] = useState(0);
+  const [duplicateBookingCount, setDuplicateBookingCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [cancellingId, setCancellingId] = useState(null);
+  const [cancelTarget, setCancelTarget] = useState(null);
   const [sortOrder, setSortOrder] = useState("soonest");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     let active = true;
     loadCustomerRequests()
-      .then((loadedRequests) => {
-        if (active) setRequests(loadedRequests);
+      .then(({
+        requests: loadedRequests,
+        unlinkedBookingCount: loadedUnlinkedBookingCount,
+        duplicateBookingCount: loadedDuplicateBookingCount,
+      }) => {
+        if (active) {
+          setRequests(loadedRequests);
+          setUnlinkedBookingCount(loadedUnlinkedBookingCount);
+          setDuplicateBookingCount(loadedDuplicateBookingCount);
+        }
       })
       .catch((requestError) => {
         if (active) {
@@ -100,8 +115,16 @@ function MyRequests() {
     let active = true;
     const refresh = async () => {
       try {
-        const loadedRequests = await loadCustomerRequests();
-        if (active) setRequests(loadedRequests);
+        const {
+          requests: loadedRequests,
+          unlinkedBookingCount: loadedUnlinkedBookingCount,
+          duplicateBookingCount: loadedDuplicateBookingCount,
+        } = await loadCustomerRequests();
+        if (active) {
+          setRequests(loadedRequests);
+          setUnlinkedBookingCount(loadedUnlinkedBookingCount);
+          setDuplicateBookingCount(loadedDuplicateBookingCount);
+        }
       } catch (requestError) {
         if (active) {
           setError(
@@ -130,8 +153,10 @@ function MyRequests() {
 
   const getStatusLabel = (status) => {
     const labels = {
-      active: "Active",
-      hired: "Professional hired",
+      active: "Open",
+      hired: "Booked",
+      "in-progress": "In progress",
+      completed: "Completed",
       cancelled: "Cancelled",
     };
     return labels[status] || status;
@@ -153,26 +178,74 @@ function MyRequests() {
       timeZone: "Asia/Dhaka",
     });
 
-  const handleCancel = async (request) => {
-    if (
-      !window.confirm(
-        `Cancel request ${request.requestId}? Professionals will no longer be able to respond.`
-      )
-    ) {
-      return;
-    }
+  const handleRetry = async () => {
+    setLoading(true);
+    setError("");
     try {
-      setCancellingId(request.requestId);
+      const result = await loadCustomerRequests();
+      setRequests(result.requests);
+      setUnlinkedBookingCount(result.unlinkedBookingCount);
+      setDuplicateBookingCount(result.duplicateBookingCount);
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          "Unable to load your service requests."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCancel = async (cancellationReason) => {
+    const target = cancelTarget;
+    let cancelledRequest;
+    try {
+      setCancellingId(target.requestId);
       setError("");
-      await cancelServiceRequest(request.requestId);
-      setRequests(await loadCustomerRequests());
+      const result = await cancelServiceRequest(
+        target.requestId,
+        cancellationReason
+      );
+      cancelledRequest = result.serviceRequest;
     } catch (requestError) {
       setError(
         requestError.response?.data?.message ||
           "Unable to cancel this service request."
       );
+      throw requestError;
     } finally {
       setCancellingId(null);
+    }
+
+    if (!cancelledRequest) return;
+
+    setRequests((currentRequests) =>
+      currentRequests.map((request) =>
+        request._id === cancelledRequest._id
+          ? {
+              ...request,
+              status: cancelledRequest.status,
+              progressStatus: cancelledRequest.progressStatus,
+              cancelledBy: cancelledRequest.cancelledBy || request.cancelledBy,
+              cancelledAt: cancelledRequest.cancelledAt,
+              cancellationReason: cancelledRequest.cancellationReason,
+              statusHistory: cancelledRequest.statusHistory,
+            }
+          : request
+      )
+    );
+    setCancelTarget(null);
+
+    try {
+      const refreshed = await loadCustomerRequests();
+      setRequests(refreshed.requests);
+      setUnlinkedBookingCount(refreshed.unlinkedBookingCount);
+      setDuplicateBookingCount(refreshed.duplicateBookingCount);
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          "The request was cancelled, but the latest list could not be loaded."
+      );
     }
   };
 
@@ -184,6 +257,46 @@ function MyRequests() {
     return sortOrder === "soonest" ? dateA - dateB : dateB - dateA;
   });
 
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const filteredRequests = sortedRequests.filter((request) => {
+    const matchesStatus =
+      statusFilter === "all" || request.status === statusFilter;
+    const matchesSearch =
+      !normalizedSearch ||
+      [request.requestId, request.title, request.category]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(normalizedSearch));
+    return matchesStatus && matchesSearch;
+  });
+
+  const filterOptions = [
+    { key: "all", label: "All", count: requests.length },
+    {
+      key: "active",
+      label: "Open",
+      count: requests.filter((request) => request.status === "active").length,
+    },
+    {
+      key: "hired",
+    label: "Booked",
+      count: requests.filter((request) => request.status === "hired").length,
+    },
+    {
+    key: "in-progress",
+    label: "In progress",
+    count: requests.filter((request) => request.status === "in-progress").length,
+    },
+    {
+    key: "completed",
+    label: "Completed",
+    count: requests.filter((request) => request.status === "completed").length,
+    },
+    {
+      key: "cancelled",
+      label: "Cancelled",
+      count: requests.filter((request) => request.status === "cancelled").length,
+    },
+  ];
   return (
     <div className="customer-dashboard">
       <section className="customer-welcome">
@@ -198,13 +311,46 @@ function MyRequests() {
       </section>
 
       <section className="customer-recent">
+        <div className="my-requests-toolbar">
+          <div
+            className="my-requests-filters"
+            role="group"
+            aria-label="Filter requests by status"
+          >
+            {filterOptions.map((option) => (
+              <button
+                type="button"
+                key={option.key}
+                className={`my-requests-filter ${
+                  statusFilter === option.key ? "selected" : ""
+                }`}
+                onClick={() => setStatusFilter(option.key)}
+                aria-pressed={statusFilter === option.key}
+              >
+                {option.label}
+                <span>{option.count}</span>
+              </button>
+            ))}
+          </div>
+          <label className="my-requests-search">
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search title, category, or ID"
+              aria-label="Search service requests"
+            />
+          </label>
+        </div>
+
         <div className="customer-section-heading">
           <div>
             <h2>All Service Requests</h2>
             <p>
               {loading
                 ? "Loading your requests..."
-                : `${requests.length} service request${requests.length !== 1 ? "s" : ""} in total`}
+                : `${filteredRequests.length} shown · ${requests.length} total`}
             </p>
           </div>
           {!loading && !error && requests.length > 0 && (
@@ -221,11 +367,44 @@ function MyRequests() {
             </div>
           )}
         </div>
+        {(unlinkedBookingCount > 0 || duplicateBookingCount > 0) && (
+          <div className="my-requests-data-warning" role="status">
+            <AlertCircle size={18} />
+            <span>
+              {unlinkedBookingCount > 0 && (
+                <>
+                  {unlinkedBookingCount} booking
+                  {unlinkedBookingCount === 1 ? " is" : "s are"} linked to
+                  missing requests or requests outside your account.{" "}
+                </>
+              )}
+              {duplicateBookingCount > 0 && (
+                <>
+                  {duplicateBookingCount} extra booking
+                  {duplicateBookingCount === 1 ? " record shares" : " records share"}
+                  {" "}a request that already has a booking.{" "}
+                </>
+              )}
+              Review your bookings and contact support if this looks unexpected.
+            </span>
+            <Link to="/customer/bookings">Review bookings</Link>
+          </div>
+        )}
 
         {loading ? (
           <div className="customer-empty-state"><p>Loading your service requests...</p></div>
         ) : error && requests.length === 0 ? (
-          <div className="customer-empty-state"><h3>Something went wrong</h3><p>{error}</p></div>
+          <div className="customer-empty-state">
+            <h3>Something went wrong</h3>
+            <p>{error}</p>
+            <button
+              type="button"
+              className="empty-state-button"
+              onClick={handleRetry}
+            >
+              Try again
+            </button>
+          </div>
         ) : requests.length === 0 ? (
           <div className="customer-empty-state">
             <div className="empty-state-icon"><ClipboardList size={30} /></div>
@@ -235,15 +414,30 @@ function MyRequests() {
               <Plus size={16} /> Create Your First Request
             </Link>
           </div>
+        ) : filteredRequests.length === 0 ? (
+          <div className="customer-empty-state">
+            <h3>No matching requests</h3>
+            <p>Try a different status filter or search term.</p>
+            <button
+              type="button"
+              className="empty-state-button"
+              onClick={() => {
+                setStatusFilter("all");
+                setSearchQuery("");
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
         ) : (
           <>
             {error && <div className="request-form-error" role="alert">{error}</div>}
             <div className="customer-request-list">
-              {sortedRequests.map((request) => {
+              {filteredRequests.map((request) => {
                 const isAC = request.title?.toLowerCase().includes("ac");
                 const RequestIcon = isAC ? Snowflake : Wrench;
                 const isActive = request.status === "active";
-                const isHired = request.status === "hired";
+                const hasBooking = Boolean(request.booking?._id);
 
                 return (
                   <article className="customer-request-card" key={request._id}>
@@ -315,39 +509,75 @@ function MyRequests() {
                         status={request.progressStatus || request.status}
                         history={request.statusHistory || []}
                       />
+                      {request.status === "cancelled" && (
+                        <div className="request-cancellation-note">
+                          <strong>Cancellation recorded</strong>
+                          <span>
+                            {request.cancelledBy?.name
+                              ? `Cancelled by ${request.cancelledBy.name}`
+                              : request.booking?.cancelledBy?.name
+                                ? `Cancelled by ${request.booking.cancelledBy.name}`
+                              : "Cancelled"}
+                            {(request.cancelledAt || request.booking?.cancelledAt)
+                              ? ` · ${formatDate(
+                                  request.cancelledAt || request.booking.cancelledAt
+                                )}`
+                              : ""}
+                            {(request.cancellationReason ||
+                              request.booking?.cancellationReason)
+                              ? ` · ${
+                                  request.cancellationReason ||
+                                  request.booking.cancellationReason
+                                }`
+                              : ""}
+                          </span>
+                        </div>
+                      )}
                     </div>
-                    <div className="request-card-actions">
-                      {isActive && (
-                        <>
+                    {(isActive || hasBooking) && (
+                      <div className="request-card-actions">
+                        {isActive && (
+                          <>
+                            <Link
+                              to={`/customer/requests/${request.requestId}/edit`}
+                              className="request-card-action"
+                            >
+                              <Pencil size={15} /> Edit
+                            </Link>
+                            <button
+                              type="button"
+                              className="request-card-action request-card-cancel"
+                              onClick={() => setCancelTarget(request)}
+                              disabled={cancellingId === request.requestId}
+                            >
+                              <XCircle size={15} />
+                              {cancellingId === request.requestId
+                                ? "Cancelling..."
+                                : "Cancel"}
+                            </button>
+                          </>
+                        )}
+                        {isActive && (
                           <Link
-                            to={`/customer/requests/${request.requestId}/edit`}
+                            to={`/customer/requests/${request._id}/quotations`}
                             className="request-card-action"
                           >
-                            <Pencil size={15} /> Edit
+                            {request.quotationCount === 1
+                              ? "1 Offer"
+                              : `${request.quotationCount} Offers`}
+                            <ArrowUpRight size={16} />
                           </Link>
-                          <button
-                            type="button"
-                            className="request-card-action request-card-cancel"
-                            onClick={() => handleCancel(request)}
-                            disabled={cancellingId === request.requestId}
+                        )}
+                        {hasBooking && (
+                          <Link
+                            to={`/customer/bookings/${request.booking._id}`}
+                            className="request-card-action"
                           >
-                            <XCircle size={15} />
-                            {cancellingId === request.requestId ? "Cancelling..." : "Cancel"}
-                          </button>
-                        </>
-                      )}
-                      {isActive && (
-                        <Link to={`/customer/requests/${request._id}/quotations`} className="request-card-action">
-                          {request.quotationCount == null ? "View Offers" : `${request.quotationCount} Offers`}
-                          <ArrowUpRight size={16} />
-                        </Link>
-                      )}
-                      {isHired && (
-                        <Link to="/customer/bookings" className="request-card-action">
-                          View Booking <ArrowUpRight size={16} />
-                        </Link>
-                      )}
-                    </div>
+                            View Booking <ArrowUpRight size={16} />
+                          </Link>
+                        )}
+                      </div>
+                    )}
                   </article>
                 );
               })}
@@ -355,6 +585,16 @@ function MyRequests() {
           </>
         )}
       </section>
+      {cancelTarget && (
+        <CancellationDialog
+          role="customer"
+          subject="request"
+          onClose={() => {
+            if (!cancellingId) setCancelTarget(null);
+          }}
+          onConfirm={handleCancel}
+        />
+      )}
     </div>
   );
 }

@@ -24,7 +24,11 @@ const checkProviderAvailability = (
     zone: timezone,
   });
 
-  if (!start.isValid || !end.isValid || end <= start) {
+  if (
+    !start.isValid ||
+    !end.isValid ||
+    end.toMillis() <= start.toMillis()
+  ) {
     return {
       available: false,
       message: "Invalid booking time.",
@@ -43,7 +47,11 @@ const checkProviderAvailability = (
   const dayOfWeek = start.weekday % 7;
 
   // Check holidays.
-  if (availability.holidays.includes(bookingDate)) {
+  const holidays = Array.isArray(availability.holidays)
+    ? availability.holidays
+    : [];
+
+  if (holidays.includes(bookingDate)) {
     return {
       available: false,
       message: "Provider is unavailable on this holiday.",
@@ -51,7 +59,11 @@ const checkProviderAvailability = (
   }
 
   // Find the provider's schedule for this weekday.
-  const workingDay = availability.workingDays.find(
+  const workingDays = Array.isArray(availability.workingDays)
+    ? availability.workingDays
+    : [];
+
+  const workingDay = workingDays.find(
     (day) => day.day === dayOfWeek
   );
 
@@ -93,7 +105,11 @@ const checkProviderAvailability = (
   }
 
   // Check unavailable periods for overlapping dates and times.
-  const hasUnavailableConflict = availability.unavailablePeriods.some(
+  const unavailablePeriods = Array.isArray(availability.unavailablePeriods)
+    ? availability.unavailablePeriods
+    : [];
+
+  const hasUnavailableConflict = unavailablePeriods.some(
     (period) => {
       const unavailableStart = new Date(period.startDate);
       const unavailableEnd = new Date(period.endDate);
