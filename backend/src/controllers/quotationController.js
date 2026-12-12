@@ -11,7 +11,10 @@ import {
   getQuotationOffers,
   getLatestQuotationOffer,
 } from "../utils/quotationOffers.js";
-import { emitToUsers } from "../realtime.js";
+import {
+  emitToApprovedProviders,
+  emitToUsers,
+} from "../realtime.js";
 
 // Provider submits a quotation for an open service request
 export const createQuotation = async (req, res) => {
@@ -180,6 +183,18 @@ export const createQuotation = async (req, res) => {
         quotationId: quotation._id.toString(),
       }
     );
+    emitToUsers(
+      [serviceRequest.customer],
+      "request:updated",
+      {
+        requestId: serviceRequest._id.toString(),
+        status: "quotation-received",
+      }
+    );
+    emitToApprovedProviders("request:updated", {
+      requestId: serviceRequest._id.toString(),
+      status: "quotation-received",
+    });
 
     return res.status(201).json({
       success: true,
@@ -347,80 +362,124 @@ export const getRequestQuotations = async (req, res) => {
     })
       .populate(
         "provider",
-        "name experienceYears skills serviceAreas portfolioImages"
+        "name experienceYears skills serviceAreas portfolioImages isActive role providerVerification"
       )
       .populate("offers.proposedBy", "name role")
       .sort({ price: 1, createdAt: 1 });
 
     const startTime = new Date(serviceRequest.preferredStart);
+    const providerIds = [
+      ...new Map(
+        quotations
+          .map((quotation) => quotation.provider?._id)
+          .filter(Boolean)
+          .map((providerId) => [providerId.toString(), providerId])
+      ).values(),
+    ];
+    const latestEndTime = new Date(
+      startTime.getTime() +
+        Math.max(
+          0,
+          ...quotations.map(
+            (quotation) => quotation.estimatedDurationMinutes
+          )
+        ) *
+          60 *
+          1000
+    );
+    const [availabilityRecords, ratingResults, conflictingBookings] =
+      providerIds.length && Number.isFinite(startTime.getTime())
+        ? await Promise.all([
+            Availability.find({ provider: { $in: providerIds } }).lean(),
+            Review.aggregate([
+              { $match: { provider: { $in: providerIds } } },
+              {
+                $group: {
+                  _id: "$provider",
+                  averageRating: { $avg: "$rating" },
+                  reviewCount: { $sum: 1 },
+                },
+              },
+            ]),
+            startTime > new Date()
+              ? Booking.find({
+                  provider: { $in: providerIds },
+                  status: { $in: ["confirmed", "in-progress"] },
+                  startTime: { $lt: latestEndTime },
+                  endTime: { $gt: startTime },
+                })
+                  .select("provider startTime endTime")
+                  .lean()
+              : [],
+          ])
+        : [[], [], []];
+    const availabilityByProvider = new Map(
+      availabilityRecords.map((record) => [record.provider.toString(), record])
+    );
+    const ratingByProvider = new Map(
+      ratingResults.map((rating) => [rating._id.toString(), rating])
+    );
+    const bookingsByProvider = new Map();
+    for (const booking of conflictingBookings) {
+      const providerId = booking.provider.toString();
+      const providerBookings = bookingsByProvider.get(providerId) || [];
+      providerBookings.push(booking);
+      bookingsByProvider.set(providerId, providerBookings);
+    }
+    const requestTimePassed =
+      !Number.isFinite(startTime.getTime()) || startTime <= new Date();
 
-    const quotationResults = await Promise.all(
-      quotations.map(async (quotation) => {
+    const quotationResults = quotations.map((quotation) => {
+      const provider = quotation.provider;
+      const providerId = provider?._id?.toString();
+      let availabilityCheck;
+
+      if (!provider || provider.isActive !== true ||
+          provider.role !== "provider" ||
+          provider.providerVerification !== "approved") {
+        availabilityCheck = {
+          available: false,
+          message: "This professional is no longer eligible for hiring.",
+        };
+      } else if (requestTimePassed) {
+        availabilityCheck = {
+          available: false,
+          message: "The requested service time has already passed.",
+        };
+      } else {
         const endTime = new Date(
           startTime.getTime() +
             quotation.estimatedDurationMinutes * 60 * 1000
         );
-
-        let availability = null;
-
-        if (quotation.provider?._id) {
-          availability = await Availability.findOne({
-            provider: quotation.provider._id,
-          });
-        }
-
-        let availabilityCheck = checkProviderAvailability(
-          availability,
+        availabilityCheck = checkProviderAvailability(
+          availabilityByProvider.get(providerId),
           startTime,
           endTime
         );
 
-        if (availabilityCheck.available) {
-          const conflictingBooking = await Booking.findOne({
-            provider: quotation.provider._id,
-            status: { $in: ["confirmed", "in-progress"] },
-            startTime: { $lt: endTime },
-            endTime: { $gt: startTime },
-          });
-
-          if (conflictingBooking) {
-            availabilityCheck = {
-              available: false,
-              message:
-                "Provider already has a booking during this time.",
-            };
-          }
+        if (
+          availabilityCheck.available &&
+          (bookingsByProvider.get(providerId) || []).some(
+            (booking) =>
+              booking.startTime < endTime && booking.endTime > startTime
+          )
+        ) {
+          availabilityCheck = {
+            available: false,
+            message: "Provider already has a booking during this time.",
+          };
         }
+      }
 
-        let providerRating = {
+      return {
+        ...quotation.toObject(),
+        availability: availabilityCheck,
+        providerRating: ratingByProvider.get(providerId) || {
           averageRating: 0,
           reviewCount: 0,
-        };
-
-        if (quotation.provider?._id) {
-          const ratingResult = await Review.aggregate([
-            { $match: { provider: quotation.provider._id } },
-            {
-              $group: {
-                _id: null,
-                averageRating: { $avg: "$rating" },
-                reviewCount: { $sum: 1 },
-              },
-            },
-          ]);
-
-          if (ratingResult[0]) {
-            providerRating = ratingResult[0];
-          }
-        }
-
-        return {
-          ...quotation.toObject(),
-          availability: availabilityCheck,
-          providerRating,
-        };
-      })
-    );
+        },
+      };
+    });
 
     return res.status(200).json({
       success: true,

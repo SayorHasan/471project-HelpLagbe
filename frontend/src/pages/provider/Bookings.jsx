@@ -23,6 +23,7 @@ import {
   updateBookingStatus,
 } from "../../services/bookingService";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
+import CancellationDialog from "../../components/common/CancellationDialog";
 
 const sortBookings = (bookings) => {
   const sortedBookings = [...bookings];
@@ -56,6 +57,7 @@ function ProviderBookings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatingId, setUpdatingId] = useState(null);
+  const [cancelTarget, setCancelTarget] = useState(null);
   const [now, setNow] = useState(() => Date.now());
  
   // Booking filter
@@ -159,11 +161,7 @@ function ProviderBookings() {
     return labels[status] || status;
   };
  
-  const handleStatusUpdate = async (
-    bookingId,
-    status,
-    cancellationReason = ""
-  ) => {
+  const handleStatusUpdate = async (bookingId, status) => {
     if (status === "completed") {
       const confirmed = window.confirm(
         "Are you sure you want to mark this service as completed?"
@@ -178,9 +176,6 @@ function ProviderBookings() {
  
       await updateBookingStatus(bookingId, {
         status,
-        ...(status === "cancelled" && {
-          cancellationReason,
-        }),
       });
  
       await fetchBookings();
@@ -195,7 +190,7 @@ function ProviderBookings() {
   };
 
   const handleStart = async (booking) => {
-    if (Date.now() >= new Date(booking.startTime).getTime()) {
+    if (now >= new Date(booking.startTime).getTime()) {
       await handleStatusUpdate(booking._id, "in-progress");
       return;
     }
@@ -215,30 +210,25 @@ function ProviderBookings() {
     }
   };
  
-  const handleCancel = (bookingId) => {
-    const reason = window.prompt(
-      "Please enter a reason for cancelling this booking:"
-    );
- 
-    if (reason === null) return;
- 
-    if (!reason.trim()) {
-      setError("A cancellation reason is required.");
-      return;
-    }
- 
-    if (reason.trim().length > 500) {
+  const handleCancel = async (cancellationReason) => {
+    try {
+      setUpdatingId(cancelTarget._id);
+      setError("");
+      await updateBookingStatus(cancelTarget._id, {
+        status: "cancelled",
+        cancellationReason,
+      });
+      await fetchBookings();
+      setCancelTarget(null);
+    } catch (cancelError) {
       setError(
-        "Cancellation reason cannot exceed 500 characters."
+        cancelError.response?.data?.message ||
+          "Unable to cancel this booking."
       );
-      return;
+      throw cancelError;
+    } finally {
+      setUpdatingId(null);
     }
- 
-    handleStatusUpdate(
-      bookingId,
-      "cancelled",
-      reason.trim()
-    );
   };
  
   // Booking statistics
@@ -349,17 +339,25 @@ function ProviderBookings() {
           </p>
         </div>
  
-        <button
-          className="provider-bookings-refresh"
-          onClick={fetchBookings}
-          disabled={loading}
-        >
-          <RefreshCw
-            size={17}
-            className={loading ? "loading-spinner" : ""}
-          />
-          Refresh
-        </button>
+        <div className="provider-bookings-header-actions">
+          <Link to="/provider/requests" className="provider-bookings-refresh">
+            Find Requests
+          </Link>
+          <Link to="/provider/quotations" className="provider-bookings-refresh">
+            My Quotations
+          </Link>
+          <button
+            className="provider-bookings-refresh"
+            onClick={fetchBookings}
+            disabled={loading}
+          >
+            <RefreshCw
+              size={17}
+              className={loading ? "loading-spinner" : ""}
+            />
+            Refresh
+          </button>
+        </div>
       </section>
  
       {/* Clickable Booking Statistics */}
@@ -599,6 +597,14 @@ function ProviderBookings() {
                           {booking.cancellationReason ||
                             "No cancellation reason provided."}
                         </p>
+                        <small>
+                          {booking.cancelledBy?.name
+                            ? `Cancelled by ${booking.cancelledBy.name}`
+                            : "Cancellation recorded"}
+                          {booking.cancelledAt
+                            ? ` · ${formatDate(booking.cancelledAt)}`
+                            : ""}
+                        </small>
                       </div>
                     </div>
                   )}
@@ -625,9 +631,7 @@ function ProviderBookings() {
                         <>
                           <button
                             className="provider-booking-cancel"
-                            onClick={() =>
-                              handleCancel(booking._id)
-                            }
+                            onClick={() => setCancelTarget(booking)}
                             disabled={isUpdating}
                           >
                             Cancel
@@ -708,6 +712,16 @@ function ProviderBookings() {
           </div>
         )}
       </section>
+      {cancelTarget && (
+        <CancellationDialog
+          role="provider"
+          subject="booking"
+          onClose={() => {
+            if (!updatingId) setCancelTarget(null);
+          }}
+          onConfirm={handleCancel}
+        />
+      )}
     </div>
   );
 }
