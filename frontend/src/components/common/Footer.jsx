@@ -7,12 +7,12 @@ function Footer() {
       <div className="container">
         <div className="footer-main">
           <div className="footer-brand">
-            <a href="#home" className="brand footer-logo">
+            <Link to="/#home" className="brand footer-logo">
               <span className="brand-mark">H</span>
               <span>
                 Help<span className="brand-highlight">Lagbe</span>
               </span>
-            </a>
+            </Link>
 
             <p>
               Making everyday services easier to find, compare, and hire.
@@ -21,9 +21,9 @@ function Footer() {
 
           <div className="footer-column">
             <h4>Explore</h4>
-            <a href="#services">Services</a>
-            <a href="#how-it-works">How it works</a>
-            <a href="#why-us">Why HelpLagbe</a>
+            <Link to="/#services">Services</Link>
+            <Link to="/#how-it-works">How it works</Link>
+            <Link to="/#why-us">Why HelpLagbe</Link>
           </div>
 
           <div className="footer-column">
@@ -35,9 +35,7 @@ function Footer() {
 
           <div className="footer-column">
             <h4>Help</h4>
-            <a href="#contact">Contact us</a>
-            <a href="#privacy">Privacy policy</a>
-            <a href="#terms">Terms of service</a>
+            <Link to="/login">Sign in for booking support</Link>
           </div>
         </div>
 

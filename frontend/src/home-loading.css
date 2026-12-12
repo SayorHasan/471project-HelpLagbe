@@ -1,0 +1,58 @@
+.home-page {
+  font-family: "Inter", sans-serif;
+}
+
+.home-page .home-skeleton {
+  position: relative;
+  overflow: hidden;
+  color: transparent;
+  background: #e9ebef;
+}
+
+.home-page .home-skeleton::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8), transparent);
+  content: "";
+  transform: translateX(-100%);
+  animation: home-shimmer 1.35s ease-in-out infinite;
+}
+
+.home-page .home-skeleton-line {
+  display: inline-block;
+  width: 156px;
+  height: 9px;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+
+.home-page .showcase-price.home-skeleton {
+  width: 130px;
+  min-height: 28px;
+}
+
+.home-page .home-skeleton-copy {
+  opacity: 0;
+}
+
+.home-page .provider-count-dot.is-empty {
+  background: #c6cad1;
+  box-shadow: none;
+}
+
+@keyframes home-shimmer {
+  to { transform: translateX(100%); }
+}
+
+.home-page .showcase-carousel.is-dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  user-select: none;
+}
+
+.home-page #services,
+.home-page #how-it-works,
+.home-page #why-us,
+.home-page #become-provider {
+  scroll-margin-top: 92px;
+}

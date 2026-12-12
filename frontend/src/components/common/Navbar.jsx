@@ -1,22 +1,29 @@
-
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { UserRound } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { MapPin, Menu, UserRound, X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 
-function Navbar() {
+const FEATURED_AREAS = ["Gulshan", "Banani", "Dhanmondi", "Uttara", "Mirpur"];
+
+function Navbar({ area = "Gulshan", onAreaChange = () => {} }) {
   const { user, loading, isAuthenticated, logout } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const closeMenu = () => {
-    setMobileMenuOpen(false);
-  };
-
-  const handleLogout = () => {
-    logout();
+  const closeMenu = () => setMobileMenuOpen(false);
+  const handleHomeClick = (event) => {
     closeMenu();
-    navigate("/");
+    if (location.pathname === "/" && !location.hash) {
+      event.preventDefault();
+      const prefersReducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
+      window.scrollTo({
+        top: 0,
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+      });
+    }
   };
 
   const dashboardPath = {
@@ -25,76 +32,119 @@ function Navbar() {
     admin: "/admin/dashboard",
   }[user?.role] || "/";
 
+  const action = {
+    customer: { label: "Post a Request", to: "/customer/requests/new" },
+    provider: { label: "Find Requests", to: "/provider/requests" },
+    admin: { label: "Dashboard", to: "/admin/dashboard" },
+  }[user?.role] || { label: "Post a Request", to: "/register?role=customer" };
+
+  const discoveryLink = user?.role === "provider"
+    ? { label: "Find Requests", to: "/provider/requests" }
+    : { label: "Find Pros", to: "/professionals" };
+
+  const handleLogout = () => {
+    logout();
+    closeMenu();
+    navigate("/");
+  };
+
   return (
     <header className="navbar">
       <div className="container navbar-inner">
-        <Link to="/" className="brand" onClick={closeMenu}>
-          <span className="brand-mark">H</span>
+        <Link to="/" className="brand" onClick={handleHomeClick} aria-label="HelpLagbe home">
+          <span className="brand-mark" aria-hidden="true">H</span>
           <span>
             Help<span className="brand-highlight">Lagbe</span>
           </span>
         </Link>
 
+        <div
+          id="main-navigation"
+          className={`nav-menu ${mobileMenuOpen ? "nav-menu-open" : ""}`}
+        >
+          <label className="nav-area-select">
+            <MapPin size={15} aria-hidden="true" />
+            <select
+              value={area}
+              onChange={(event) => onAreaChange(event.target.value)}
+              aria-label="Choose your Dhaka area"
+            >
+              {FEATURED_AREAS.map((serviceArea) => (
+                <option value={serviceArea} key={serviceArea}>
+                  {serviceArea}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <nav className="nav-links" aria-label="Main navigation">
+            <Link to="/" onClick={handleHomeClick}>Home</Link>
+            <Link to="/#services" onClick={closeMenu}>Services</Link>
+            <Link to="/#how-it-works" onClick={closeMenu}>How it works</Link>
+            <Link to="/#why-us" onClick={closeMenu}>Why HelpLagbe</Link>
+          </nav>
+
+          <div className="nav-actions">
+            {!loading && (
+              <>
+                {user?.role !== "provider" && (
+                  <Link
+                    to={discoveryLink.to}
+                    className="nav-action-link"
+                    onClick={closeMenu}
+                  >
+                    {discoveryLink.label}
+                  </Link>
+                )}
+                {user?.role !== "admin" && (
+                  <Link
+                    to={action.to}
+                    className="btn btn-primary nav-register"
+                    onClick={closeMenu}
+                  >
+                    {action.label}
+                  </Link>
+                )}
+                {isAuthenticated ? (
+                  <>
+                    <Link
+                      to={dashboardPath}
+                      className="nav-dashboard-link"
+                      onClick={closeMenu}
+                    >
+                      <UserRound size={17} aria-hidden="true" />
+                      <span>Dashboard</span>
+                    </Link>
+                    <button
+                      type="button"
+                      className="nav-login nav-logout"
+                      onClick={handleLogout}
+                    >
+                      Log out
+                    </button>
+                  </>
+                ) : (
+                  <Link to="/login" className="nav-login" onClick={closeMenu}>
+                    Log in
+                  </Link>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
         <button
-          className="menu-toggle"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          aria-label="Toggle navigation"
+          type="button"
+          className={`menu-toggle ${mobileMenuOpen ? "menu-toggle-open" : ""}`}
+          onClick={() => setMobileMenuOpen((isOpen) => !isOpen)}
+          aria-label={mobileMenuOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={mobileMenuOpen}
           aria-controls="main-navigation"
         >
-          <span></span>
-          <span></span>
-          <span></span>
+          {mobileMenuOpen
+            ? <X size={20} aria-hidden="true" />
+            : <Menu size={20} aria-hidden="true" />}
         </button>
-
-        <nav
-          id="main-navigation"
-          className={`nav-links ${mobileMenuOpen ? "nav-open" : ""}`}
-        >
-          <Link to="/" onClick={closeMenu}>Home</Link>
-          <a href="#services" onClick={closeMenu}>Services</a>
-          <a href="#how-it-works" onClick={closeMenu}>How it works</a>
-          <a href="#why-us" onClick={closeMenu}>Why HelpLagbe</a>
-          <a href="#become-provider" onClick={closeMenu}>
-            Become a provider
-          </a>
-
-          <div className="nav-actions">
-            {!loading && isAuthenticated ? (
-              <>
-                <button
-                  type="button"
-                  className="nav-login nav-logout"
-                  onClick={handleLogout}
-                >
-                  Log out
-                </button>
-                <Link
-                  to={dashboardPath}
-                  className="nav-profile"
-                  aria-label="Open your dashboard"
-                  title="Open your dashboard"
-                  onClick={closeMenu}
-                >
-                  <UserRound size={20} aria-hidden="true" />
-                </Link>
-              </>
-            ) : !loading ? (
-              <>
-                <Link to="/login" className="nav-login" onClick={closeMenu}>
-                  Log in
-                </Link>
-                <Link
-                  to="/register"
-                  className="btn btn-primary nav-register"
-                  onClick={closeMenu}
-                >
-                  Get started <span>↗</span>
-                </Link>
-              </>
-            ) : null}
-          </div>
-        </nav>
       </div>
     </header>
   );

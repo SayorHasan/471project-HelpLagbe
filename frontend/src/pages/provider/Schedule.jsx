@@ -10,6 +10,7 @@ import {
   dateTimeLocalInZoneToISO,
   formatDateTimeLocalInZone,
 } from "../../utils/timezone";
+import "./schedule.css";
 
 const weekdays = [
   "Sunday",

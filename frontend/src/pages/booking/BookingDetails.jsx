@@ -8,10 +8,12 @@ import {
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
+  CalendarDays,
   CheckCircle2,
   LoaderCircle,
   MessageCircle,
   Play,
+  Receipt,
   Star,
   Upload,
   XCircle,
@@ -29,6 +31,8 @@ import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import JobProgressTracker from "../../components/common/JobProgressTracker";
 import CancellationDialog from "../../components/common/CancellationDialog";
 import { getImageLink } from "../../services/profileService";
+import { downloadBookingCalendar } from "../../utils/calendar";
+import Workspace from "./Workspace";
 import "./bookingDetails.css";
  
 const statusLabels = {
@@ -337,6 +341,7 @@ function BookingDetails() {
   const earlyStartStatus = booking.earlyStartRequest?.status;
   const canRequestEarlyStart =
     beforeScheduledStart && !earlyStartStatus;
+  const canSyncCalendar = Boolean(booking.startTime && booking.endTime);
  
   return (
     <div className="bd-page">
@@ -357,270 +362,368 @@ function BookingDetails() {
           </span>
           {["confirmed", "in-progress"].includes(booking.status) && (
             <Link to={`/workspace/${booking._id}`} className="bd-workspace-button">
-              <MessageCircle size={15} /> Open Workspace
+              <MessageCircle size={15} /> Open full workspace
             </Link>
           )}
         </div>
       </div>
- 
-      <section className="bd-section">
-        <h2>Job Description</h2>
-        <p>{jobDescription || "No description provided."}</p>
-      </section>
+      <div className="bd-workspace-grid">
+        <main className="bd-main-column">
+          <section className="bd-section bd-description">
+            <h2>Job description</h2>
+            <p>{jobDescription || "No description provided."}</p>
+          </section>
 
-      <JobProgressTracker
-        status={booking.progressStatus || booking.status}
-        history={booking.statusHistory || []}
-      />
+          <section className="bd-section bd-progress-section">
+            <JobProgressTracker
+              status={booking.progressStatus || booking.status}
+              history={booking.statusHistory || []}
+            />
+          </section>
 
-      {request.referenceImages?.length > 0 && (
-        <section className="bd-section">
-          <h2>Customer reference images</h2>
-          <div className="bd-image-gallery">
-            {request.referenceImages.map((image, index) => (
-              <a href={getImageLink(image)} target="_blank" rel="noreferrer" key={`${image}-${index}`}>
-                <img src={getImageLink(image)} alt={`Customer reference ${index + 1}`} loading="lazy" />
-              </a>
-            ))}
+          <div className="bd-service-tools">
+            <section className="bd-section bd-calendar-card">
+              <div className="bd-card-heading">
+                <CalendarDays size={18} />
+                <h2>Calendar sync</h2>
+              </div>
+              <p>Save the scheduled booking details to your calendar.</p>
+              <button
+                type="button"
+                onClick={() => downloadBookingCalendar(booking)}
+                disabled={!canSyncCalendar}
+              >
+                <CalendarDays size={16} /> Add to calendar
+              </button>
+            </section>
+
+            <section className="bd-section bd-payment-card">
+              <div className="bd-card-heading">
+                <Receipt size={18} />
+                <h2>Payment receipt</h2>
+              </div>
+              <span className="bd-payment-unavailable">Not available</span>
+              <p>No online payment receipt is recorded for this booking.</p>
+            </section>
           </div>
-        </section>
-      )}
 
-      <section className="bd-section">
-        <h2>Work evidence</h2>
-        <div className="bd-evidence-columns">
-          {[
-            ["Before", booking.beforeImages || []],
-            ["After", booking.afterImages || []],
-          ].map(([label, images]) => (
-            <div className="bd-evidence-group" key={label}>
-              <h3>{label} photos</h3>
-              {images.length ? (
-                <div className="bd-image-gallery">
-                  {images.map((image, index) => (
-                    <a href={getImageLink(image)} target="_blank" rel="noreferrer" key={`${image}-${index}`}>
-                      <img src={getImageLink(image)} alt={`${label} evidence ${index + 1}`} loading="lazy" />
-                    </a>
-                  ))}
-                </div>
-              ) : (
-                <p>No {label.toLowerCase()} photos uploaded.</p>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
+          {request.referenceImages?.length > 0 && (
+            <section className="bd-section">
+              <h2>Customer reference images</h2>
+              <div className="bd-image-gallery">
+                {request.referenceImages.map((image, index) => (
+                  <a
+                    href={getImageLink(image)}
+                    target="_blank"
+                    rel="noreferrer"
+                    key={`${image}-${index}`}
+                  >
+                    <img
+                      src={getImageLink(image)}
+                      alt={`Customer reference ${index + 1}`}
+                      loading="lazy"
+                    />
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
 
-      {(isAssignedProvider || isCustomer) && isActiveBooking && (
-        <section className="bd-section bd-job-actions">
-          <h2>Manage job</h2>
-          {progressError && <p className="bd-action-error" role="alert">{progressError}</p>}
-          {isAssignedProvider && booking.status === "confirmed" && (
-            <button
-              type="button"
-              className="bd-job-action-button"
-              onClick={() =>
-                Date.now() < new Date(booking.startTime).getTime()
-                  ? handleEarlyStartRequest()
-                  : handleProgressUpdate("in-progress")
-              }
-              disabled={
-                progressLoading ||
-                (beforeScheduledStart && !canRequestEarlyStart)
-              }
-            >
-              {progressLoading ? <LoaderCircle size={16} /> : <Play size={16} />}
-              {beforeScheduledStart
-                ? earlyStartStatus === "pending"
-                  ? "Waiting for Customer"
-                  : canRequestEarlyStart
-                    ? "Request Early Start"
-                    : "Start at Scheduled Time"
-                : "Start Work"}
-            </button>
-          )}
-          {isAssignedProvider && booking.status === "in-progress" && (
-            <button
-              type="button"
-              className="bd-job-action-button"
-              onClick={() => handleProgressUpdate("completed")}
-              disabled={progressLoading}
-            >
-              {progressLoading ? <LoaderCircle size={16} /> : <CheckCircle2 size={16} />}
-              Mark Completed
-            </button>
-          )}
-          {isAssignedProvider && (
-            <div className="bd-upload-controls">
-              {["beforeImages", "afterImages"].map((category) => (
-                <div className="bd-upload-control" key={category}>
-                  <label htmlFor={`upload-${category}`}>
-                    Upload {category === "beforeImages" ? "before" : "after"} photos
-                  </label>
-                  <input
-                    id={`upload-${category}`}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    multiple
-                    onChange={(event) => handleEvidenceSelection(category, event)}
-                    disabled={
-                      (booking[category]?.length || 0) >= 5 ||
-                      Boolean(evidenceLoading) ||
-                      (category === "afterImages" &&
-                        booking.status !== "in-progress")
-                    }
-                  />
-                  {evidenceFiles[category].length > 0 && (
-                    <>
-                      <p>{evidenceFiles[category].map((file) => file.name).join(", ")}</p>
-                      <div className="bd-image-gallery">
-                        {evidencePreviews[category].map(({ file, url }) => (
-                          <img key={`${file.name}-${file.lastModified}`} src={url} alt={`Selected ${category === "beforeImages" ? "before" : "after"} photo`} />
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        className="bd-job-action-button"
-                        onClick={() => handleEvidenceUpload(category)}
-                        disabled={Boolean(evidenceLoading)}
-                      >
-                        {evidenceLoading === category ? <LoaderCircle size={16} /> : <Upload size={16} />}
-                        Upload {category === "beforeImages" ? "Before" : "After"} Photos
-                      </button>
-                    </>
+          <section className="bd-section">
+            <h2>Work evidence</h2>
+            <div className="bd-evidence-columns">
+              {[
+                ["Before", booking.beforeImages || []],
+                ["After", booking.afterImages || []],
+              ].map(([label, images]) => (
+                <div className="bd-evidence-group" key={label}>
+                  <h3>{label} photos</h3>
+                  {images.length ? (
+                    <div className="bd-image-gallery">
+                      {images.map((image, index) => (
+                        <a
+                          href={getImageLink(image)}
+                          target="_blank"
+                          rel="noreferrer"
+                          key={`${image}-${index}`}
+                        >
+                          <img
+                            src={getImageLink(image)}
+                            alt={`${label} evidence ${index + 1}`}
+                            loading="lazy"
+                          />
+                        </a>
+                      ))}
+                    </div>
+                  ) : (
+                    <p>No {label.toLowerCase()} photos uploaded.</p>
                   )}
                 </div>
               ))}
             </div>
-          )}
-          {evidenceError && <p className="bd-action-error" role="alert">{evidenceError}</p>}
-          {(isCustomer || isAssignedProvider) && (
-            <button
-              type="button"
-              className="bd-cancel-job-button"
-              onClick={() => setShowCancelDialog(true)}
-              disabled={progressLoading}
-            >
-              <XCircle size={16} /> Cancel Booking
-            </button>
-          )}
-        </section>
-      )}
- 
-      <section className="bd-section bd-grid">
-        <div>
-          <span>Agreed Price</span>
-          <strong>{formatPrice(booking.agreedPrice)}</strong>
-        </div>
-        <div>
-          <span>Start</span>
-          <strong>{formatDateTime(booking.startTime)}</strong>
-        </div>
-        <div>
-          <span>End</span>
-          <strong>{formatDateTime(booking.endTime)}</strong>
-        </div>
-        <div>
-          <span>Address</span>
-          <strong>
-            {serviceAddress || "Not provided"}
-            {serviceArea ? `, ${serviceArea}` : ""}
-          </strong>
-        </div>
-      </section>
- 
-      <section className="bd-section bd-grid">
-        <div>
-          <span>Customer</span>
-          <strong>{booking.customer?.name}</strong>
-          <p>{booking.customer?.phone || "No phone"}</p>
-          <p>{booking.customer?.email}</p>
-        </div>
-        <div>
-          <span>Professional</span>
-          <strong>{booking.provider?.name}</strong>
-          <p>{booking.provider?.phone || "No phone"}</p>
-          <p>{booking.provider?.email}</p>
-        </div>
-      </section>
- 
-      {quotation.proposal && (
-        <section className="bd-section">
-          <h2>Professional's Quotation Notes</h2>
-          <p>{quotation.proposal}</p>
-        </section>
-      )}
-
-      {booking.review && (
-        <section className="bd-section bd-review">
-          <h2>Your review</h2>
-          <p className="bd-review-existing-rating">
-            {Array.from({ length: booking.review.rating }, (_, index) => (
-              <Star key={index} size={16} fill="currentColor" />
-            ))}
-            <span>{booking.review.rating} out of 5</span>
-          </p>
-          {booking.review.comment && <p>{booking.review.comment}</p>}
-        </section>
-      )}
-
-      {booking.status === "completed" &&
-        user?.role === "customer" &&
-        !booking.review && (
-          <section className="bd-section bd-review">
-            <h2>Rate this professional</h2>
-            <p>Share feedback about your completed service.</p>
-
-            <form onSubmit={handleReviewSubmit}>
-              <div className="bd-rating-options" aria-label="Choose a rating">
-                {[1, 2, 3, 4, 5].map((value) => (
-                  <button
-                    type="button"
-                    key={value}
-                    className={value <= rating ? "bd-star-active" : ""}
-                    onClick={() => setRating(value)}
-                    aria-label={`${value} star${value === 1 ? "" : "s"}`}
-                  >
-                    <Star size={22} fill="currentColor" />
-                  </button>
-                ))}
-              </div>
-
-              <textarea
-                value={reviewComment}
-                onChange={(event) => setReviewComment(event.target.value)}
-                maxLength={1000}
-                placeholder="Write a short review (optional)"
-              />
-
-              {reviewError && (
-                <p className="bd-review-error">{reviewError}</p>
-              )}
-              {reviewSuccess && (
-                <p className="bd-review-success">{reviewSuccess}</p>
-              )}
-
-              <button
-                type="submit"
-                className="bd-review-submit"
-                disabled={reviewLoading}
-              >
-                {reviewLoading ? "Submitting..." : "Submit Review"}
-              </button>
-            </form>
           </section>
-        )}
- 
-      {booking.status === "cancelled" && (
-        <section className="bd-section bd-cancelled">
-          <h2>Cancellation</h2>
-          <p>Reason: {booking.cancellationReason || "Not provided"}</p>
-          <p>
-            Cancelled by: {booking.cancelledBy?.name || "Unknown"} on{" "}
-            {formatDateTime(booking.cancelledAt)}
-          </p>
-        </section>
-      )}
+
+          {(isAssignedProvider || isCustomer) && isActiveBooking && (
+            <section className="bd-section bd-job-actions">
+              <h2>Manage job</h2>
+              {progressError && (
+                <p className="bd-action-error" role="alert">
+                  {progressError}
+                </p>
+              )}
+              {isAssignedProvider && booking.status === "confirmed" && (
+                <button
+                  type="button"
+                  className="bd-job-action-button"
+                  onClick={() =>
+                    Date.now() < new Date(booking.startTime).getTime()
+                      ? handleEarlyStartRequest()
+                      : handleProgressUpdate("in-progress")
+                  }
+                  disabled={
+                    progressLoading ||
+                    (beforeScheduledStart && !canRequestEarlyStart)
+                  }
+                >
+                  {progressLoading ? (
+                    <LoaderCircle size={16} />
+                  ) : (
+                    <Play size={16} />
+                  )}
+                  {beforeScheduledStart
+                    ? earlyStartStatus === "pending"
+                      ? "Waiting for Customer"
+                      : canRequestEarlyStart
+                        ? "Request Early Start"
+                        : "Start at Scheduled Time"
+                    : "Start Work"}
+                </button>
+              )}
+              {isAssignedProvider && booking.status === "in-progress" && (
+                <button
+                  type="button"
+                  className="bd-job-action-button"
+                  onClick={() => handleProgressUpdate("completed")}
+                  disabled={progressLoading}
+                >
+                  {progressLoading ? (
+                    <LoaderCircle size={16} />
+                  ) : (
+                    <CheckCircle2 size={16} />
+                  )}
+                  Mark Completed
+                </button>
+              )}
+              {isAssignedProvider && (
+                <div className="bd-upload-controls">
+                  {["beforeImages", "afterImages"].map((category) => (
+                    <div className="bd-upload-control" key={category}>
+                      <label htmlFor={`upload-${category}`}>
+                        Upload{" "}
+                        {category === "beforeImages" ? "before" : "after"} photos
+                      </label>
+                      <input
+                        id={`upload-${category}`}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        multiple
+                        onChange={(event) =>
+                          handleEvidenceSelection(category, event)
+                        }
+                        disabled={
+                          (booking[category]?.length || 0) >= 5 ||
+                          Boolean(evidenceLoading) ||
+                          (category === "afterImages" &&
+                            booking.status !== "in-progress")
+                        }
+                      />
+                      {evidenceFiles[category].length > 0 && (
+                        <>
+                          <p>
+                            {evidenceFiles[category]
+                              .map((file) => file.name)
+                              .join(", ")}
+                          </p>
+                          <div className="bd-image-gallery">
+                            {evidencePreviews[category].map(({ file, url }) => (
+                              <img
+                                key={`${file.name}-${file.lastModified}`}
+                                src={url}
+                                alt={`Selected ${
+                                  category === "beforeImages" ? "before" : "after"
+                                } photo`}
+                              />
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            className="bd-job-action-button"
+                            onClick={() => handleEvidenceUpload(category)}
+                            disabled={Boolean(evidenceLoading)}
+                          >
+                            {evidenceLoading === category ? (
+                              <LoaderCircle size={16} />
+                            ) : (
+                              <Upload size={16} />
+                            )}
+                            Upload{" "}
+                            {category === "beforeImages" ? "Before" : "After"}{" "}
+                            Photos
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {evidenceError && (
+                <p className="bd-action-error" role="alert">
+                  {evidenceError}
+                </p>
+              )}
+              {(isCustomer || isAssignedProvider) && (
+                <button
+                  type="button"
+                  className="bd-cancel-job-button"
+                  onClick={() => setShowCancelDialog(true)}
+                  disabled={progressLoading}
+                >
+                  <XCircle size={16} /> Cancel Booking
+                </button>
+              )}
+            </section>
+          )}
+
+          {booking.status === "cancelled" && (
+            <section className="bd-section bd-cancelled">
+              <h2>Cancellation</h2>
+              <p>Reason: {booking.cancellationReason || "Not provided"}</p>
+              <p>
+                Cancelled by: {booking.cancelledBy?.name || "Unknown"} on{" "}
+                {formatDateTime(booking.cancelledAt)}
+              </p>
+            </section>
+          )}
+        </main>
+
+        <aside className="bd-sidebar">
+          <section className="bd-section bd-booking-summary">
+            <h2>Booking details</h2>
+            <div className="bd-summary-item">
+              <span>Agreed price</span>
+              <strong>{formatPrice(booking.agreedPrice)}</strong>
+            </div>
+            <div className="bd-summary-item">
+              <span>Start</span>
+              <strong>{formatDateTime(booking.startTime)}</strong>
+            </div>
+            <div className="bd-summary-item">
+              <span>End</span>
+              <strong>{formatDateTime(booking.endTime)}</strong>
+            </div>
+            <div className="bd-summary-item">
+              <span>Service address</span>
+              <strong>
+                {serviceAddress || "Not provided"}
+                {serviceArea ? `, ${serviceArea}` : ""}
+              </strong>
+            </div>
+          </section>
+
+          <section className="bd-section bd-participants">
+            <h2>People</h2>
+            <div>
+              <span>Customer</span>
+              <strong>{booking.customer?.name}</strong>
+              <p>{booking.customer?.phone || "No phone"}</p>
+              <p>{booking.customer?.email}</p>
+            </div>
+            <div>
+              <span>Professional</span>
+              <strong>{booking.provider?.name}</strong>
+              <p>{booking.provider?.phone || "No phone"}</p>
+              <p>{booking.provider?.email}</p>
+            </div>
+          </section>
+
+          {quotation.proposal && (
+            <section className="bd-section">
+              <h2>Professional's quotation notes</h2>
+              <p>{quotation.proposal}</p>
+            </section>
+          )}
+
+          {isActiveBooking && (
+            <section className="bd-section bd-chat-card">
+              <div className="bd-card-heading">
+                <MessageCircle size={18} />
+                <h2>Live workspace</h2>
+              </div>
+              <Workspace embedded />
+            </section>
+          )}
+
+          {booking.review && (
+            <section className="bd-section bd-review">
+              <h2>Your review</h2>
+              <p className="bd-review-existing-rating">
+                {Array.from({ length: booking.review.rating }, (_, index) => (
+                  <Star key={index} size={16} fill="currentColor" />
+                ))}
+                <span>{booking.review.rating} out of 5</span>
+              </p>
+              {booking.review.comment && <p>{booking.review.comment}</p>}
+            </section>
+          )}
+
+          {booking.status === "completed" &&
+            user?.role === "customer" &&
+            !booking.review && (
+              <section className="bd-section bd-review">
+                <h2>Rate this professional</h2>
+                <p>Share feedback about your completed service.</p>
+
+                <form onSubmit={handleReviewSubmit}>
+                  <div className="bd-rating-options" aria-label="Choose a rating">
+                    {[1, 2, 3, 4, 5].map((value) => (
+                      <button
+                        type="button"
+                        key={value}
+                        className={value <= rating ? "bd-star-active" : ""}
+                        onClick={() => setRating(value)}
+                        aria-label={`${value} star${value === 1 ? "" : "s"}`}
+                      >
+                        <Star size={22} fill="currentColor" />
+                      </button>
+                    ))}
+                  </div>
+
+                  <textarea
+                    value={reviewComment}
+                    onChange={(event) => setReviewComment(event.target.value)}
+                    maxLength={1000}
+                    placeholder="Write a short review (optional)"
+                  />
+
+                  {reviewError && (
+                    <p className="bd-review-error">{reviewError}</p>
+                  )}
+                  {reviewSuccess && (
+                    <p className="bd-review-success">{reviewSuccess}</p>
+                  )}
+
+                  <button
+                    type="submit"
+                    className="bd-review-submit"
+                    disabled={reviewLoading}
+                  >
+                    {reviewLoading ? "Submitting..." : "Submit Review"}
+                  </button>
+                </form>
+              </section>
+            )}
+        </aside>
+      </div>
       {showCancelDialog && (
         <CancellationDialog
           role={user?.role === "provider" ? "provider" : "customer"}

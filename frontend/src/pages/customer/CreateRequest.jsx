@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, Link, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Plus,
   X,
+  UploadCloud,
 } from "lucide-react";
  
 import LocationPicker from "../../components/customer/LocationPicker";
@@ -24,6 +25,7 @@ import {
 } from "../../services/serviceCatalog";
 import { SERVICE_AREAS } from "../../constants/serviceOptions";
 import { getImageLink } from "../../services/profileService";
+import "./create-request.css";
  
 const getMinDateTime = () => {
   const now = new Date();
@@ -64,6 +66,8 @@ function CreateRequest() {
   const [error, setError] = useState("");
   const [imageError, setImageError] = useState("");
   const [referenceFiles, setReferenceFiles] = useState([]);
+  const [draggingImages, setDraggingImages] = useState(false);
+  const imageInputRef = useRef(null);
  
   useEffect(() => {
     if (!requestId) return undefined;
@@ -125,13 +129,10 @@ function CreateRequest() {
     });
   };
  
-  const handleReferenceFiles = (event) => {
-    const input = event.currentTarget;
-    const files = Array.from(input.files || []);
+  const addReferenceFiles = (files) => {
     setImageError("");
     if (formData.referenceImages.filter(Boolean).length + referenceFiles.length + files.length > 5) {
       setImageError("You can attach a maximum of 5 reference images.");
-      input.value = "";
       return;
     }
  
@@ -146,12 +147,22 @@ function CreateRequest() {
       setImageError(
         "Choose JPEG, PNG, or WebP images no larger than 1 MB each."
       );
-      input.value = "";
       return;
     }
  
     setReferenceFiles((previous) => [...previous, ...files]);
+  };
+
+  const handleReferenceFiles = (event) => {
+    const input = event.currentTarget;
+    addReferenceFiles(Array.from(input.files || []));
     input.value = "";
+  };
+
+  const handleImageDrop = (event) => {
+    event.preventDefault();
+    setDraggingImages(false);
+    addReferenceFiles(Array.from(event.dataTransfer.files || []));
   };
  
   const handleSubmit = async (event) => {
@@ -160,11 +171,12 @@ function CreateRequest() {
       !formData.category.trim() ||
       !formData.address.trim() ||
       !formData.coordinates ||
+      !formData.area ||
       !formData.preferredStart ||
       !formData.description.trim()
     ) {
       setError(
-        "Service category, a selected map location, preferred date and time, and job description are required."
+        "Service category, a selected map location and service area, preferred date and time, and job description are required."
       );
       return;
     }
@@ -279,19 +291,39 @@ function CreateRequest() {
                 />
               </div>
               <div className="request-form-field">
-                <label htmlFor="category">Choose a category</label>
-                <select
-                  id="category"
-                  name="category"
-                  value={formData.category}
-                  onChange={handleChange}
-                  required
+                <span className="request-category-label" id="category-label">
+                  Choose a category
+                </span>
+                <div
+                  className="request-category-options"
+                  role="group"
+                  aria-labelledby="category-label"
                 >
-                  <option value="">Select service category</option>
                   {serviceRequestCategories.map((category) => (
-                    <option value={category} key={category}>{category}</option>
+                    <button
+                      type="button"
+                      key={category}
+                      className={`request-category-option ${
+                        formData.category === category ? "is-selected" : ""
+                      }`}
+                      aria-pressed={formData.category === category}
+                      onClick={() =>
+                        setFormData((previous) => ({
+                          ...previous,
+                          category,
+                          title:
+                            previous.title ||
+                            customerServices.find(
+                              (service) => service.category === category
+                            )?.name ||
+                            "",
+                        }))
+                      }
+                    >
+                      {category}
+                    </button>
                   ))}
-                </select>
+                </div>
               </div>
               <div className="request-form-field">
                 <label htmlFor="description">Job description</label>
@@ -386,32 +418,71 @@ function CreateRequest() {
                 <div><h3>Budget &amp; reference images</h3><p>Both are optional. Attach photos to help describe the work.</p></div>
               </div>
               <div className="request-form-field">
-                <label htmlFor="budget">Budget (optional)</label>
-                <input
-                  id="budget"
-                  name="budget"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  placeholder="e.g. 2500"
-                  value={formData.budget}
-                  onChange={handleChange}
-                />
+                <label htmlFor="budget">Budget in BDT (optional)</label>
+                <div className="request-budget-input">
+                  <span aria-hidden="true">৳</span>
+                  <input
+                    id="budget"
+                    name="budget"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="2,500"
+                    value={formData.budget}
+                    onChange={handleChange}
+                  />
+                </div>
               </div>
               <div className="request-form-field">
-                <label htmlFor="referenceImageFiles">Upload reference images (optional, up to 5)</label>
+                <label>Upload reference images (optional, up to 5)</label>
                 <input
                   id="referenceImageFiles"
+                  ref={imageInputRef}
+                  className="reference-image-file-input"
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   multiple
                   onChange={handleReferenceFiles}
+                  tabIndex={-1}
+                  aria-hidden="true"
                   disabled={
                     formData.referenceImages.filter(Boolean).length +
                       referenceFiles.length >=
                     5
                   }
                 />
+                <div
+                  className={`reference-image-dropzone ${
+                    draggingImages ? "is-dragging" : ""
+                  }`}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    setDraggingImages(true);
+                  }}
+                  onDragLeave={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) {
+                      setDraggingImages(false);
+                    }
+                  }}
+                  onDrop={handleImageDrop}
+                >
+                  <UploadCloud size={24} aria-hidden="true" />
+                  <span>
+                    <strong>Drop images here</strong> or browse your device
+                  </span>
+                  <small>JPEG, PNG, or WebP · up to 1 MB each</small>
+                  <button
+                    type="button"
+                    onClick={() => imageInputRef.current?.click()}
+                    disabled={
+                      formData.referenceImages.filter(Boolean).length +
+                        referenceFiles.length >=
+                      5
+                    }
+                  >
+                    Choose images
+                  </button>
+                </div>
                 <span className="request-field-hint">
                   JPEG, PNG, or WebP; maximum 1 MB per image.
                 </span>

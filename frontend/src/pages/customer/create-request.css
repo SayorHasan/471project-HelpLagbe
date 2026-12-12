@@ -1,0 +1,302 @@
+.create-request-page {
+  max-width: 1080px;
+  padding: 18px 8px 48px;
+  color: var(--ink-primary);
+}
+
+.create-request-page .create-request-topbar {
+  margin-bottom: 24px;
+}
+
+.create-request-page .request-back-link {
+  color: var(--ink-secondary);
+}
+
+.create-request-page .request-back-link:hover {
+  color: var(--accent-primary);
+}
+
+.create-request-page .create-request-main {
+  padding: clamp(20px, 4vw, 40px);
+  border-color: var(--border-hairline);
+  border-radius: 22px;
+  box-shadow: var(--shadow-ambient);
+}
+
+.create-request-page .request-form-heading h2 {
+  color: var(--ink-primary);
+  letter-spacing: -0.03em;
+}
+
+.create-request-page .request-form-eyebrow,
+.create-request-page .request-step-dot {
+  color: var(--accent-primary);
+}
+
+.create-request-page .request-step-dot {
+  background: var(--accent-emerald);
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.12);
+}
+
+.create-request-page .request-form-heading-icon,
+.create-request-page .request-form-section-title > span {
+  color: var(--accent-primary);
+  background: rgba(225, 29, 72, 0.08);
+}
+
+.create-request-page .request-form-section-title h3,
+.create-request-page .request-form-field label,
+.create-request-page .request-category-label {
+  color: var(--ink-primary);
+}
+
+.request-category-label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.request-category-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.request-category-option {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  transition:
+    transform 180ms var(--motion-spring),
+    color 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.request-category-option:hover {
+  transform: translateY(-1px);
+  border-color: rgba(225, 29, 72, 0.4);
+  color: var(--accent-primary);
+}
+
+.request-category-option.is-selected {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(225, 29, 72, 0.16);
+}
+
+.create-request-page .request-form-field input,
+.create-request-page .request-form-field select,
+.create-request-page .request-form-field textarea,
+.create-request-page .location-address-input textarea {
+  min-height: 48px;
+  border-color: var(--border-hairline);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink-primary);
+}
+
+.create-request-page .request-form-field textarea,
+.create-request-page .location-address-input textarea {
+  min-height: 104px;
+}
+
+.create-request-page .request-form-field input:focus,
+.create-request-page .request-form-field select:focus,
+.create-request-page .request-form-field textarea:focus,
+.create-request-page .location-address-input textarea:focus {
+  border-color: rgba(225, 29, 72, 0.6);
+  box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.1);
+}
+
+.request-budget-input {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.request-budget-input > span {
+  padding-left: 14px;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.create-request-page .request-budget-input input {
+  flex: 1;
+  border: 0;
+  box-shadow: none;
+}
+
+.create-request-page .request-budget-input:focus-within {
+  border-color: rgba(225, 29, 72, 0.6);
+  box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.1);
+}
+
+.create-request-page .location-picker > label {
+  color: var(--ink-primary);
+}
+
+.create-request-page .location-search-button,
+.create-request-page .use-current-location-button,
+.create-request-page .add-reference-image-button {
+  min-height: 38px;
+  border-color: var(--border-hairline);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink-secondary);
+}
+
+.create-request-page .location-search-button:hover:not(:disabled),
+.create-request-page .use-current-location-button:hover:not(:disabled),
+.create-request-page .add-reference-image-button:hover {
+  border-color: rgba(225, 29, 72, 0.4);
+  color: var(--accent-primary);
+}
+
+.create-request-page .location-suggestions {
+  border-color: var(--border-hairline);
+  border-radius: 12px;
+}
+
+.create-request-page .location-suggestions button:hover {
+  background: rgba(225, 29, 72, 0.05);
+}
+
+.create-request-page .location-suggestions svg {
+  color: var(--accent-primary);
+}
+
+.create-request-page .service-request-map {
+  height: 330px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+}
+
+.reference-image-file-input {
+  display: none;
+}
+
+.reference-image-dropzone {
+  display: flex;
+  min-height: 190px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 22px;
+  border: 1.5px dashed rgba(15, 23, 42, 0.2);
+  border-radius: 16px;
+  background: #fcfcfd;
+  color: var(--ink-secondary);
+  text-align: center;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 180ms var(--motion-spring);
+}
+
+.reference-image-dropzone > svg {
+  color: var(--accent-primary);
+}
+
+.reference-image-dropzone > span {
+  font-size: 13px;
+}
+
+.reference-image-dropzone > span strong {
+  color: var(--ink-primary);
+}
+
+.reference-image-dropzone small {
+  color: var(--ink-secondary);
+  font-size: 11px;
+}
+
+.reference-image-dropzone.is-dragging {
+  transform: scale(1.005);
+  border-color: var(--accent-primary);
+  background: rgba(225, 29, 72, 0.05);
+}
+
+.reference-image-dropzone button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent-primary);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.reference-image-dropzone button:hover:not(:disabled) {
+  background: var(--accent-primary-hover);
+}
+
+.reference-image-dropzone button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.create-request-page .request-form-divider {
+  background: var(--border-hairline);
+}
+
+.create-request-page .request-submit-note svg {
+  color: var(--accent-emerald);
+}
+
+.create-request-page .request-submit-button {
+  min-height: 48px;
+  border-radius: 12px;
+  background: var(--accent-primary);
+  box-shadow: 0 10px 24px rgba(225, 29, 72, 0.17);
+}
+
+.create-request-page .request-submit-button:hover:not(:disabled) {
+  background: var(--accent-primary-hover);
+  box-shadow: 0 12px 26px rgba(225, 29, 72, 0.22);
+}
+
+.create-request-page .request-cancel-button {
+  min-height: 48px;
+  border-radius: 12px;
+}
+
+@media (max-width: 560px) {
+  .create-request-page {
+    padding: 8px 0 28px;
+  }
+
+  .create-request-page .create-request-main {
+    padding: 21px 16px;
+    border-radius: 18px;
+  }
+
+  .create-request-page .service-request-map {
+    height: 260px;
+  }
+
+  .request-category-option {
+    min-height: 38px;
+    padding: 0 12px;
+  }
+
+  .reference-image-dropzone {
+    min-height: 170px;
+  }
+}

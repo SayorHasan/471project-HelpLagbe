@@ -2,8 +2,10 @@
 import express from "express";
 
 import {
+  getDashboardSummary,
   getPendingProviders,
   updateProviderVerification,
+  downloadProviderVerificationDocument,
 } from "../controllers/adminController.js";
 
 import {
@@ -15,7 +17,12 @@ const router = express.Router();
 
 router.use(protect, authorizeRoles("admin"));
 
+router.get("/dashboard-summary", getDashboardSummary);
 router.get("/providers/pending", getPendingProviders);
+router.get(
+  "/providers/:providerId/verification-document",
+  downloadProviderVerificationDocument
+);
 
 router.patch(
   "/providers/:providerId/verification",

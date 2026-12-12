@@ -1,0 +1,114 @@
+.dashboard-content .customer-dashboard {
+  display: grid;
+  width: 100%;
+  max-width: 1200px;
+  gap: 24px;
+  margin: 0 auto;
+  color: var(--ink-primary);
+}
+
+.customer-dashboard .customer-welcome {
+  margin-bottom: 0;
+  padding: clamp(20px, 2.8vw, 30px);
+  border: 1px solid rgba(225, 29, 72, 0.1);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 92% 6%, rgba(225, 29, 72, 0.11), transparent 38%),
+    linear-gradient(120deg, #fff 0%, #fff8f9 100%);
+  box-shadow: var(--shadow-ambient);
+}
+
+.customer-dashboard .customer-welcome h1,
+.customer-dashboard .customer-section-heading h2 {
+  color: var(--ink-primary);
+  letter-spacing: -0.04em;
+}
+
+.customer-dashboard .customer-welcome p,
+.customer-dashboard .customer-section-heading p {
+  color: var(--ink-secondary);
+}
+
+.customer-dashboard .customer-primary-button,
+.customer-dashboard .empty-state-button {
+  border-radius: 12px;
+  background: var(--accent-primary);
+  transition:
+    background-color 160ms ease,
+    transform 160ms var(--motion-spring);
+}
+
+.customer-dashboard .customer-primary-button:hover,
+.customer-dashboard .empty-state-button:hover {
+  background: var(--accent-primary-hover);
+  transform: translateY(-1px);
+}
+
+.customer-dashboard .customer-services,
+.customer-dashboard .customer-recent {
+  min-width: 0;
+}
+
+.customer-dashboard .customer-services-grid {
+  gap: 12px;
+}
+
+.customer-dashboard .customer-service-card,
+.customer-dashboard .customer-stat-card,
+.customer-dashboard .customer-request-card,
+.customer-dashboard .customer-empty-state {
+  border-color: var(--border-hairline);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-ambient);
+}
+
+.customer-dashboard .customer-service-card:hover,
+.customer-dashboard .customer-request-card:hover {
+  border-color: rgba(225, 29, 72, 0.22);
+  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.14);
+  transform: translateY(-2px);
+}
+
+.customer-dashboard .customer-service-icon,
+.customer-dashboard .customer-stat-icon,
+.customer-dashboard .empty-state-icon {
+  background: rgba(225, 29, 72, 0.08);
+  color: var(--accent-primary);
+}
+
+.customer-dashboard .customer-service-info strong,
+.customer-dashboard .customer-request-card h3 {
+  color: var(--ink-primary);
+}
+
+.customer-dashboard .customer-service-info > span,
+.customer-dashboard .customer-stat-card p {
+  color: var(--ink-secondary);
+}
+
+.customer-dashboard .customer-service-action,
+.customer-dashboard .customer-text-link {
+  color: var(--accent-primary);
+}
+
+.customer-dashboard .customer-stat-card h2 {
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.customer-dashboard .request-card-arrow {
+  background: rgba(225, 29, 72, 0.07);
+  color: var(--accent-primary);
+}
+
+@media (max-width: 700px) {
+  .customer-dashboard {
+    gap: 19px;
+  }
+
+  .customer-dashboard .customer-welcome {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

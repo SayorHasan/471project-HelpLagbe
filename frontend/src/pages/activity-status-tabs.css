@@ -1,0 +1,102 @@
+.activity-status-tabs {
+  position: sticky;
+  z-index: 15;
+  top: 12px;
+  display: grid;
+  gap: 8px;
+  margin: 24px 0;
+  padding: 8px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  background: var(--glass-bg);
+  box-shadow: var(--shadow-ambient);
+  backdrop-filter: var(--glass-blur);
+}
+
+.activity-status-tabs--bookings {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.activity-status-tabs--requests {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.activity-status-tabs--provider-bookings {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.activity-status-tab {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.activity-status-tab:hover {
+  background: rgba(15, 23, 42, 0.04);
+  color: var(--ink-primary);
+}
+
+.activity-status-tab.is-active {
+  border-color: var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--accent-primary);
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.06);
+}
+
+.activity-status-tab strong {
+  display: inline-grid;
+  min-width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-status-tab.is-active strong {
+  background: rgba(225, 29, 72, 0.09);
+  color: var(--accent-primary);
+}
+
+@media (max-width: 900px) {
+  .activity-status-tabs--requests {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .activity-status-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  .activity-status-tab {
+    flex: 0 0 auto;
+    gap: 6px;
+    min-width: 118px;
+    padding-inline: 10px;
+    font-size: 11px;
+  }
+}

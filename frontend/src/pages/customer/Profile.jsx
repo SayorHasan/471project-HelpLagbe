@@ -17,6 +17,7 @@ import {
   getCustomerProfile,
   updateCustomerProfile,
 } from "../../services/profileService";
+import "./profile.css";
 
 const validatePhone = (phone) => {
   const digits = phone.replace(/\D/g, "");
