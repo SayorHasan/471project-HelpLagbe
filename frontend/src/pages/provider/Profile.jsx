@@ -24,6 +24,7 @@ import {
 import { getMyReviews } from "../../services/reviewService";
 import { serviceRequestCategories } from "../../services/serviceCatalog";
 import { SERVICE_AREAS, CHARGE_UNITS } from "../../constants/serviceOptions";
+import LocationPicker from "../../components/customer/LocationPicker";
 import "./profile.css";
  
 function ProviderProfile() {
@@ -39,6 +40,8 @@ function ProviderProfile() {
   const [experienceYears, setExperienceYears] = useState(0);
   const [serviceCategories, setServiceCategories] = useState([]);
   const [serviceAreas, setServiceAreas] = useState([]);
+  const [serviceLocationCoordinates, setServiceLocationCoordinates] = useState(null);
+  const [serviceLocationAddress, setServiceLocationAddress] = useState("");
   const [charges, setCharges] = useState({});
  
   const [portfolioFile, setPortfolioFile] = useState(null);
@@ -65,6 +68,15 @@ function ProviderProfile() {
     setExperienceYears(data.experienceYears || 0);
     setServiceCategories(data.serviceCategories || []);
     setServiceAreas(data.serviceAreas || []);
+    setServiceLocationCoordinates(
+      data.serviceLocation?.lat != null && data.serviceLocation?.lng != null
+        ? {
+            lat: Number(data.serviceLocation.lat),
+            lng: Number(data.serviceLocation.lng),
+          }
+        : null
+    );
+    setServiceLocationAddress("");
  
     const chargeMap = {};
     (data.serviceCharges || []).forEach((charge) => {
@@ -144,6 +156,7 @@ function ProviderProfile() {
         experienceYears: Number(experienceYears),
         serviceCategories,
         serviceAreas,
+        serviceLocation: serviceLocationCoordinates,
         serviceCharges,
       });
  
@@ -369,6 +382,29 @@ function ProviderProfile() {
             </div>
           </div>
  
+          <div className="pp-field">
+            <label>Approximate public service pin</label>
+            <p className="pp-muted">
+              Customers searching your selected areas can see this pin. Choose
+              a public landmark or service hub, not your home address.
+            </p>
+            <LocationPicker
+              inputId="service-location-address"
+              label="Search an area or place the pin"
+              placeholder="Search a public landmark or service hub"
+              address={serviceLocationAddress}
+              coordinates={serviceLocationCoordinates}
+              required={false}
+              showCurrentLocation={false}
+              helperText="This approximate pin is shared publicly with customers in your service areas."
+              onAddressChange={setServiceLocationAddress}
+              onLocationChange={(coordinates, address) => {
+                setServiceLocationCoordinates(coordinates);
+                if (address !== null) setServiceLocationAddress(address);
+              }}
+            />
+          </div>
+
           <div className="pp-field">
             <label>Service charges (BDT)</label>
  

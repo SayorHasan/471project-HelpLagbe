@@ -3,6 +3,7 @@ import path from "path";
 import mongoose from "mongoose";
 import User from "../models/User.js";
 import { saveImageToDb, deleteImageFromDb } from "../utils/saveImageToDb.js";
+import { isValidLocationCoordinates } from "../utils/locationCoordinates.js";
 
 const MAX_PORTFOLIO_IMAGES = 10;
 
@@ -73,6 +74,19 @@ export const updateMyProfile = async (req, res) => {
 
       if (body.serviceAreas !== undefined) {
         user.serviceAreas = cleanTextList(body.serviceAreas);
+      }
+
+      if (body.serviceLocation !== undefined) {
+        if (
+          body.serviceLocation !== null &&
+          !isValidLocationCoordinates(body.serviceLocation)
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Service location must contain a valid latitude and longitude.",
+          });
+        }
+        user.serviceLocation = body.serviceLocation;
       }
 
       if (body.serviceCharges !== undefined) {
@@ -269,7 +283,7 @@ export const getProviderPublicProfile = async (req, res) => {
       providerVerification: "approved",
       isActive: true,
     }).select(
-      "name profileImage skills experienceYears serviceCategories serviceAreas serviceCharges portfolioImages createdAt"
+      "name profileImage skills experienceYears serviceCategories serviceAreas serviceLocation serviceCharges portfolioImages createdAt"
     );
 
     if (!provider) {
