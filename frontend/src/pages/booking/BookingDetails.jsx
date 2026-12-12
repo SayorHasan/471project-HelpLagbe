@@ -27,6 +27,7 @@ import { submitBookingReview } from "../../services/reviewService";
 import { useAuth } from "../../context/AuthContext";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import JobProgressTracker from "../../components/common/JobProgressTracker";
+import CancellationDialog from "../../components/common/CancellationDialog";
 import { getImageLink } from "../../services/profileService";
 import "./bookingDetails.css";
  
@@ -68,6 +69,7 @@ function BookingDetails() {
   const [reviewSuccess, setReviewSuccess] = useState("");
   const [progressError, setProgressError] = useState("");
   const [progressLoading, setProgressLoading] = useState(false);
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [evidenceError, setEvidenceError] = useState("");
   const [evidenceLoading, setEvidenceLoading] = useState("");
@@ -169,18 +171,9 @@ function BookingDetails() {
     };
   }, [bookingId, fetchBooking, socket]);
 
-  const handleProgressUpdate = async (status) => {
-    let cancellationReason;
+  const handleProgressUpdate = async (status, cancellationReason) => {
     if (status === "completed" && !window.confirm("Mark this job as completed?")) {
       return;
-    }
-    if (status === "cancelled") {
-      cancellationReason = window.prompt("Why are you cancelling this booking?");
-      if (cancellationReason === null) return;
-      if (!cancellationReason.trim()) {
-        setProgressError("A cancellation reason is required.");
-        return;
-      }
     }
 
     try {
@@ -203,7 +196,9 @@ function BookingDetails() {
         cancelledAt: response.booking.cancelledAt,
         earlyStartRequest: response.booking.earlyStartRequest,
       }));
+      if (status === "cancelled") setShowCancelDialog(false);
     } catch (updateError) {
+      if (status === "cancelled") throw updateError;
       setProgressError(
         updateError.response?.data?.message || "Unable to update job progress."
       );
@@ -503,7 +498,7 @@ function BookingDetails() {
             <button
               type="button"
               className="bd-cancel-job-button"
-              onClick={() => handleProgressUpdate("cancelled")}
+              onClick={() => setShowCancelDialog(true)}
               disabled={progressLoading}
             >
               <XCircle size={16} /> Cancel Booking
@@ -625,6 +620,16 @@ function BookingDetails() {
             {formatDateTime(booking.cancelledAt)}
           </p>
         </section>
+      )}
+      {showCancelDialog && (
+        <CancellationDialog
+          role={user?.role === "provider" ? "provider" : "customer"}
+          subject="booking"
+          onClose={() => {
+            if (!progressLoading) setShowCancelDialog(false);
+          }}
+          onConfirm={(reason) => handleProgressUpdate("cancelled", reason)}
+        />
       )}
     </div>
   );
