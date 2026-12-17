@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   UserRound,
 } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { SERVICE_AREAS } from "../constants/serviceOptions";
 import { serviceRequestCategories } from "../services/serviceCatalog";
 import "./auth.css";

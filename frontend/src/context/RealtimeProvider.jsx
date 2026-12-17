@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { io } from "socket.io-client";
-import { useAuth } from "./AuthContext";
+import { useAuth } from "./useAuth";
 import RealtimeContext from "./RealtimeContext";
 import api from "../services/api";
 

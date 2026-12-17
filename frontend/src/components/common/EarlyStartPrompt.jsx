@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Clock3, LoaderCircle, X } from "lucide-react";
 
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import {
   getPendingEarlyStartRequests,

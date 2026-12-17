@@ -26,7 +26,7 @@ import {
   uploadBookingEvidence,
 } from "../../services/bookingService";
 import { submitBookingReview } from "../../services/reviewService";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import JobProgressTracker from "../../components/common/JobProgressTracker";
 import CancellationDialog from "../../components/common/CancellationDialog";

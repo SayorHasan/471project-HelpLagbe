@@ -15,7 +15,7 @@ import TrustMarquee from "../components/home/TrustMarquee";
 import Reveal from "../components/home/Reveal";
 import { customerServices, serviceRequestCategories } from "../services/serviceCatalog";
 import { searchProfessionals } from "../services/professionalService";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 
 function Home() {
   const navigate = useNavigate();
