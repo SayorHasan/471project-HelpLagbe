@@ -1,12 +1,11 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   registerUser,
   loginUser,
   getCurrentUser,
 } from "../services/authService";
-
-const AuthContext = createContext(null);
+import AuthContext from "./authContextInstance";
 
 const getStoredUser = () => {
   const storedUser = localStorage.getItem("user");
@@ -129,8 +128,4 @@ export const AuthProvider = ({ children }) => {
       {children}
     </AuthContext.Provider>
   );
-};
-
-export const useAuth = () => {
-  return useContext(AuthContext);
 };

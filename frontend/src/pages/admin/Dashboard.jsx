@@ -13,7 +13,7 @@ import {
   Layers3,
 } from "lucide-react";
 
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import { getAdminDashboardSummary } from "../../services/adminService";
 import { serviceRequestCategories } from "../../services/serviceCatalog";
 import "./dashboard.css";
