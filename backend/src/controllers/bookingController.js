@@ -27,6 +27,14 @@ import {
   emitToApprovedProviders,
   emitToUsers,
 } from "../realtime.js";
+import { sendSmsToUserSafely } from "../utils/smsNotifications.js";
+
+const formatSmsBookingTime = (startTime) =>
+  new Date(startTime).toLocaleString("en-GB", {
+    timeZone: "Asia/Dhaka",
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 
 const createInitialHistory = (serviceRequest, quotation, booking) => {
   const requestedAt =
@@ -468,6 +476,31 @@ export const acceptQuotation = async (req, res) => {
       requestId: booking.request.toString(),
       status: "hired",
     });
+
+    const bookingTime = formatSmsBookingTime(booking.startTime);
+    const acceptedMessage =
+      `HelpLagbe: Bid accepted and booking confirmed for BDT ` +
+      `${booking.agreedPrice} at ${bookingTime}.`;
+    const referenceIds = {
+      requestId: booking.request.toString(),
+      quotationId: booking.quotation.toString(),
+      bookingId: booking._id.toString(),
+    };
+
+    await Promise.all([
+      sendSmsToUserSafely({
+        userId: booking.customer,
+        body: acceptedMessage,
+        event: "quotation.accepted",
+        referenceIds,
+      }),
+      sendSmsToUserSafely({
+        userId: booking.provider,
+        body: acceptedMessage,
+        event: "quotation.accepted",
+        referenceIds,
+      }),
+    ]);
 
     return res.status(201).json({
       success: true,

@@ -15,6 +15,7 @@ import {
   emitToApprovedProviders,
   emitToUsers,
 } from "../realtime.js";
+import { sendSmsToUserSafely } from "../utils/smsNotifications.js";
 
 // Provider submits a quotation for an open service request
 export const createQuotation = async (req, res) => {
@@ -196,6 +197,18 @@ export const createQuotation = async (req, res) => {
       status: "quotation-received",
     });
 
+    await sendSmsToUserSafely({
+      userId: serviceRequest.customer,
+      body: `HelpLagbe: A provider placed a bid for ${
+        serviceRequest.title || serviceRequest.category
+      } at BDT ${price}.`,
+      event: "quotation.created",
+      referenceIds: {
+        requestId: serviceRequest._id.toString(),
+        quotationId: quotation._id.toString(),
+      },
+    });
+
     return res.status(201).json({
       success: true,
       message: "Quotation submitted successfully.",
@@ -318,6 +331,16 @@ export const createCounterOffer = async (req, res) => {
         quotationId: updatedQuotation._id.toString(),
       }
     );
+
+    await sendSmsToUserSafely({
+      userId: providerId,
+      body: `HelpLagbe: The customer submitted a reverse bid of BDT ${updatedQuotation.price}.`,
+      event: "quotation.counteroffer",
+      referenceIds: {
+        requestId: requestId.toString(),
+        quotationId: updatedQuotation._id.toString(),
+      },
+    });
 
     return res.status(200).json({
       success: true,
