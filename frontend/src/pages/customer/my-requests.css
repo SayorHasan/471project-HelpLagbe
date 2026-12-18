@@ -465,3 +465,11 @@
     flex-direction: column;
   }
 }
+
+.request-direct-label {
+  color: #be123c;
+  background: #fff1f2;
+  border-radius: 8px;
+  padding: 3px 7px;
+  font-weight: 650;
+}

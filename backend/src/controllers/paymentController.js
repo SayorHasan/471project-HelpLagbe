@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
 import Booking from "../models/Booking.js";
+import { emitToUsers } from "../realtime.js";
+import { buildPaymentUpdate, currentPaymentAction } from "../utils/paymentNotifications.js";
 import { getClientOrigin } from "../utils/clientOrigin.js";
 import { getPaymentMethod, isCashPending, cashDecisionFields } from "../utils/paymentState.js";
 import {
@@ -39,6 +41,16 @@ function respond(res, booking, checkoutUrl) {
   return res.json(body);
 }
 
+// Payment updates must not fail after the database has already been committed.
+function notifyPayment(booking, action) {
+  try {
+    emitToUsers([booking.customer, booking.provider], "booking:updated",
+      buildPaymentUpdate(booking, action));
+  } catch (error) {
+    console.error("Payment notification delivery failed:", error.message);
+  }
+}
+
 // Both participants can reconcile the saved session against Stripe.
 // This also recovers a payment if the customer did not return from Checkout.
 async function reconcile(booking) {
@@ -56,7 +68,7 @@ async function reconcile(booking) {
   };
 
   if (isVerifiedPaid(session, booking)) {
-    booking = await Booking.findOneAndUpdate(filter, {
+    const paidBooking = await Booking.findOneAndUpdate(filter, {
       $set: {
         paymentStatus: "paid",
         paymentMethod: "card",
@@ -64,7 +76,10 @@ async function reconcile(booking) {
         paymentAmount: session.amount_total / 100,
         stripePaymentIntentId: session.payment_intent || null,
       },
-    }, { new: true }) || await Booking.findById(booking._id);
+    }, { new: true });
+    // Only the call that actually changed the state sends a receipt.
+    if (paidBooking) notifyPayment(paidBooking, "card-paid");
+    booking = paidBooking || await Booking.findById(booking._id);
   } else if (session.status === "expired") {
     booking = await Booking.findOneAndUpdate(filter, {
       $set: {
@@ -76,6 +91,26 @@ async function reconcile(booking) {
     }, { new: true }) || await Booking.findById(booking._id);
   }
   return { booking, session };
+}
+
+// Restores the latest payment notices for this participant from real bookings.
+// No payment is processed or marked paid by this read endpoint.
+export async function getPaymentNotices(req, res) {
+  try {
+    const bookings = await Booking.find({
+      [req.user.role]: req.user._id,
+      status: "completed",
+    }).select("jobTitle status agreedPrice paymentStatus paymentMethod paymentAmount cashReceiptStatus updatedAt")
+      .sort({ updatedAt: -1 }).limit(12).lean();
+    const notices = bookings.flatMap((booking) => {
+      const action = currentPaymentAction(booking);
+      return action ? [buildPaymentUpdate(booking, action)] : [];
+    }).slice(0, 8);
+    return res.json({ success: true, notices });
+  } catch (error) {
+    console.error("Payment notices:", error.message);
+    return res.status(500).json({ success: false, message: "Could not load payment notices." });
+  }
 }
 
 export async function createPaymentCheckout(req, res) {
@@ -245,6 +280,7 @@ export async function requestCashPayment(req, res) {
         success: false, message: "A payment is already active. Refresh the booking first.",
       });
     }
+    notifyPayment(updated, "cash-requested");
     return respond(res, updated);
   } catch (error) {
     console.error("Cash payment:", error.message);
@@ -278,6 +314,7 @@ export async function confirmCashPayment(req, res) {
         success: false, message: "Payment status has changed. Refresh the booking.",
       });
     }
+    notifyPayment(updated, received ? "cash-confirmed" : "cash-rejected");
     return respond(res, updated);
   } catch (error) {
     console.error("Cash confirmation:", error.message);
