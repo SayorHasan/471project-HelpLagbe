@@ -46,5 +46,5 @@ img {
 
 ::selection {
   color: white;
-  background: var(--teal);
+  background: var(--accent-primary-hover);
 }
