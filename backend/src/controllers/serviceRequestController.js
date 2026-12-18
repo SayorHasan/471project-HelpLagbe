@@ -10,6 +10,8 @@ import {
   emitToUsers,
 } from "../realtime.js";
 import { isValidLocationCoordinates } from "../utils/locationCoordinates.js";
+import { sendEmailToUsersSafely } from "../utils/emailNotifications.js";
+import { buildEmailHtml } from "../utils/emailTemplates.js";
 
 const requiredFieldsMessage =
   "Service category, location, preferred date and time, and job description are required.";
@@ -129,6 +131,82 @@ const requestFields = [
   "budget",
   "referenceImages",
 ];
+
+const coreRequestFields = [
+  "category",
+  "description",
+  "address",
+  "area",
+  "coordinates",
+  "preferredStart",
+  "estimatedDurationMinutes",
+  "budget",
+];
+
+const isSameValue = (field, oldValue, newValue) => {
+  if (field === "preferredStart") {
+    return new Date(oldValue).getTime() === new Date(newValue).getTime();
+  }
+  if (field === "coordinates") {
+    return (
+      Number(oldValue?.lat) === Number(newValue?.lat) &&
+      Number(oldValue?.lng) === Number(newValue?.lng)
+    );
+  }
+  if (field === "estimatedDurationMinutes") {
+    return Number(oldValue) === Number(newValue);
+  }
+  return String(oldValue ?? "").trim() === String(newValue ?? "").trim();
+};
+
+const getChangedCoreFields = (serviceRequest, data) =>
+  coreRequestFields.filter(
+    (field) =>
+      data[field] !== undefined &&
+      !isSameValue(field, serviceRequest[field], data[field])
+  );
+
+const removeOutdatedQuotations = async (serviceRequest, outdatedQuotations, customerId) => {
+  await Quotation.deleteMany({
+    _id: { $in: outdatedQuotations.map((quotation) => quotation._id) },
+    status: "pending",
+  });
+
+  const remainingQuotations = await Quotation.countDocuments({
+    request: serviceRequest._id,
+  });
+  if (remainingQuotations === 0 && serviceRequest.progressStatus === "quotation-received") {
+    serviceRequest.progressStatus = "requested";
+    serviceRequest.statusHistory = serviceRequest.statusHistory.filter(
+      (entry) => entry.status !== "quotation-received"
+    );
+    await serviceRequest.save();
+  }
+
+  const providerIds = outdatedQuotations.map((quotation) => quotation.provider);
+  const requestName = serviceRequest.title || serviceRequest.category;
+  const message = `The customer changed the details of "${requestName}", so your earlier offer was removed. Please check the new details and send a new quotation if you are still interested.`;
+
+  emitToUsers([...providerIds, customerId], "quotation:updated", {
+    requestId: serviceRequest._id.toString(),
+  });
+  emitToUsers(providerIds, "quotation:outdated", {
+    requestId: serviceRequest._id.toString(),
+    message,
+  });
+  await sendEmailToUsersSafely({
+    userIds: providerIds,
+    subject: "Request details changed on HelpLagbe",
+    text: message,
+    html: buildEmailHtml({
+      heading: "Request details changed",
+      message,
+      details: [{ label: "Request", value: requestName }],
+    }),
+    event: "quotation.outdated",
+    referenceIds: { requestId: serviceRequest._id.toString() },
+  });
+};
 
 const pickRequestFields = (body) =>
   Object.fromEntries(
@@ -415,6 +493,14 @@ export const updateServiceRequest = async (req, res) => {
       return res.status(400).json({ success: false, message: optionalError });
     }
 
+    const changedCoreFields = getChangedCoreFields(serviceRequest, data);
+    const outdatedQuotations = changedCoreFields.length > 0
+      ? await Quotation.find({
+          request: serviceRequest._id,
+          status: "pending",
+        }).select("provider")
+      : [];
+
     if (data.estimatedDurationMinutes !== undefined) {
       const duration = Number(data.estimatedDurationMinutes);
       if (!Number.isInteger(duration) || duration < 15 || duration > 1440) {
@@ -466,6 +552,11 @@ export const updateServiceRequest = async (req, res) => {
     }
 
     keepUploadedFiles = true;
+
+    if (outdatedQuotations.length > 0) {
+      await removeOutdatedQuotations(updatedRequest, outdatedQuotations, req.user._id);
+    }
+
     const retainedImages = new Set(updatedRequest.referenceImages);
     await removeRequestImages(
       serviceRequest.referenceImages.filter((image) => !retainedImages.has(image))
@@ -482,7 +573,11 @@ export const updateServiceRequest = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "Service request updated successfully.",
+      message:
+        outdatedQuotations.length > 0
+          ? "Service request updated. Earlier offers were removed because the details changed."
+          : "Service request updated successfully.",
+      removedQuotations: outdatedQuotations.length,
       serviceRequest: updatedRequest,
     });
   } catch (error) {
