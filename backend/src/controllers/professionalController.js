@@ -185,7 +185,7 @@ export const getProfessionalById = async (req, res) => {
         isActive: true,
       },
       { $inc: { profileViews: 1 } },
-      { new: true, timestamps: false }
+      { returnDocument: "after", timestamps: false }
     ).select(
       "name profileImage phone skills experienceYears serviceCategories serviceAreas serviceCharges portfolioImages createdAt profileViews"
     );

@@ -165,7 +165,7 @@ export const createQuotation = async (req, res) => {
                 statusHistory: nextHistory,
               },
             },
-            { new: true, runValidators: true, session }
+            { returnDocument: "after", runValidators: true, session }
           );
           if (!updatedRequest) {
             const error = new Error(

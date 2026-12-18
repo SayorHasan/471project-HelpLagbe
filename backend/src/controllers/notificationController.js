@@ -39,7 +39,7 @@ export const markNotificationRead = async (req, res) => {
         recipient: req.user._id,
       },
       { $set: { readAt: new Date() } },
-      { new: true }
+      { returnDocument: "after" }
     );
 
     if (!notification) {
