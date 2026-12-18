@@ -95,8 +95,7 @@ function DashboardLayout() {
   useEffect(() => {
     if (!socket) return undefined;
 
-<<<<<<< HEAD
-    const listeners = realtimeNotificationEvents.map(({ event, title }) => {
+    const listeners = realtimeNotificationEvents.map(({ event, title, popup }) => {
       const handler = (payload) => {
         const isNewCustomerQuotation =
           event === "quotation:updated" &&
@@ -104,21 +103,13 @@ function DashboardLayout() {
           user.role === "customer";
         const notificationTitle = isNewCustomerQuotation
           ? "Someone is interested in your work"
-          : title;
+          : payload?.message || title;
 
-        setNotifications((current) => [
-          {
-            id: `${Date.now()}-${Math.random()}`,
-            title: notificationTitle,
-=======
-    const listeners = realtimeNotificationEvents.map(({ event, title, popup }) => {
-      const handler = (payload) => {
         if (popup) setNotificationsOpen(true);
         setNotifications((current) => [
           {
             id: `${Date.now()}-${Math.random()}`,
-            title: payload?.message || title,
->>>>>>> main
+            title: notificationTitle,
             createdAt: new Date(),
             read: false,
           },
