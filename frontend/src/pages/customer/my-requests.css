@@ -75,8 +75,7 @@
   background: var(--bg-surface);
   box-shadow: var(--shadow-ambient);
 }
-
-.my-requests-page .my-requests-toolbar {
+.my-requests-toolbar {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
@@ -85,13 +84,23 @@
 }
 
 .my-requests-page .activity-status-tabs--requests {
-  display: flex;
-  flex-wrap: wrap;
+  display: flex !important;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  width: 100%;
   margin: 0;
 }
 
 .my-requests-page .activity-status-tabs--requests .activity-status-tab {
-  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-width: max-content;
+  width: auto;
   white-space: nowrap;
 }
 
