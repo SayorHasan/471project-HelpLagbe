@@ -1,10 +1,5 @@
-<<<<<<< HEAD
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-=======
-import { useContext, useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
->>>>>>> main
 import {
   Bell,
   BriefcaseBusiness,
@@ -27,16 +22,13 @@ import {
 
 import { useAuth } from "../context/useAuth";
 import RealtimeContext from "../context/RealtimeContext";
-<<<<<<< HEAD
 import {
   getProviderNotifications,
   markAllProviderNotificationsRead,
   markProviderNotificationRead,
 } from "../services/notificationService";
-=======
 import { getNotificationAction } from "../utils/notificationActions";
 import { getPaymentNotices } from "../services/paymentService";
->>>>>>> main
 import "./dashboard.css";
 
 const navigation = {
@@ -78,7 +70,6 @@ const realtimeNotificationEvents = [
   { event: "new_job_available", title: "New job available", popup: true },
 ];
 
-<<<<<<< HEAD
 const normalizeNotification = (notification, fallbackTitle) => ({
   ...notification,
   id: notification?._id?.toString() || `${Date.now()}-${Math.random()}`,
@@ -88,7 +79,7 @@ const normalizeNotification = (notification, fallbackTitle) => ({
   read: Boolean(notification?.readAt || notification?.read),
   createdAt: new Date(notification?.createdAt || Date.now()),
 });
-=======
+
 const paymentNoticeId = (notice) =>
   `payment:${notice.bookingId}:${notice.paymentAction}:${new Date(notice.createdAt).getTime()}`;
 
@@ -112,7 +103,6 @@ function markPaymentNoticesRead(key, notifications) {
     // Browser storage is optional; in-memory notifications still work.
   }
 }
->>>>>>> main
 
 function DashboardLayout() {
   const { user, logout } = useAuth();
@@ -165,7 +155,7 @@ function DashboardLayout() {
         setNotifications((current) => {
           const existing = new Set(current.map((item) => item.id));
           return [...current, ...restored.filter((item) => !existing.has(item.id))]
-            .sort((a, b) => b.createdAt - a.createdAt).slice(0, 8);
+            .sort((a, b) => b.createdAt - a.createdAt);
         });
       } catch {
         // Live notifications still work if the saved notices cannot be loaded.
@@ -181,24 +171,40 @@ function DashboardLayout() {
 
     const listeners = realtimeNotificationEvents.map(({ event, title, popup }) => {
       const handler = (payload) => {
-        if (event === "request:updated" && user.role === "provider") return;
-
         const isNewCustomerQuotation =
           event === "quotation:updated" &&
           payload?.action === "created" &&
           user.role === "customer";
 
-<<<<<<< HEAD
-        if (popup) setNotificationsOpen(true);
+        const action = getNotificationAction(event, payload, user.role);
+        if (event === "request:updated" && user.role === "provider" && !action) {
+          return;
+        }
+
+        const notificationTitle = action?.title || (
+          isNewCustomerQuotation
+            ? "Someone is interested in your work"
+            : payload?.title || payload?.message || title
+        );
+        if (popup || action?.popup) setNotificationsOpen(true);
 
         const notification = normalizeNotification(
           payload,
-          isNewCustomerQuotation
-            ? "Someone is interested in your work"
-            : title
+          notificationTitle
         );
-        if (isNewCustomerQuotation) {
-          notification.title = "Someone is interested in your work";
+        if (action || isNewCustomerQuotation) {
+          notification.title = notificationTitle;
+        }
+        if (action) {
+          notification.path = action.path;
+          notification.actionLabel = action.actionLabel;
+        }
+        if (payload?.paymentAction && action) {
+          notification.id = paymentNoticeId(payload);
+          notification.persistent = false;
+          notification.read = readPaymentNoticeIds(noticeStorageKey).has(
+            notification.id
+          );
         }
 
         setNotifications((current) =>
@@ -210,29 +216,6 @@ function DashboardLayout() {
               second.createdAt.getTime() - first.createdAt.getTime()
           )
         );
-=======
-        const action = getNotificationAction(event, payload, user.role);
-        const notificationTitle = action?.title || (isNewCustomerQuotation
-          ? "Someone is interested in your work"
-          : payload?.message || title);
-
-        if (popup || action?.popup) setNotificationsOpen(true);
-
-        const notificationId = payload?.paymentAction && action
-          ? paymentNoticeId(payload)
-          : `${Date.now()}-${Math.random()}`;
-        setNotifications((current) => [
-          {
-            id: notificationId,
-            title: notificationTitle,
-            path: action?.path,
-            actionLabel: action?.actionLabel,
-            createdAt: new Date(),
-            read: false,
-          },
-          ...current.filter((item) => item.id !== notificationId),
-        ].slice(0, 8));
->>>>>>> main
 
         if (isNewCustomerQuotation) {
           if (!isViewingCustomerRequests) {
@@ -251,7 +234,7 @@ function DashboardLayout() {
     return () => {
       listeners.forEach(({ event, handler }) => socket.off(event, handler));
     };
-  }, [isViewingCustomerRequests, socket, user.role]);
+  }, [isViewingCustomerRequests, noticeStorageKey, socket, user.role]);
 
   const loadProviderNotifications = useCallback(
     async (isActive = () => true) => {
@@ -343,10 +326,16 @@ function DashboardLayout() {
 
   const toggleNotifications = () => {
     markPaymentNoticesRead(noticeStorageKey, notifications);
+    setNotifications((current) =>
+      current.map((notification) =>
+        notification.id.startsWith("payment:")
+          ? { ...notification, read: true }
+          : notification
+      )
+    );
     setNotificationsOpen((isOpen) => !isOpen);
   };
 
-<<<<<<< HEAD
   const handleNotificationClick = async (notification) => {
     let readAt = notification.readAt;
     if (notification.persistent && !notification.read) {
@@ -374,8 +363,12 @@ function DashboardLayout() {
           : item
       )
     );
+    if (notification.id.startsWith("payment:")) {
+      markPaymentNoticesRead(noticeStorageKey, [notification]);
+    }
     setNotificationsOpen(false);
-    if (notification.targetPath) navigate(notification.targetPath);
+    const targetPath = notification.targetPath || notification.path;
+    if (targetPath) navigate(targetPath);
   };
 
   const clearNotifications = async () => {
@@ -391,13 +384,9 @@ function DashboardLayout() {
       }
     }
 
-    setNotifications([]);
-    setNotificationError("");
-=======
-  const clearNotifications = () => {
     markPaymentNoticesRead(noticeStorageKey, notifications);
     setNotifications([]);
->>>>>>> main
+    setNotificationError("");
   };
 
   return (
@@ -521,7 +510,6 @@ function DashboardLayout() {
                   {notifications.length ? (
                     <>
                       <ul className="notification-list">
-<<<<<<< HEAD
                         {notifications.map((notification) => (
                           <li
                             key={notification.id}
@@ -534,54 +522,29 @@ function DashboardLayout() {
                                 handleNotificationClick(notification)
                               }
                             >
-=======
-                        {notifications.map((notification) => {
-                          const content = (
-                            <>
->>>>>>> main
                               <span className="notification-item-icon">
                                 <Bell size={16} aria-hidden="true" />
                               </span>
                               <span className="notification-item-copy">
                                 <strong>{notification.title}</strong>
-<<<<<<< HEAD
                                 {notification.message && (
                                   <span>{notification.message}</span>
                                 )}
-=======
->>>>>>> main
                                 <time>
                                   {notification.createdAt.toLocaleTimeString([], {
                                     hour: "numeric",
                                     minute: "2-digit",
                                   })}
                                 </time>
-<<<<<<< HEAD
+                                {notification.actionLabel && (
+                                  <span className="notification-action-label">
+                                    {notification.actionLabel}
+                                  </span>
+                                )}
                               </span>
                             </button>
                           </li>
                         ))}
-=======
-                                {notification.actionLabel && <span className="notification-action-label">{notification.actionLabel}</span>}
-                              </span>
-                            </>
-                          );
-                          return (
-                            <li key={notification.id} className="notification-item">
-                              {notification.path ? (
-                                <Link className="notification-item-link" to={notification.path}
-                                  onClick={() => {
-                                    setNotificationsOpen(false);
-                                    markPaymentNoticesRead(noticeStorageKey, [notification]);
-                                    setNotifications((current) => current.map((item) =>
-                                      item.id === notification.id ? { ...item, read: true } : item));
-                                  }}
-                                >{content}</Link>
-                              ) : content}
-                            </li>
-                          );
-                        })}
->>>>>>> main
                       </ul>
                       <button
                         type="button"
