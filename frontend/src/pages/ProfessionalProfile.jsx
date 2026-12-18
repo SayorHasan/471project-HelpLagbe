@@ -16,6 +16,7 @@ import {
 import { getProfessional } from "../services/professionalService";
 import { getImageLink } from "../services/profileService";
 import DashboardReturnLink from "../components/common/DashboardReturnLink";
+import ImageViewer from "../components/common/ImageViewer";
 import "./professional-profile.css";
 
 const asList = (value) => (Array.isArray(value) ? value : []);
@@ -44,6 +45,7 @@ function ProfileState({ children, isError = false }) {
 export default function ProfessionalProfile() {
   const { id } = useParams();
   const [profileResult, setProfileResult] = useState(null);
+  const [openImage, setOpenImage] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -252,11 +254,18 @@ export default function ProfessionalProfile() {
                     className="pp-portfolio-item"
                     key={image._id || `${image.imageUrl}-${index}`}
                   >
-                    <img
-                      src={getImageLink(image.imageUrl)}
-                      alt={image.caption || `${pro.name}'s work sample ${index + 1}`}
-                      loading="lazy"
-                    />
+                    <button
+                      type="button"
+                      className="pp-portfolio-open"
+                      onClick={() => setOpenImage(image)}
+                      aria-label={`Open work sample ${index + 1}`}
+                    >
+                      <img
+                        src={getImageLink(image.imageUrl)}
+                        alt={image.caption || `${pro.name}'s work sample ${index + 1}`}
+                        loading="lazy"
+                      />
+                    </button>
                     {image.caption && <figcaption>{image.caption}</figcaption>}
                   </figure>
                 ))}
@@ -347,6 +356,14 @@ export default function ProfessionalProfile() {
           </section>
         </aside>
       </div>
+
+      {openImage && (
+        <ImageViewer
+          imageUrl={getImageLink(openImage.imageUrl)}
+          caption={openImage.caption}
+          onClose={() => setOpenImage(null)}
+        />
+      )}
     </main>
   );
 }
