@@ -346,12 +346,24 @@ function DashboardLayout() {
 
     let active = true;
     const refresh = () => loadSavedNotifications(() => active);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") {
+        refresh();
+      }
+    };
+
     refresh();
     socket?.on("connect", refresh);
+    socket?.io?.on("reconnect", refresh);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refresh);
 
     return () => {
       active = false;
       socket?.off("connect", refresh);
+      socket?.io?.off("reconnect", refresh);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refresh);
     };
   }, [loadSavedNotifications, socket, user.role]);
 

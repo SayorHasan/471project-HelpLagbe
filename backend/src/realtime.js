@@ -33,7 +33,7 @@ export const initializeRealtime = (httpServer) => {
 
     try {
       const user = await User.findById(decoded.id).select(
-        "_id role isActive providerVerification"
+        "_id role isActive providerVerification serviceAreas"
       );
 
       if (!user || !user.isActive) {
@@ -45,6 +45,7 @@ export const initializeRealtime = (httpServer) => {
       socket.data.providerApproved =
         user.role === "provider" &&
         user.providerVerification === "approved";
+      socket.data.serviceAreas = user.serviceAreas;
       socket.data.tokenExpiresAt = decoded.exp
         ? decoded.exp * 1000
         : null;
