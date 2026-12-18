@@ -1,4 +1,6 @@
 // MongoDB null matches both null and legacy records without targetProvider.
+import { areasMatch } from "./areaMatching.js";
+
 export const providerRequestVisibility = (providerId) => ({
   $or: [{ targetProvider: null }, { targetProvider: providerId }],
 });
@@ -8,7 +10,7 @@ export function providerMatchesRequest(provider, { category, area }) {
     provider.isActive === true &&
     provider.providerVerification === "approved" &&
     provider.serviceCategories?.includes(category?.trim()) &&
-    provider.serviceAreas?.includes(area));
+    areasMatch(area, provider.serviceAreas));
 }
 
 export function canProviderAccessRequest(request, providerId) {

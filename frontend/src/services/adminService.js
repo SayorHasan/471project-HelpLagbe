@@ -17,6 +17,9 @@ export const getAdminUsers = async (params = {}) =>
 export const getAdminBookings = async (params = {}) =>
   (await api.get("/admin/bookings", { params })).data;
 
+export const getAdminAuditLogs = async (params = {}) =>
+  (await api.get("/admin/audit-logs", { params })).data;
+
 export const downloadProviderVerificationDocument = async (providerId) => {
   const response = await api.get(
     `/admin/providers/${providerId}/verification-document`,
@@ -26,11 +29,17 @@ export const downloadProviderVerificationDocument = async (providerId) => {
   return response.data;
 };
 
-export const updateProviderStatus = async (providerId, status) => {
+export const updateProviderStatus = async (providerId, status, details = {}) => {
   const response = await api.patch(
     `/admin/providers/${providerId}/verification`,
-    { status }
+    { status, ...details }
   );
 
   return response.data;
 };
+
+export const setProviderSuspension = async (providerId, data) =>
+  (await api.patch(`/admin/providers/${providerId}/suspension`, data)).data;
+
+export const changeAdminUserRole = async (userId, data) =>
+  (await api.patch(`/admin/users/${userId}/role`, data)).data;

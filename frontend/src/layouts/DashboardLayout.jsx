@@ -61,6 +61,7 @@ const navigation = {
     { label: "User Queue", path: "/admin/users", icon: Users },
     { label: "Booking Queue", path: "/admin/bookings", icon: BriefcaseBusiness },
     { label: "Complaints", path: "/admin/complaints", icon: MessageSquareWarning },
+    { label: "Audit Log", path: "/admin/audit-logs", icon: ClipboardList },
   ],
 };
 

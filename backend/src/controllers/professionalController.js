@@ -11,6 +11,7 @@ import {
 } from "../utils/professionalSearch.js";
 import { paginationMetadata, parsePagination } from "../utils/pagination.js";
 import { collectPaginatedCandidates } from "../utils/paginatedCandidateScan.js";
+import { buildAreaMatchCondition } from "../utils/areaMatching.js";
 
 const getRatingSummaries = async (providerIds) => {
   if (providerIds.length === 0) return new Map();
@@ -153,7 +154,7 @@ export const searchProfessionals = async (req, res) => {
     };
 
     if (category) filter.serviceCategories = category;
-    if (area) filter.serviceAreas = area;
+    if (area) filter.serviceAreas = buildAreaMatchCondition(area);
 
     if (minExperience !== undefined && minExperience !== "") {
       const years = Number(minExperience);

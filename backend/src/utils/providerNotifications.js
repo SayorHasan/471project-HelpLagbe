@@ -1,5 +1,6 @@
 import Notification from "../models/Notification.js";
 import { emitToUsers } from "../realtime.js";
+import { buildAreaMatchCondition } from "./areaMatching.js";
 
 const exactMatch = (value) =>
   new RegExp(
@@ -14,7 +15,7 @@ export const buildProviderMatchFilter = ({ area, category }) => {
     role: "provider",
     isActive: true,
     providerVerification: "approved",
-    serviceAreas: exactMatch(area),
+    serviceAreas: buildAreaMatchCondition(area),
   };
   if (typeof category === "string" && category.trim()) {
     filter.serviceCategories = exactMatch(category);

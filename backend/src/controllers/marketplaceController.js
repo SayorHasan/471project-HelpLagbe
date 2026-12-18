@@ -6,6 +6,7 @@ import {
   getProviderBusyBookings,
   isProviderFreeForRequest,
 } from "../utils/providerAvailability.js";
+import { buildAreaMatchCondition } from "../utils/areaMatching.js";
 
 export const getMarketplaceRequests = async (req, res) => {
   try {
@@ -27,7 +28,7 @@ export const getMarketplaceRequests = async (req, res) => {
       status: "active",
       preferredStart: { $gt: new Date() },
       category: { $in: categories },
-      area: { $in: areas },
+      area: buildAreaMatchCondition(areas),
       ...providerRequestVisibility(provider._id),
     })
       .populate("customer", "name")

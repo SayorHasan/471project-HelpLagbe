@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import Quotation from "../src/models/Quotation.js";
 import { buildProviderMatchFilter } from "../src/utils/providerNotifications.js";
 
-test("provider request matching is exact and case-insensitive for area and category", () => {
+test("provider request matching normalizes area and category case", () => {
   const filter = buildProviderMatchFilter({
     area: "Mirpur",
     category: "AC Repair",
@@ -13,8 +13,11 @@ test("provider request matching is exact and case-insensitive for area and categ
   assert.equal(filter.role, "provider");
   assert.equal(filter.isActive, true);
   assert.equal(filter.providerVerification, "approved");
-  assert.equal(filter.serviceAreas.test("mirpur"), true);
-  assert.equal(filter.serviceAreas.test("Mirpur North"), false);
+  assert.equal(filter.serviceAreas.$in.some((pattern) => pattern.test("mirpur")), true);
+  assert.equal(
+    filter.serviceAreas.$in.some((pattern) => pattern.test("Mirpur North")),
+    false
+  );
   assert.equal(filter.serviceCategories.test("ac repair"), true);
   assert.equal(filter.serviceCategories.test("Painting"), false);
 });

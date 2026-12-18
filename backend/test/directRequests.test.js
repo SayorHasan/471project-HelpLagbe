@@ -32,6 +32,10 @@ test("legacy and public requests remain available", () => {
 test("direct request category and area must match an active approved provider", () => {
   const request = { category: "Electrical", area: "Mirpur" };
   assert.equal(providerMatchesRequest(provider, request), true);
+  assert.equal(
+    providerMatchesRequest(provider, { ...request, area: "Mirpur-10, Dhaka" }),
+    true
+  );
   for (const change of [{ isActive: false }, { providerVerification: "pending" }, { role: "customer" }, { serviceCategories: ["Plumbing"] }, { serviceAreas: ["Gulshan"] }]) {
     assert.equal(providerMatchesRequest({ ...provider, ...change }, request), false);
   }

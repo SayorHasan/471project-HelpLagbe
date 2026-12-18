@@ -11,11 +11,14 @@ import {
   getStatusIcon,
   statusLabels,
 } from "../complaints/complaintHelpers";
+import { useAuth } from "../../context/useAuth";
 import "../complaints/complaints.css";
 
 const filters = ["", "open", "in-review", "resolved", "rejected"];
 
 function AdminComplaints() {
+  const { user } = useAuth();
+  const currentAdminId = user.id || user._id;
   const [complaints, setComplaints] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 });
   const [statusFilter, setStatusFilter] = useState("");
@@ -43,6 +46,8 @@ function AdminComplaints() {
         newDrafts[complaint._id] = {
           status: complaint.status,
           adminNote: complaint.adminNote || "",
+          assignedTo: complaint.assignedTo?._id || "",
+          resolutionOutcome: complaint.resolutionOutcome || "",
         };
       });
       setDrafts((current) => ({ ...(append ? current : {}), ...newDrafts }));
@@ -69,13 +74,22 @@ function AdminComplaints() {
   };
 
   const updateDraft = (complaintId, field, value) => {
-    setDrafts({
-      ...drafts,
-      [complaintId]: { ...drafts[complaintId], [field]: value },
-    });
+    setDrafts((current) => ({
+      ...current,
+      [complaintId]: { ...current[complaintId], [field]: value },
+    }));
   };
 
   const handleSave = async (complaintId) => {
+    const draft = drafts[complaintId];
+    if (
+      ["resolved", "rejected"].includes(draft?.status) &&
+      !draft.resolutionOutcome?.trim()
+    ) {
+      setError("Add a resolution outcome before closing this complaint.");
+      return;
+    }
+
     try {
       setSavingId(complaintId);
       setError("");
@@ -94,7 +108,10 @@ function AdminComplaints() {
         <div>
           <span className="cp-eyebrow">Admin panel</span>
           <h1>Complaint Management</h1>
-          <p>Review complaints from customers and professionals and update their status.</p>
+          <p>
+            Review cases against a 24-hour resolution target, assign an admin,
+            and record the outcome.
+          </p>
         </div>
         <button type="button" className="cp-refresh" onClick={() => loadComplaints(statusFilter)}>
           <RefreshCw size={16} />
@@ -142,19 +159,6 @@ function AdminComplaints() {
                   {statusLabels[complaint.status]}
                 </span>
               </div>
-              {!loading && pagination.page < pagination.totalPages && (
-                <button
-                  type="button"
-                  className="cp-button"
-                  onClick={() =>
-                    loadComplaints(statusFilter, pagination.page + 1, true)
-                  }
-                  disabled={loadingMore}
-                >
-                  {loadingMore ? "Loading..." : "Load more complaints"}
-                </button>
-              )}
-
               <h3>{complaint.subject}</h3>
               <p className="cp-description">{complaint.description}</p>
 
@@ -195,7 +199,37 @@ function AdminComplaints() {
                     Handled by {complaint.handledBy.name}
                   </span>
                 )}
+                <span>
+                  SLA: {complaint.sla?.status?.replace("_", " ") || "not tracked"}
+                  {complaint.sla?.dueAt
+                    ? ` · due ${new Date(complaint.sla.dueAt).toLocaleString()}`
+                    : ""}
+                </span>
+                <span>
+                  Assigned to: {complaint.assignedTo?.name || "Unassigned"}
+                </span>
               </div>
+
+              {complaint.resolutionOutcome && (
+                <div className="cp-admin-note">
+                  <strong>Resolution outcome:</strong> {complaint.resolutionOutcome}
+                </div>
+              )}
+
+              {complaint.timeline?.length > 0 && (
+                <ol className="cp-timeline" aria-label="Complaint timeline">
+                  {complaint.timeline.map((entry, index) => (
+                    <li key={`${entry.createdAt}-${index}`}>
+                      <strong>{statusLabels[entry.status] || entry.status}</strong>
+                      <span>
+                        {entry.actorId?.name || entry.actorRole} ·{" "}
+                        {formatDate(entry.createdAt)}
+                      </span>
+                      {entry.note && <p>{entry.note}</p>}
+                    </li>
+                  ))}
+                </ol>
+              )}
 
               <div className="cp-admin-actions">
                 <select
@@ -210,13 +244,42 @@ function AdminComplaints() {
                     </option>
                   ))}
                 </select>
+                <select
+                  aria-label="Complaint assignee"
+                  value={drafts[complaint._id]?.assignedTo || ""}
+                  onChange={(event) =>
+                    updateDraft(complaint._id, "assignedTo", event.target.value)
+                  }
+                >
+                  <option value="">Unassigned</option>
+                  {complaint.assignedTo?._id &&
+                    complaint.assignedTo._id !== currentAdminId && (
+                      <option value={complaint.assignedTo._id}>
+                        {complaint.assignedTo.name} (current)
+                      </option>
+                    )}
+                  <option value={currentAdminId}>Assign to me</option>
+                </select>
                 <textarea
                   rows={2}
                   maxLength={1000}
-                  placeholder="Note to the user (optional)"
+                  placeholder="Timeline note (optional)"
                   value={drafts[complaint._id]?.adminNote || ""}
                   onChange={(event) =>
                     updateDraft(complaint._id, "adminNote", event.target.value)
+                  }
+                />
+                <textarea
+                  rows={2}
+                  maxLength={1000}
+                  placeholder="Resolution outcome (required to close)"
+                  value={drafts[complaint._id]?.resolutionOutcome || ""}
+                  onChange={(event) =>
+                    updateDraft(
+                      complaint._id,
+                      "resolutionOutcome",
+                      event.target.value
+                    )
                   }
                 />
                 <button
@@ -232,6 +295,18 @@ function AdminComplaints() {
             </article>
           ))}
       </div>
+      {!loading && pagination.page < pagination.totalPages && (
+        <button
+          type="button"
+          className="cp-button"
+          onClick={() =>
+            loadComplaints(statusFilter, pagination.page + 1, true)
+          }
+          disabled={loadingMore}
+        >
+          {loadingMore ? "Loading..." : "Load more complaints"}
+        </button>
+      )}
     </div>
   );
 }

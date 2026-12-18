@@ -98,6 +98,33 @@
   cursor: wait;
 }
 
+.admin-queues-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-queues-actions button {
+  padding: 7px 9px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.admin-queues-actions button:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.admin-queues-actions button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 @media (max-width: 650px) {
   .admin-queues-heading {
     align-items: stretch;

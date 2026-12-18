@@ -1,14 +1,24 @@
 import mongoose from "mongoose";
 import Complaint from "../models/Complaint.js";
 import Booking from "../models/Booking.js";
+import User from "../models/User.js";
 import { paginationMetadata, parsePagination } from "../utils/pagination.js";
+import { getComplaintSla, createComplaintSlaDueAt } from "../utils/complaintSla.js";
+import { writeAdminAuditLog } from "../utils/adminAudit.js";
+import { createAdministrativeNotifications } from "../utils/administrativeNotifications.js";
 
 const CATEGORIES = ["service", "cancellation", "behavior", "other"];
 const STATUSES = ["open", "in-review", "resolved", "rejected"];
 
+const presentComplaint = (complaint) => {
+  const result =
+    typeof complaint.toObject === "function" ? complaint.toObject() : complaint;
+  return { ...result, sla: getComplaintSla(result) };
+};
+
 export const createComplaint = async (req, res) => {
   try {
-    const { bookingId, category, subject, description } = req.body;
+    const { bookingId, category, subject, description } = req.body || {};
 
     if (!CATEGORIES.includes(category)) {
       return res.status(400).json({
@@ -17,7 +27,12 @@ export const createComplaint = async (req, res) => {
       });
     }
 
-    if (!subject?.trim() || !description?.trim()) {
+    if (
+      typeof subject !== "string" ||
+      typeof description !== "string" ||
+      !subject.trim() ||
+      !description.trim()
+    ) {
       return res.status(400).json({
         success: false,
         message: "Subject and description are required.",
@@ -51,6 +66,7 @@ export const createComplaint = async (req, res) => {
       againstUser = isCustomer ? booking.provider : booking.customer;
     }
 
+    const createdAt = new Date();
     const complaint = await Complaint.create({
       complainant: req.user._id,
       complainantRole: req.user.role,
@@ -59,12 +75,20 @@ export const createComplaint = async (req, res) => {
       category,
       subject: subject.trim(),
       description: description.trim(),
+      slaDueAt: createComplaintSlaDueAt(createdAt),
+      timeline: [{
+        status: "open",
+        note: "Complaint submitted.",
+        actorRole: req.user.role,
+        actorId: req.user._id,
+        createdAt,
+      }],
     });
 
     return res.status(201).json({
       success: true,
       message: "Complaint submitted successfully.",
-      complaint,
+      complaint: presentComplaint(complaint),
     });
   } catch (error) {
     console.error("Create complaint error:", error);
@@ -83,22 +107,27 @@ export const getMyComplaints = async (req, res) => {
       return res.status(400).json({ success: false, message: pagination.error });
     }
 
-    const filter = { complainant: req.user._id };
+    const filter = {
+      $or: [{ complainant: req.user._id }, { againstUser: req.user._id }],
+    };
     const [complaints, total] = await Promise.all([
       Complaint.find(filter)
         .populate("booking", "jobTitle jobCategory startTime status")
         .populate("againstUser", "name role")
+        .populate("assignedTo", "name role")
+        .populate("timeline.actorId", "name role")
         .sort({ createdAt: -1, _id: -1 })
         .skip(pagination.skip)
         .limit(pagination.limit),
       Complaint.countDocuments(filter),
     ]);
+    const items = complaints.map(presentComplaint);
 
     return res.status(200).json({
       success: true,
       count: total,
-      complaints,
-      items: complaints,
+      complaints: items,
+      items,
       ...paginationMetadata(pagination.page, pagination.limit, total),
     });
   } catch (error) {
@@ -136,17 +165,20 @@ export const getAllComplaints = async (req, res) => {
         .populate("againstUser", "name email phone role")
         .populate("booking", "jobTitle jobCategory startTime status")
         .populate("handledBy", "name")
+        .populate("assignedTo", "name role")
+        .populate("timeline.actorId", "name role")
         .sort({ createdAt: -1, _id: -1 })
         .skip(pagination.skip)
         .limit(pagination.limit),
       Complaint.countDocuments(filter),
     ]);
+    const items = complaints.map(presentComplaint);
 
     return res.status(200).json({
       success: true,
       count: total,
-      complaints,
-      items: complaints,
+      complaints: items,
+      items,
       ...paginationMetadata(pagination.page, pagination.limit, total),
     });
   } catch (error) {
@@ -162,7 +194,12 @@ export const getAllComplaints = async (req, res) => {
 export const updateComplaintStatus = async (req, res) => {
   try {
     const { complaintId } = req.params;
-    const { status, adminNote } = req.body;
+    const {
+      status,
+      adminNote,
+      resolutionOutcome: submittedOutcome,
+      assignedTo: submittedAssignee,
+    } = req.body || {};
 
     if (!mongoose.isValidObjectId(complaintId)) {
       return res.status(400).json({
@@ -178,6 +215,74 @@ export const updateComplaintStatus = async (req, res) => {
       });
     }
 
+    if (adminNote !== undefined && typeof adminNote !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Admin note must be text.",
+      });
+    }
+    if (
+      submittedOutcome !== undefined &&
+      typeof submittedOutcome !== "string"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Resolution outcome must be text.",
+      });
+    }
+
+    const note = typeof adminNote === "string" ? adminNote.trim() : "";
+    const resolutionOutcome =
+      typeof submittedOutcome === "string"
+        ? submittedOutcome.trim()
+        : status === "resolved" || status === "rejected"
+          ? note
+          : "";
+    if (
+      (status === "resolved" || status === "rejected") &&
+      !resolutionOutcome
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Add a resolution outcome before closing this complaint.",
+      });
+    }
+    if (note.length > 1000 || resolutionOutcome.length > 1000) {
+      return res.status(400).json({
+        success: false,
+        message: "Complaint notes cannot exceed 1000 characters.",
+      });
+    }
+
+    const hasAssigneeUpdate = Object.prototype.hasOwnProperty.call(
+      req.body || {},
+      "assignedTo"
+    );
+    let assignedTo = undefined;
+    if (hasAssigneeUpdate) {
+      if (submittedAssignee === null || submittedAssignee === "") {
+        assignedTo = null;
+      } else if (!mongoose.isValidObjectId(submittedAssignee)) {
+        return res.status(400).json({
+          success: false,
+          message: "Select a valid admin assignee.",
+        });
+      } else {
+        const adminAssignee = await User.findOne({
+          _id: submittedAssignee,
+          role: "admin",
+          isActive: true,
+        }).select("_id");
+        if (!adminAssignee) {
+          return res.status(400).json({
+            success: false,
+            message: "The selected assignee is not an active admin.",
+          });
+        }
+        assignedTo = adminAssignee._id;
+      }
+    }
+
     const complaint = await Complaint.findById(complaintId);
 
     if (!complaint) {
@@ -187,25 +292,112 @@ export const updateComplaintStatus = async (req, res) => {
       });
     }
 
+    const previousStatus = complaint.status;
+    const previousAssignee = complaint.assignedTo?.toString() || null;
     complaint.status = status;
     complaint.handledBy = req.user._id;
 
-    if (typeof adminNote === "string") {
-      complaint.adminNote = adminNote.trim();
+    if (typeof adminNote === "string" && note) {
+      complaint.adminNote = note;
+    }
+    if (submittedOutcome !== undefined) {
+      complaint.resolutionOutcome = resolutionOutcome || null;
+    } else if (status === "resolved" || status === "rejected") {
+      complaint.resolutionOutcome = resolutionOutcome;
+    } else if (previousStatus === "resolved" || previousStatus === "rejected") {
+      complaint.resolutionOutcome = null;
     }
 
     if (status === "resolved" || status === "rejected") {
-      complaint.resolvedAt = new Date();
+      if (
+        previousStatus !== "resolved" &&
+        previousStatus !== "rejected"
+      ) {
+        complaint.resolvedAt = new Date();
+        complaint.slaCompletedAt = complaint.resolvedAt;
+      }
     } else {
       complaint.resolvedAt = null;
+      complaint.slaCompletedAt = null;
     }
 
+    if (hasAssigneeUpdate) {
+      complaint.assignedTo = assignedTo;
+    } else if (status === "in-review" && !complaint.assignedTo) {
+      complaint.assignedTo = req.user._id;
+    }
+
+    const newAssignee = complaint.assignedTo?.toString() || null;
+    const timelineNote =
+      note ||
+      complaint.resolutionOutcome ||
+      (previousAssignee !== newAssignee
+        ? newAssignee
+          ? "Complaint assigned to an admin."
+          : "Complaint assignment cleared."
+        : `Status changed to ${status}.`);
+    complaint.timeline.push({
+      status,
+      note: timelineNote,
+      actorRole: req.user.role,
+      actorId: req.user._id,
+    });
+
     await complaint.save();
+    await complaint.populate([
+      { path: "assignedTo", select: "name role" },
+      { path: "timeline.actorId", select: "name role" },
+    ]);
+
+    const auditReason =
+      complaint.resolutionOutcome || timelineNote || "Complaint updated.";
+    await writeAdminAuditLog({
+      actorId: req.user._id,
+      action:
+        status === "resolved" || status === "rejected"
+          ? `complaint.${status}`
+          : "complaint.updated",
+      targetType: "complaint",
+      targetId: complaint._id,
+      reason: auditReason,
+      metadata: {
+        fromStatus: previousStatus,
+        toStatus: status,
+        assignedTo: complaint.assignedTo?._id || complaint.assignedTo || null,
+        resolutionOutcome: complaint.resolutionOutcome || null,
+      },
+    });
+
+    const notificationMessage =
+      `An admin updated your complaint "${complaint.subject}" to ${status}.` +
+      (complaint.resolutionOutcome
+        ? ` Outcome: ${complaint.resolutionOutcome}`
+        : "");
+    const participantIds = [
+      complaint.complainant,
+      complaint.againstUser,
+    ].filter(Boolean);
+    const complainantId = complaint.complainant.toString();
+    const complainantPath = `/${complaint.complainantRole}/complaints`;
+    const otherRole =
+      complaint.complainantRole === "provider" ? "customer" : "provider";
+    await createAdministrativeNotifications(
+      participantIds.map((recipientId) => ({
+        recipientId,
+        type: "complaint-updated",
+        title: "Complaint case updated",
+        message: notificationMessage,
+        targetPath:
+          recipientId.toString() === complainantId
+            ? complainantPath
+            : `/${otherRole}/complaints`,
+      }))
+    );
 
     return res.status(200).json({
       success: true,
       message: "Complaint updated successfully.",
-      complaint,
+      complaint: presentComplaint(complaint),
     });
   } catch (error) {
     console.error("Update complaint status error:", error);

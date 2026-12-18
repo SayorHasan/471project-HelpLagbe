@@ -1,46 +1,44 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
- 
-import Home from "./pages/Home";
-import Login from "./pages/Login";
-import Register from "./pages/Register";
-import VerifyEmail from "./pages/VerifyEmail";
-import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
- 
 import ProtectedRoute from "./layouts/ProtectedRoute";
- 
-import CustomerDashboard from "./pages/customer/Dashboard";
-import ProviderDashboard from "./pages/provider/Dashboard";
-import AdminDashboard from "./pages/admin/Dashboard";
 import DashboardLayout from "./layouts/DashboardLayout";
-import Providers from "./pages/admin/Providers";
-import Schedule from "./pages/provider/Schedule";
-import CreateRequest from "./pages/customer/CreateRequest";
-import RequestQuotations from "./pages/customer/RequestQuotations";
-import MyBookings from "./pages/customer/MyBookings";
-import ProviderBookings from "./pages/provider/Bookings";
-import FindRequests from "./pages/provider/FindRequests";
-import ProviderQuotations from "./pages/provider/Quotations";
-import MyRequests from "./pages/customer/MyRequests";
-import CustomerProfile from "./pages/customer/Profile";
-import ProviderProfile from "./pages/provider/Profile";
-import BookingDetails from "./pages/booking/BookingDetails";
-import BookingPayment from "./pages/booking/BookingPayment";
-import FindProfessionals from "./pages/customer/FindProfessionals";
-import ProfessionalProfile from "./pages/ProfessionalProfile";
-import Workspace from "./pages/booking/Workspace";
-import ServiceHistory from "./pages/history/ServiceHistory";
-import MyComplaints from "./pages/complaints/MyComplaints";
-import AdminComplaints from "./pages/admin/Complaints";
-import AdminQueues from "./pages/admin/Queues";
-import ReviewInsights from "./pages/provider/ReviewInsights";
-import MessageCenter from "./pages/messages/MessageCenter";
 import EarlyStartPrompt from "./components/common/EarlyStartPrompt";
 import PaymentDuePrompt from "./components/common/PaymentDuePrompt";
 import LiveBidPopup from "./components/common/LiveBidPopup";
- 
- 
+
+const Home = lazy(() => import("./pages/Home"));
+const Login = lazy(() => import("./pages/Login"));
+const Register = lazy(() => import("./pages/Register"));
+const VerifyEmail = lazy(() => import("./pages/VerifyEmail"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const CustomerDashboard = lazy(() => import("./pages/customer/Dashboard"));
+const ProviderDashboard = lazy(() => import("./pages/provider/Dashboard"));
+const AdminDashboard = lazy(() => import("./pages/admin/Dashboard"));
+const Providers = lazy(() => import("./pages/admin/Providers"));
+const Schedule = lazy(() => import("./pages/provider/Schedule"));
+const CreateRequest = lazy(() => import("./pages/customer/CreateRequest"));
+const RequestQuotations = lazy(() => import("./pages/customer/RequestQuotations"));
+const MyBookings = lazy(() => import("./pages/customer/MyBookings"));
+const ProviderBookings = lazy(() => import("./pages/provider/Bookings"));
+const FindRequests = lazy(() => import("./pages/provider/FindRequests"));
+const ProviderQuotations = lazy(() => import("./pages/provider/Quotations"));
+const MyRequests = lazy(() => import("./pages/customer/MyRequests"));
+const CustomerProfile = lazy(() => import("./pages/customer/Profile"));
+const ProviderProfile = lazy(() => import("./pages/provider/Profile"));
+const BookingDetails = lazy(() => import("./pages/booking/BookingDetails"));
+const BookingPayment = lazy(() => import("./pages/booking/BookingPayment"));
+const FindProfessionals = lazy(() => import("./pages/customer/FindProfessionals"));
+const ProfessionalProfile = lazy(() => import("./pages/ProfessionalProfile"));
+const Workspace = lazy(() => import("./pages/booking/Workspace"));
+const ServiceHistory = lazy(() => import("./pages/history/ServiceHistory"));
+const MyComplaints = lazy(() => import("./pages/complaints/MyComplaints"));
+const AdminComplaints = lazy(() => import("./pages/admin/Complaints"));
+const AdminQueues = lazy(() => import("./pages/admin/Queues"));
+const AdminAuditLogs = lazy(() => import("./pages/admin/AuditLogs"));
+const ReviewInsights = lazy(() => import("./pages/provider/ReviewInsights"));
+const MessageCenter = lazy(() => import("./pages/messages/MessageCenter"));
+
 function NotFound() {
   return <h1>404 — Page Not Found</h1>;
 }
@@ -73,6 +71,7 @@ function App() {
   return (
     <BrowserRouter>
       <RouteScrollManager />
+      <Suspense fallback={<div className="route-loading" role="status">Loading page…</div>}>
       <Routes>
         {/* Public routes */}
         <Route path="/" element={<Home />} />
@@ -207,11 +206,13 @@ function App() {
             <Route path="/admin/users" element={<AdminQueues />} />
             <Route path="/admin/bookings" element={<AdminQueues />} />
             <Route path="/admin/complaints" element={<AdminComplaints />} />
+            <Route path="/admin/audit-logs" element={<AdminAuditLogs />} />
           </Route>
         </Route>
  
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </Suspense>
       <EarlyStartPrompt />
       <PaymentDuePrompt />
       <LiveBidPopup />
