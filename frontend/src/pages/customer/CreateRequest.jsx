@@ -66,6 +66,7 @@ function CreateRequest() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [imageError, setImageError] = useState("");
+  const [hasOffers, setHasOffers] = useState(false);
   const [referenceFiles, setReferenceFiles] = useState([]);
   const [draggingImages, setDraggingImages] = useState(false);
   const imageInputRef = useRef(null);
@@ -108,6 +109,7 @@ function CreateRequest() {
           referenceImages: request.referenceImages || [],
         });
         setReferenceFiles([]);
+        setHasOffers(request.quotationCount > 0);
         if (savedDateHasPassed) {
           setError(
             "The preferred date of this request has already passed. Please choose a new date and time before saving."
@@ -295,6 +297,26 @@ function CreateRequest() {
             {error && (
               <div className="request-form-error" role="alert" ref={errorRef}>
                 {error}
+              </div>
+            )}
+            {isEditing && hasOffers && (
+              <div
+                className="request-form-notice"
+                style={{
+                  marginBottom: "16px",
+                  padding: "12px 14px",
+                  border: "1px solid #fcd34d",
+                  borderRadius: "10px",
+                  background: "#fffbeb",
+                  color: "#92400e",
+                  fontSize: "13px",
+                }}
+              >
+                Professionals have already sent offers for this request. If you
+                change the date, duration, location, category, description or
+                budget, those offers will be removed, the professionals will be
+                notified, and they can send new offers. Changing only the title or
+                photos keeps the offers.
               </div>
             )}
  
