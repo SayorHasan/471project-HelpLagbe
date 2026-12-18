@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { toMinorUnits, assertMatchingSession, isVerifiedPaid } from "../src/services/stripeCheckoutService.js";
+import Stripe from "stripe";
+import {
+  assertMatchingSession,
+  constructStripeWebhookEvent,
+  isVerifiedPaid,
+  toMinorUnits,
+} from "../src/services/stripeCheckoutService.js";
 
 const booking = { _id: "booking123", agreedPrice: 500, stripeCheckoutSessionId: "cs_test_123" };
 const session = {
@@ -26,5 +32,43 @@ test("rejects wrong booking, amount, currency and live sessions", () => {
     { livemode: true }, { id: "cs_test_other" }, { metadata: {} },
   ]) {
     assert.throws(() => assertMatchingSession({ ...session, ...change }, booking));
+  }
+});
+
+test("constructs Stripe webhook events only with a valid signature", () => {
+  const previousKey = process.env.STRIPE_SECRET_KEY;
+  const previousWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  process.env.STRIPE_SECRET_KEY = "sk_test_webhook";
+  process.env.STRIPE_WEBHOOK_SECRET = "whsec_webhook";
+
+  try {
+    const payload = JSON.stringify({
+      id: "evt_test_123",
+      object: "event",
+      type: "checkout.session.completed",
+      data: { object: session },
+    });
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    const signature = stripe.webhooks.generateTestHeaderString({
+      payload,
+      secret: process.env.STRIPE_WEBHOOK_SECRET,
+    });
+    const event = constructStripeWebhookEvent(
+      Buffer.from(payload),
+      signature
+    );
+
+    assert.equal(event.id, "evt_test_123");
+    assert.throws(() =>
+      constructStripeWebhookEvent(Buffer.from(payload), "invalid-signature")
+    );
+  } finally {
+    if (previousKey === undefined) delete process.env.STRIPE_SECRET_KEY;
+    else process.env.STRIPE_SECRET_KEY = previousKey;
+    if (previousWebhookSecret === undefined) {
+      delete process.env.STRIPE_WEBHOOK_SECRET;
+    } else {
+      process.env.STRIPE_WEBHOOK_SECRET = previousWebhookSecret;
+    }
   }
 });

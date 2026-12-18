@@ -23,6 +23,7 @@ import {
 import { sendEmailToUsersSafely } from "../utils/emailNotifications.js";
 import { buildEmailHtml } from "../utils/emailTemplates.js";
 import { filterAvailableProviders } from "../utils/providerAvailability.js";
+import { writeActiveRequestWithQuotationLock } from "../utils/requestWriteLock.js";
 
 const requiredFieldsMessage =
   "Service category, location, preferred date and time, and job description are required.";
@@ -595,17 +596,6 @@ export const updateServiceRequest = async (req, res) => {
     }
 
     const changedCoreFields = getChangedCoreFields(serviceRequest, data);
-    const submittedQuotations = changedCoreFields.length > 0
-      ? await Quotation.find({
-          request: serviceRequest._id,
-        }).select("_id provider status").lean()
-      : [];
-    const outdatedQuotations = submittedQuotations.filter(
-      (quotation) =>
-        ["pending", "counter_declined", "terms_updated"].includes(
-          quotation.status
-        )
-    );
 
     if (data.estimatedDurationMinutes !== undefined) {
       const duration = Number(data.estimatedDurationMinutes);
@@ -643,24 +633,39 @@ export const updateServiceRequest = async (req, res) => {
     if (Object.keys(unsetFields).length > 0) update.$unset = unsetFields;
     let updatedRequest;
     let updateNotificationData = null;
+    let outdatedQuotations = [];
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
-        updatedRequest = await ServiceRequest.findOneAndUpdate(
-          {
+        updatedRequest = await writeActiveRequestWithQuotationLock({
+          model: ServiceRequest,
+          filter: {
             _id: serviceRequest._id,
             customer: req.user._id,
-            status: "active",
           },
           update,
-          { returnDocument: "after", runValidators: true, session }
-        );
+          session,
+        });
         if (!updatedRequest) {
           const error = new Error(
             "This service request is no longer active and cannot be edited."
           );
           error.statusCode = 400;
           throw error;
+        }
+
+        if (changedCoreFields.length > 0) {
+          const submittedQuotations = await Quotation.find({
+            request: updatedRequest._id,
+          })
+            .select("_id provider status")
+            .session(session)
+            .lean();
+          outdatedQuotations = submittedQuotations.filter((quotation) =>
+            ["pending", "counter_declined", "terms_updated"].includes(
+              quotation.status
+            )
+          );
         }
 
         if (outdatedQuotations.length > 0) {
@@ -794,50 +799,56 @@ export const cancelServiceRequest = async (req, res) => {
       });
     }
 
-    let priorHistory = serviceRequest.statusHistory || [];
-    if (!priorHistory.length) {
-      priorHistory = [
-        {
-          status: "requested",
-          changedAt: serviceRequest.createdAt || changedAt,
-          changedBy: serviceRequest.customer,
-        },
-      ];
-      const firstQuotation = await Quotation.findOne({
-        request: serviceRequest._id,
-      })
-        .sort({ createdAt: 1 })
-        .select("createdAt provider");
-      if (firstQuotation) {
-        priorHistory.push({
-          status: "quotation-received",
-          changedAt: firstQuotation.createdAt,
-          changedBy: firstQuotation.provider,
-        });
-      }
-    }
-
-    const submittedQuotations = await Quotation.find({
-      request: serviceRequest._id,
-    })
-      .select("_id provider")
-      .lean();
-    const quotationProviders = [
-      ...new Set(
-        submittedQuotations.map((quotation) => quotation.provider.toString())
-      ),
-    ];
     session = await mongoose.startSession();
     let cancelledRequest;
     let providerNotifications = [];
+    let quotationProviders = [];
     await session.withTransaction(async () => {
-      cancelledRequest = await ServiceRequest.findOneAndUpdate(
-        {
+      const currentRequest = await ServiceRequest.findOne({
+        _id: serviceRequest._id,
+        customer: req.user._id,
+        status: "active",
+        progressStatus: { $nin: ["completed", "cancelled"] },
+      }).session(session);
+      if (!currentRequest) {
+        const error = new Error(
+          "This service request is no longer active and cannot be cancelled."
+        );
+        error.statusCode = 409;
+        throw error;
+      }
+
+      let priorHistory = currentRequest.statusHistory || [];
+      if (!priorHistory.length) {
+        priorHistory = [
+          {
+            status: "requested",
+            changedAt: currentRequest.createdAt || changedAt,
+            changedBy: currentRequest.customer,
+          },
+        ];
+        const firstQuotation = await Quotation.findOne({
+          request: currentRequest._id,
+        })
+          .sort({ createdAt: 1 })
+          .select("createdAt provider")
+          .session(session);
+        if (firstQuotation) {
+          priorHistory.push({
+            status: "quotation-received",
+            changedAt: firstQuotation.createdAt,
+            changedBy: firstQuotation.provider,
+          });
+        }
+      }
+
+      cancelledRequest = await writeActiveRequestWithQuotationLock({
+        model: ServiceRequest,
+        filter: {
           _id: serviceRequest._id,
           customer: req.user._id,
-          status: "active",
         },
-        {
+        update: {
           $set: {
             status: "cancelled",
             progressStatus: "cancelled",
@@ -854,8 +865,8 @@ export const cancelServiceRequest = async (req, res) => {
             ],
           },
         },
-        { returnDocument: "after", runValidators: true, session }
-      );
+        session,
+      });
       if (!cancelledRequest) {
         const error = new Error(
           "This service request is no longer active and cannot be cancelled."
@@ -864,8 +875,20 @@ export const cancelServiceRequest = async (req, res) => {
         throw error;
       }
 
+      const submittedQuotations = await Quotation.find({
+        request: cancelledRequest._id,
+      })
+        .select("_id provider")
+        .session(session)
+        .lean();
+      quotationProviders = [
+        ...new Set(
+          submittedQuotations.map((quotation) => quotation.provider.toString())
+        ),
+      ];
+
       await Quotation.updateMany(
-        { request: serviceRequest._id, status: "pending" },
+        { request: cancelledRequest._id, status: "pending" },
         {
           $set: {
             status: "cancelled",
@@ -876,7 +899,7 @@ export const cancelServiceRequest = async (req, res) => {
         { session }
       );
       await Quotation.updateMany(
-        { request: serviceRequest._id, status: { $ne: "pending" } },
+        { request: cancelledRequest._id, status: { $ne: "pending" } },
         {
           $set: {
             status: "closed",

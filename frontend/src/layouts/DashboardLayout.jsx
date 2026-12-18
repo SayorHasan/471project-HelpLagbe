@@ -114,7 +114,6 @@ function DashboardLayout() {
   const [notifications, setNotifications] = useState([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationError, setNotificationError] = useState("");
-  const [unreadQuotationCount, setUnreadQuotationCount] = useState(0);
   const [quotationToast, setQuotationToast] = useState(null);
 
   const menuItems = navigation[user.role] || [];
@@ -124,6 +123,11 @@ function DashboardLayout() {
   const pageTitle = activeMenuItem?.label || "Workspace";
   const userInitial = user.name?.trim().charAt(0).toUpperCase() || "?";
   const unreadCount = notifications.filter((notification) => !notification.read).length;
+  const unreadQuotationCount = notifications.filter(
+    (notification) =>
+      !notification.read &&
+      ["quotation-received", "quotation-revised"].includes(notification.type)
+  ).length;
   const isViewingCustomerRequests =
     location.pathname === "/customer/requests" ||
     /^\/customer\/requests\/[^/]+\/quotations\/?$/.test(location.pathname);
@@ -229,29 +233,10 @@ function DashboardLayout() {
           payload.action,
           payload.eventAt || "",
         ].join(":");
-        const notification = normalizeNotification(
-          {
-            ...payload,
-            id: eventId,
-            title: "Someone is interested in your work",
-            message: "A provider sent you a new quotation.",
-            createdAt: payload.eventAt || Date.now(),
-            path: `/customer/requests/${payload.requestId}/quotations`,
-            actionLabel: "Review quotation",
-          },
-          "New quotation received"
-        );
-        notification.id = eventId;
-        notification.persistent = false;
-        setNotifications((current) => [
-          notification,
-          ...current.filter((item) => item.id !== eventId),
-        ]);
-        if (!isViewingCustomerRequests) {
-          setUnreadQuotationCount((count) => count + 1);
-        }
-        setNotificationsOpen(true);
-        setQuotationToast({ id: eventId });
+        setQuotationToast({
+          id: eventId,
+          requestId: payload.requestId,
+        });
         return;
       }
 
@@ -511,11 +496,6 @@ function DashboardLayout() {
                 className={({ isActive }) =>
                   `sidebar-link ${isActive ? "active" : ""}`
                 }
-                onClick={() => {
-                  if (item.path === "/customer/requests" || isViewingCustomerRequests) {
-                    setUnreadQuotationCount(0);
-                  }
-                }}
               >
                 <Icon size={19} aria-hidden="true" />
                 <span>{item.label}</span>
@@ -670,12 +650,13 @@ function DashboardLayout() {
             type="button"
             className="quotation-live-toast-action"
             onClick={() => {
-              setUnreadQuotationCount(0);
               setQuotationToast(null);
-              navigate("/customer/requests");
+              navigate(
+                `/customer/requests/${quotationToast.requestId}/quotations`
+              );
             }}
           >
-            View requests
+            Review quotation
           </button>
           <button
             type="button"

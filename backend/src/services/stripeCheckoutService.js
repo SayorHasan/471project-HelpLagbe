@@ -1,6 +1,10 @@
 // Stripe-hosted Checkout: test keys only, no card data touches HelpLagbe.
+import Stripe from "stripe";
+
 const STRIPE_API = "https://api.stripe.com/v1";
 export const CURRENCY = "bdt";
+let stripeClient;
+let stripeClientKey;
 
 export function toMinorUnits(amount) {
   const value = Number(amount);
@@ -17,6 +21,21 @@ export function testKey() {
     throw new Error("Configure STRIPE_SECRET_KEY with a Stripe sandbox secret key.");
   }
   return key;
+}
+
+export function constructStripeWebhookEvent(payload, signature) {
+  const secret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+  if (!secret) {
+    throw new Error("Configure STRIPE_WEBHOOK_SECRET to enable Stripe webhooks.");
+  }
+
+  const key = testKey();
+  if (!stripeClient || stripeClientKey !== key) {
+    stripeClient = new Stripe(key);
+    stripeClientKey = key;
+  }
+
+  return stripeClient.webhooks.constructEvent(payload, signature, secret);
 }
 
 async function stripeRequest(path, { method = "GET", form, idempotencyKey } = {}) {

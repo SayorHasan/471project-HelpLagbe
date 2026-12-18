@@ -24,6 +24,7 @@ import {
   createNotifications,
   emitProviderNotifications,
 } from "../utils/providerNotifications.js";
+import { writeActiveRequestWithQuotationLock } from "../utils/requestWriteLock.js";
 import { sendEmailToUsersSafely } from "../utils/emailNotifications.js";
 import { buildEmailHtml } from "../utils/emailTemplates.js";
 
@@ -86,6 +87,7 @@ export const createQuotation = async (req, res) => {
 
     const session = await mongoose.startSession();
     let quotation;
+    let quotationNotifications = [];
     try {
       await session.withTransaction(async () => {
         const currentRequest = await ServiceRequest.findOne({
@@ -106,6 +108,25 @@ export const createQuotation = async (req, res) => {
           error.statusCode = 403;
           throw error;
         }
+        const requestLock = await writeActiveRequestWithQuotationLock({
+          model: ServiceRequest,
+          filter: {
+            _id: currentRequest._id,
+            progressStatus: { $nin: ["completed", "cancelled"] },
+            preferredStart: { $gt: new Date() },
+            ...providerRequestVisibility(req.user._id),
+          },
+          update: {},
+          session,
+        });
+        if (!requestLock) {
+          const error = new Error(
+            "The service request changed before the quotation could be submitted."
+          );
+          error.statusCode = 409;
+          throw error;
+        }
+
         const requestProgress =
           currentRequest.progressStatus || "requested";
         const requestHistory = currentRequest.statusHistory?.length
@@ -139,6 +160,24 @@ export const createQuotation = async (req, res) => {
           { session }
         );
         quotation = createdQuotation;
+        quotationNotifications = await createNotifications({
+          entries: [
+            {
+              recipientId: currentRequest.customer,
+              quotationId: createdQuotation._id,
+              targetPath:
+                `/customer/requests/${currentRequest._id}/quotations`,
+              message:
+                `${req.user.name || "A provider"} submitted a quotation of ৳${price}.`,
+            },
+          ],
+          type: "quotation-received",
+          title: "New quotation received",
+          message: "A provider submitted a quotation for your request.",
+          requestId: currentRequest._id,
+          session,
+          emit: false,
+        });
 
         if (requestProgress === "requested") {
           const changedAt = new Date();
@@ -195,6 +234,7 @@ export const createQuotation = async (req, res) => {
       await session.endSession();
     }
 
+    emitProviderNotifications(quotationNotifications);
     emitToUsers(
       [serviceRequest.customer, req.user._id],
       "quotation:updated",

@@ -1,8 +1,16 @@
 import express from "express";
 import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
-import { createPaymentCheckout, refreshPayment, requestCashPayment, confirmCashPayment, getPaymentNotices } from "../controllers/paymentController.js";
+import {
+  confirmCashPayment,
+  createPaymentCheckout,
+  getPaymentNotices,
+  refreshPayment,
+  requestCashPayment,
+  stripeWebhook,
+} from "../controllers/paymentController.js";
 
 const router = express.Router();
+router.post("/webhook", stripeWebhook);
 router.use(protect);
 
 router.get("/notices", authorizeRoles("customer", "provider"), getPaymentNotices);

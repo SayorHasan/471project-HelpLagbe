@@ -34,7 +34,14 @@ app.use(
   })
 );
 
-app.use(express.json({ limit: "8mb" }));
+app.use(express.json({
+  limit: "8mb",
+  verify: (req, _res, buffer) => {
+    if (req.originalUrl.split("?")[0] === "/api/payments/webhook") {
+      req.rawBody = Buffer.from(buffer);
+    }
+  },
+}));
 
 for (const folder of ["profile", "requests", "evidence"]) {
   app.use(

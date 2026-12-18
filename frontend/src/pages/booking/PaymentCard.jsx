@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Receipt, CreditCard, Banknote } from "lucide-react";
 import { Link } from "react-router-dom";
 import { startCheckout, refreshPayment, requestCashPayment, confirmCashPayment } from "../../services/paymentService";
@@ -13,6 +13,11 @@ export default function PaymentCard({ booking, isCustomer, isProvider, onPayment
   const method = booking.paymentMethod ||
     (status !== "unpaid" && (booking.stripeCheckoutSessionId || booking.stripePaymentAttemptId || booking.stripePaymentIntentId) ? "card" : null);
   const cashPending = method === "cash" && status === "pending";
+  const sessionId =
+    booking.stripeCheckoutSessionId ||
+    booking.stripePaymentAttemptId ||
+    bookingId;
+  const autoVerifiedSession = useRef(null);
 
   const verify = useCallback(async () => {
     setLoading(true);
@@ -29,8 +34,21 @@ export default function PaymentCard({ booking, isCustomer, isProvider, onPayment
 
   // The browser's success URL never marks the booking paid by itself.
   useEffect(() => {
-    if (status === "pending" && !cashPending && (isCustomer || isProvider)) verify();
-  }, [status, cashPending, isCustomer, isProvider, verify]);
+    if (
+      status !== "pending" ||
+      cashPending ||
+      (!isCustomer && !isProvider) ||
+      autoVerifiedSession.current === sessionId
+    ) {
+      return undefined;
+    }
+
+    autoVerifiedSession.current = sessionId;
+    const timeout = setTimeout(() => {
+      void verify();
+    }, 0);
+    return () => clearTimeout(timeout);
+  }, [status, cashPending, isCustomer, isProvider, sessionId, verify]);
 
   const runAction = async (action, fallback) => {
     setLoading(true);
