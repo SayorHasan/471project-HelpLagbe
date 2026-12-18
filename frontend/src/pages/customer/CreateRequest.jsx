@@ -25,6 +25,7 @@ import {
 } from "../../services/serviceCatalog";
 import { SERVICE_AREAS } from "../../constants/serviceOptions";
 import { getImageLink } from "../../services/profileService";
+import { getProfessional } from "../../services/professionalService";
 import "./create-request.css";
  
 const getMinDateTime = () => {
@@ -58,11 +59,15 @@ function CreateRequest() {
   const { requestId } = useParams();
   const isEditing = Boolean(requestId);
   const [searchParams] = useSearchParams();
+  const targetId = isEditing ? "" : searchParams.get("provider") || "";
+  const suggestedCategory = searchParams.get("category") || "";
+  const suggestedArea = searchParams.get("area") || "";
+  const [directProvider, setDirectProvider] = useState(null);
   const selectedService = customerServices.find(
     (service) => service.id === searchParams.get("service")
   );
   const [formData, setFormData] = useState(() => emptyForm(selectedService));
-  const [loading, setLoading] = useState(isEditing);
+  const [loading, setLoading] = useState(isEditing || Boolean(targetId));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [imageError, setImageError] = useState("");
@@ -78,6 +83,33 @@ function CreateRequest() {
     }
   }, [error]);
  
+  useEffect(() => {
+    if (!targetId) return undefined;
+    let active = true;
+    getProfessional(targetId)
+      .then(({ professional }) => {
+        if (!active) return;
+        setDirectProvider(professional);
+        setFormData((previous) => ({
+          ...previous,
+          category: professional.serviceCategories?.includes(suggestedCategory)
+            ? suggestedCategory : professional.serviceCategories?.length === 1
+              ? professional.serviceCategories[0] : "",
+          area: professional.serviceAreas?.includes(suggestedArea)
+            ? suggestedArea : professional.serviceAreas?.length === 1
+              ? professional.serviceAreas[0] : "",
+        }));
+      })
+      .catch((loadError) => {
+        if (active) {
+          setDirectProvider(null);
+          setError(loadError.response?.data?.message || "Selected professional is unavailable. Return to search.");
+        }
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [targetId, suggestedCategory, suggestedArea]);
+
   useEffect(() => {
     if (!requestId) return undefined;
     let active = true;
@@ -108,6 +140,7 @@ function CreateRequest() {
           budget: request.budget == null ? "" : String(request.budget),
           referenceImages: request.referenceImages || [],
         });
+        setDirectProvider(request.targetProvider || null);
         setReferenceFiles([]);
         setHasOffers(request.quotationCount > 0);
         if (savedDateHasPassed) {
@@ -185,6 +218,10 @@ function CreateRequest() {
  
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (targetId && directProvider?._id !== targetId) {
+      setError("Selected professional is unavailable. Return to search.");
+      return;
+    }
     if (
       !formData.category.trim() ||
       !formData.address.trim() ||
@@ -231,6 +268,7 @@ function CreateRequest() {
       if (isEditing) {
         await updateServiceRequest(requestId, requestData);
       } else {
+        if (targetId) requestData.targetProvider = targetId;
         await createServiceRequest(requestData);
       }
       navigate("/customer/requests");
@@ -269,6 +307,15 @@ function CreateRequest() {
     return <div className="customer-empty-state">Loading service request...</div>;
   }
  
+  const selectedProvider = isEditing ? directProvider : targetId ? directProvider : null;
+  const categoryOptions = selectedProvider
+    ? serviceRequestCategories.filter((category) => selectedProvider.serviceCategories?.includes(category))
+    : serviceRequestCategories;
+  const areaOptions = selectedProvider
+    ? SERVICE_AREAS.filter((area) => selectedProvider.serviceAreas?.includes(area))
+    : SERVICE_AREAS;
+  const directUnavailable = Boolean(targetId && selectedProvider?._id !== targetId);
+
   return (
     <div className="create-request-page">
       <div className="create-request-topbar">
@@ -287,13 +334,19 @@ function CreateRequest() {
           <div className="request-form-heading">
             <div>
               <span className="request-form-eyebrow">REQUEST DETAILS</span>
-              <h2>{isEditing ? "Edit your request" : "Create your request"}</h2>
+              <h2>{isEditing ? "Edit your request" : selectedProvider ? "Request a professional" : "Create your request"}</h2>
               <p>Category, location, date and description are required.</p>
             </div>
             <div className="request-form-heading-icon"><ClipboardList size={25} /></div>
           </div>
  
           <form className="create-request-form" onSubmit={handleSubmit}>
+            {selectedProvider && (
+              <div className="request-target-note">
+                <strong>Direct request to {selectedProvider.name}</strong>
+                <span>Only this professional can see this request and send a quotation.</span>
+              </div>
+            )}
             {error && (
               <div className="request-form-error" role="alert" ref={errorRef}>
                 {error}
@@ -346,7 +399,7 @@ function CreateRequest() {
                   role="group"
                   aria-labelledby="category-label"
                 >
-                  {serviceRequestCategories.map((category) => (
+                  {categoryOptions.map((category) => (
                     <button
                       type="button"
                       key={category}
@@ -419,7 +472,7 @@ function CreateRequest() {
                   required
                 >
                   <option value="">Select your area</option>
-                  {SERVICE_AREAS.map((area) => (
+                  {areaOptions.map((area) => (
                     <option value={area} key={area}>{area}</option>
                   ))}
                 </select>
@@ -611,7 +664,7 @@ function CreateRequest() {
             <div className="request-form-submit-area">
               <div className="request-submit-note">
                 <ShieldCheck size={18} />
-                <span>Your request will be shared with approved professionals.</span>
+                <span>{directUnavailable ? "Choose an available professional to send this request." : selectedProvider ? "Your request will only be sent to the selected professional." : "Your request will be shared with approved professionals."}</span>
               </div>
               <div className="request-submit-actions">
                 {isEditing && (
@@ -624,7 +677,7 @@ function CreateRequest() {
                     Cancel request
                   </button>
                 )}
-                <button type="submit" className="request-submit-button" disabled={saving}>
+                <button type="submit" className="request-submit-button" disabled={saving || directUnavailable}>
                   {saving ? "Saving request..." : isEditing ? "Save Changes" : "Submit Request"}
                   {!saving && <Send size={17} />}
                 </button>

@@ -1,5 +1,10 @@
+<<<<<<< HEAD
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+=======
+import { useContext, useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+>>>>>>> main
 import {
   Bell,
   BriefcaseBusiness,
@@ -22,11 +27,16 @@ import {
 
 import { useAuth } from "../context/useAuth";
 import RealtimeContext from "../context/RealtimeContext";
+<<<<<<< HEAD
 import {
   getProviderNotifications,
   markAllProviderNotificationsRead,
   markProviderNotificationRead,
 } from "../services/notificationService";
+=======
+import { getNotificationAction } from "../utils/notificationActions";
+import { getPaymentNotices } from "../services/paymentService";
+>>>>>>> main
 import "./dashboard.css";
 
 const navigation = {
@@ -68,6 +78,7 @@ const realtimeNotificationEvents = [
   { event: "new_job_available", title: "New job available", popup: true },
 ];
 
+<<<<<<< HEAD
 const normalizeNotification = (notification, fallbackTitle) => ({
   ...notification,
   id: notification?._id?.toString() || `${Date.now()}-${Math.random()}`,
@@ -77,12 +88,38 @@ const normalizeNotification = (notification, fallbackTitle) => ({
   read: Boolean(notification?.readAt || notification?.read),
   createdAt: new Date(notification?.createdAt || Date.now()),
 });
+=======
+const paymentNoticeId = (notice) =>
+  `payment:${notice.bookingId}:${notice.paymentAction}:${new Date(notice.createdAt).getTime()}`;
+
+function readPaymentNoticeIds(key) {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(key) || "[]");
+    return new Set(Array.isArray(value) ? value : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function markPaymentNoticesRead(key, notifications) {
+  try {
+    const ids = readPaymentNoticeIds(key);
+    for (const notification of notifications) {
+      if (notification.id.startsWith("payment:")) ids.add(notification.id);
+    }
+    sessionStorage.setItem(key, JSON.stringify([...ids].slice(-100)));
+  } catch {
+    // Browser storage is optional; in-memory notifications still work.
+  }
+}
+>>>>>>> main
 
 function DashboardLayout() {
   const { user, logout } = useAuth();
   const socket = useContext(RealtimeContext);
   const navigate = useNavigate();
   const location = useLocation();
+  const noticeStorageKey = `helplagbe:payment-notices:${user.id || user._id}`;
   const notificationPanelRef = useRef(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -106,6 +143,40 @@ function DashboardLayout() {
     : unreadQuotationCount;
 
   useEffect(() => {
+    if (!["customer", "provider"].includes(user.role)) return undefined;
+    let active = true;
+    const restoreNotices = async () => {
+      try {
+        const notices = await getPaymentNotices();
+        if (!active) return;
+        const seen = readPaymentNoticeIds(noticeStorageKey);
+        const restored = notices.flatMap((notice) => {
+          const action = getNotificationAction("booking:updated", notice, user.role);
+          const id = paymentNoticeId(notice);
+          return action ? [{
+            id,
+            title: action.title,
+            path: action.path,
+            actionLabel: action.actionLabel,
+            createdAt: new Date(notice.createdAt),
+            read: seen.has(id),
+          }] : [];
+        });
+        setNotifications((current) => {
+          const existing = new Set(current.map((item) => item.id));
+          return [...current, ...restored.filter((item) => !existing.has(item.id))]
+            .sort((a, b) => b.createdAt - a.createdAt).slice(0, 8);
+        });
+      } catch {
+        // Live notifications still work if the saved notices cannot be loaded.
+      }
+    };
+    restoreNotices();
+    socket?.on("connect", restoreNotices);
+    return () => { active = false; socket?.off("connect", restoreNotices); };
+  }, [socket, user.role, noticeStorageKey]);
+
+  useEffect(() => {
     if (!socket) return undefined;
 
     const listeners = realtimeNotificationEvents.map(({ event, title, popup }) => {
@@ -117,6 +188,7 @@ function DashboardLayout() {
           payload?.action === "created" &&
           user.role === "customer";
 
+<<<<<<< HEAD
         if (popup) setNotificationsOpen(true);
 
         const notification = normalizeNotification(
@@ -138,6 +210,29 @@ function DashboardLayout() {
               second.createdAt.getTime() - first.createdAt.getTime()
           )
         );
+=======
+        const action = getNotificationAction(event, payload, user.role);
+        const notificationTitle = action?.title || (isNewCustomerQuotation
+          ? "Someone is interested in your work"
+          : payload?.message || title);
+
+        if (popup || action?.popup) setNotificationsOpen(true);
+
+        const notificationId = payload?.paymentAction && action
+          ? paymentNoticeId(payload)
+          : `${Date.now()}-${Math.random()}`;
+        setNotifications((current) => [
+          {
+            id: notificationId,
+            title: notificationTitle,
+            path: action?.path,
+            actionLabel: action?.actionLabel,
+            createdAt: new Date(),
+            read: false,
+          },
+          ...current.filter((item) => item.id !== notificationId),
+        ].slice(0, 8));
+>>>>>>> main
 
         if (isNewCustomerQuotation) {
           if (!isViewingCustomerRequests) {
@@ -247,9 +342,11 @@ function DashboardLayout() {
   };
 
   const toggleNotifications = () => {
+    markPaymentNoticesRead(noticeStorageKey, notifications);
     setNotificationsOpen((isOpen) => !isOpen);
   };
 
+<<<<<<< HEAD
   const handleNotificationClick = async (notification) => {
     let readAt = notification.readAt;
     if (notification.persistent && !notification.read) {
@@ -296,6 +393,11 @@ function DashboardLayout() {
 
     setNotifications([]);
     setNotificationError("");
+=======
+  const clearNotifications = () => {
+    markPaymentNoticesRead(noticeStorageKey, notifications);
+    setNotifications([]);
+>>>>>>> main
   };
 
   return (
@@ -419,6 +521,7 @@ function DashboardLayout() {
                   {notifications.length ? (
                     <>
                       <ul className="notification-list">
+<<<<<<< HEAD
                         {notifications.map((notification) => (
                           <li
                             key={notification.id}
@@ -431,24 +534,54 @@ function DashboardLayout() {
                                 handleNotificationClick(notification)
                               }
                             >
+=======
+                        {notifications.map((notification) => {
+                          const content = (
+                            <>
+>>>>>>> main
                               <span className="notification-item-icon">
                                 <Bell size={16} aria-hidden="true" />
                               </span>
                               <span className="notification-item-copy">
                                 <strong>{notification.title}</strong>
+<<<<<<< HEAD
                                 {notification.message && (
                                   <span>{notification.message}</span>
                                 )}
+=======
+>>>>>>> main
                                 <time>
                                   {notification.createdAt.toLocaleTimeString([], {
                                     hour: "numeric",
                                     minute: "2-digit",
                                   })}
                                 </time>
+<<<<<<< HEAD
                               </span>
                             </button>
                           </li>
                         ))}
+=======
+                                {notification.actionLabel && <span className="notification-action-label">{notification.actionLabel}</span>}
+                              </span>
+                            </>
+                          );
+                          return (
+                            <li key={notification.id} className="notification-item">
+                              {notification.path ? (
+                                <Link className="notification-item-link" to={notification.path}
+                                  onClick={() => {
+                                    setNotificationsOpen(false);
+                                    markPaymentNoticesRead(noticeStorageKey, [notification]);
+                                    setNotifications((current) => current.map((item) =>
+                                      item.id === notification.id ? { ...item, read: true } : item));
+                                  }}
+                                >{content}</Link>
+                              ) : content}
+                            </li>
+                          );
+                        })}
+>>>>>>> main
                       </ul>
                       <button
                         type="button"

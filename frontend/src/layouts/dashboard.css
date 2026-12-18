@@ -7783,3 +7783,17 @@
   .dashboard-heading h1 { font-size: 17px; }
   .notification-popover { position: fixed; top: 64px; right: 12px; }
 }
+
+.notification-item-link {
+  display: flex;
+  width: 100%;
+  gap: 11px;
+  align-items: flex-start;
+  text-decoration: none;
+  border-radius: 8px;
+  color: inherit;
+}
+.notification-item-link:hover, .notification-item-link:focus-visible {
+  background: #fff1f2;
+}
+.notification-action-label { color: var(--accent-primary); font-weight: 700; font-size: 11px; }

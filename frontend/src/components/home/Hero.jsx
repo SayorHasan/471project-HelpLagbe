@@ -1,29 +1,15 @@
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   ArrowUpRight,
   Check,
   MapPin,
   Search,
   Sparkles,
-  Wrench,
   Zap,
 } from "lucide-react";
 import { SERVICE_AREAS } from "../../constants/serviceOptions";
-import {
-  customerServices,
-  serviceRequestCategories,
-} from "../../services/serviceCatalog";
-
-const searchableServices = serviceRequestCategories.map((category) => {
-  const service = customerServices.find((item) => item.category === category);
-  return service || {
-    id: category.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-    name: category,
-    description: "Find a verified local professional",
-    icon: Wrench,
-  };
-});
+import ProfessionalKeywordInput from "../common/ProfessionalKeywordInput";
 
 function Hero({
   area,
@@ -34,25 +20,12 @@ function Hero({
   onSearch,
 }) {
   const [serviceQuery, setServiceQuery] = useState("");
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
-  const suggestions = useMemo(() => {
-    const query = serviceQuery.trim().toLowerCase();
-    if (!query) return searchableServices.slice(0, 4);
-    return searchableServices
-      .filter(
-        (service) =>
-          service.name.toLowerCase().includes(query) ||
-          service.description.toLowerCase().includes(query)
-      )
-      .slice(0, 5);
-  }, [serviceQuery]);
   const localProfessionals = professionals.filter((professional) =>
     professional.serviceAreas?.includes(area)
   ).length;
 
   const chooseService = (serviceName) => {
     setServiceQuery(serviceName);
-    setSuggestionsOpen(false);
   };
 
   return (
@@ -94,7 +67,6 @@ function Hero({
             className="hero-search-dock"
             onSubmit={(event) => {
               event.preventDefault();
-              setSuggestionsOpen(false);
               onSearch(serviceQuery.trim(), area);
             }}
           >
@@ -103,53 +75,13 @@ function Hero({
                 <Search size={15} />
                 WHAT DO YOU NEED?
               </label>
-              <input
+              <ProfessionalKeywordInput
                 id="hero-service-query"
-                type="search"
                 value={serviceQuery}
                 placeholder="Try “AC repair”"
-                autoComplete="off"
-                role="combobox"
-                aria-autocomplete="list"
-                aria-expanded={suggestionsOpen && suggestions.length > 0}
-                aria-controls="hero-service-suggestions"
-                onChange={(event) => {
-                  setServiceQuery(event.target.value);
-                  setSuggestionsOpen(true);
-                }}
-                onFocus={() => setSuggestionsOpen(true)}
-                onBlur={() => window.setTimeout(() => setSuggestionsOpen(false), 120)}
+                onChange={setServiceQuery}
+                onSelect={(keyword) => onSearch(keyword, area)}
               />
-              {suggestionsOpen && suggestions.length > 0 && (
-                <div
-                  className="hero-suggestions"
-                  id="hero-service-suggestions"
-                  role="listbox"
-                >
-                  {suggestions.map((service) => {
-                    const ServiceIcon = service.icon;
-                    return (
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={serviceQuery === service.name}
-                        key={service.id}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => chooseService(service.name)}
-                      >
-                        <span className="suggestion-icon">
-                          <ServiceIcon size={17} strokeWidth={1.9} />
-                        </span>
-                        <span>
-                          <strong>{service.name}</strong>
-                          <small>{service.description}</small>
-                        </span>
-                        <ArrowUpRight size={15} />
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
             </div>
 
             <span className="search-divider" />
