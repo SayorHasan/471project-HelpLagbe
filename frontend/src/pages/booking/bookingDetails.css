@@ -769,3 +769,39 @@
     padding: 16px;
   }
 }
+
+
+.bd-payment-state {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 5px 10px;
+  margin-bottom: 10px;
+  font-weight: 700;
+  font-size: 12px;
+  background: rgba(100, 116, 139, 0.12);
+  color: var(--ink-secondary);
+}
+.bd-payment-paid { background: #dcfce7; color: #166534; }
+.bd-payment-pending { background: #fef3c7; color: #92400e; }
+.bd-payment-button, .bd-payment-refresh {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  margin-top: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--accent-primary);
+  background: var(--accent-primary);
+  color: #fff;
+  cursor: pointer;
+  font-weight: 700;
+}
+.bd-payment-refresh { background: transparent; color: var(--accent-primary); }
+.bd-payment-button:disabled, .bd-payment-refresh:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.bd-payment-button, .bd-payment-refresh {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.bd-payment-card .bd-review-error { overflow-wrap: anywhere; }

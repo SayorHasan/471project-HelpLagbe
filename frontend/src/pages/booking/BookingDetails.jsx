@@ -13,7 +13,6 @@ import {
   LoaderCircle,
   MessageCircle,
   Play,
-  Receipt,
   Star,
   Upload,
   XCircle,
@@ -33,6 +32,7 @@ import CancellationDialog from "../../components/common/CancellationDialog";
 import { getImageLink } from "../../services/profileService";
 import { downloadBookingCalendar } from "../../utils/calendar";
 import Workspace from "./Workspace";
+import PaymentCard from "./PaymentCard";
 import "./bookingDetails.css";
  
 const statusLabels = {
@@ -64,6 +64,9 @@ function BookingDetails() {
   const socket = useRealtimeSocket();
  
   const [booking, setBooking] = useState(null);
+  const updatePayment = useCallback((payment) => {
+    setBooking((current) => current ? { ...current, ...payment } : current);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [rating, setRating] = useState(5);
@@ -397,14 +400,13 @@ function BookingDetails() {
               </button>
             </section>
 
-            <section className="bd-section bd-payment-card">
-              <div className="bd-card-heading">
-                <Receipt size={18} />
-                <h2>Payment receipt</h2>
-              </div>
-              <span className="bd-payment-unavailable">Not available</span>
-              <p>No online payment receipt is recorded for this booking.</p>
-            </section>
+            <PaymentCard
+              key={booking._id}
+              booking={booking}
+              isCustomer={isCustomer}
+              isProvider={isAssignedProvider}
+              onPaymentChange={updatePayment}
+            />
           </div>
 
           {request.referenceImages?.length > 0 && (
