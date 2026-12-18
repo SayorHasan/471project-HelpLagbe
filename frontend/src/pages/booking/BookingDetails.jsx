@@ -663,7 +663,18 @@ function BookingDetails() {
             </section>
           )}
 
-          {booking.review && (
+          {(isCustomer || isAssignedProvider) && booking.receivedReview && (
+            <section className="bd-section bd-review">
+              <h2>Review received</h2>
+              <p className="bd-review-existing-rating">
+                <Star size={16} fill="currentColor" />
+                <span>{booking.receivedReview.rating} out of 5</span>
+              </p>
+              {booking.receivedReview.comment && <p>{booking.receivedReview.comment}</p>}
+            </section>
+          )}
+
+          {(isCustomer || isAssignedProvider) && booking.review && (
             <section className="bd-section bd-review">
               <h2>Your review</h2>
               <p className="bd-review-existing-rating">
@@ -677,11 +688,11 @@ function BookingDetails() {
           )}
 
           {booking.status === "completed" &&
-            user?.role === "customer" &&
+            (isCustomer || isAssignedProvider) &&
             !booking.review && (
               <section className="bd-section bd-review">
-                <h2>Rate this professional</h2>
-                <p>Share feedback about your completed service.</p>
+                <h2>{isCustomer ? "Rate this professional" : "Rate this customer"}</h2>
+                <p>Share feedback about this completed booking.</p>
 
                 <form onSubmit={handleReviewSubmit}>
                   <div className="bd-rating-options" aria-label="Choose a rating">

@@ -555,3 +555,18 @@
     animation: none;
   }
 }
+
+
+.pp-public-review {
+  border-top: 1px solid var(--border-hairline);
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+}
+
+.pp-public-review p {
+  margin: 6px 0;
+}
+
+.pp-public-review small {
+  color: var(--ink-secondary);
+}

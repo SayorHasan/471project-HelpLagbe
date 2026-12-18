@@ -13,3 +13,9 @@ export const getMyReviews = async () => {
   const response = await api.get("/reviews/provider/me");
   return response.data;
 };
+
+
+export const getMyCustomerReviews = async () => {
+  const response = await api.get("/reviews/customer/me");
+  return response.data;
+};
