@@ -9,7 +9,13 @@ const notificationSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ["new-job-available", "request-updated", "request-cancelled"],
+      enum: [
+        "new-job-available",
+        "request-updated",
+        "request-cancelled",
+        "quotation-declined",
+        "quotation-revised",
+      ],
       required: true,
     },
     title: {
@@ -22,7 +28,7 @@ const notificationSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      maxlength: 500,
+      maxlength: 1000,
     },
     requestId: {
       type: mongoose.Schema.Types.ObjectId,

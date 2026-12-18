@@ -37,7 +37,7 @@ export const emitProviderNotifications = (notifications) => {
   }
 };
 
-export const createProviderNotifications = async ({
+export const createNotifications = async ({
   entries,
   type,
   title,
@@ -48,25 +48,42 @@ export const createProviderNotifications = async ({
 }) => {
   const uniqueEntries = [
     ...new Map(
-      entries.map((entry) => [entry.providerId.toString(), entry])
+      entries.map((entry) => [entry.recipientId.toString(), entry])
     ).values(),
   ];
 
   if (uniqueEntries.length === 0) return [];
 
   const notifications = await Notification.insertMany(
-    uniqueEntries.map(({ providerId, quotationId, targetPath }) => ({
-      recipient: providerId,
-      type,
-      title,
-      message,
-      requestId,
-      quotationId: quotationId || null,
-      targetPath,
-    })),
+    uniqueEntries.map(
+      ({
+        recipientId,
+        quotationId,
+        targetPath,
+        title: entryTitle,
+        message: entryMessage,
+      }) => ({
+        recipient: recipientId,
+        type,
+        title: entryTitle || title,
+        message: entryMessage || message,
+        requestId,
+        quotationId: quotationId || null,
+        targetPath,
+      })
+    ),
     session ? { session } : {}
   );
   if (emit) emitProviderNotifications(notifications);
 
   return notifications;
 };
+
+export const createProviderNotifications = ({ entries, ...options }) =>
+  createNotifications({
+    ...options,
+    entries: entries.map(({ providerId, ...entry }) => ({
+      ...entry,
+      recipientId: providerId,
+    })),
+  });

@@ -12,6 +12,12 @@ import {
 import "./quotations.css";
 
 const formatPrice = (price) => `৳${Number(price).toLocaleString("en-BD")}`;
+const formatRequestTime = (date) =>
+  new Date(date).toLocaleString("en-GB", {
+    timeZone: "Asia/Dhaka",
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 
 function ProviderQuotations() {
   const { user } = useAuth();
@@ -20,6 +26,7 @@ function ProviderQuotations() {
   const [searchParams] = useSearchParams();
   const targetRequestId = searchParams.get("requestId");
   const targetQuotationId = searchParams.get("quotationId");
+  const shouldFocusRevision = searchParams.get("revise") === "1";
   const [quotations, setQuotations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -97,8 +104,8 @@ function ProviderQuotations() {
       ?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [highlightedQuotationId, loading]);
 
-  const handleCounterOffer = async (quotation, price) => {
-    await createCounterOffer(quotation._id, price);
+  const handleCounterOffer = async (quotation, price, message) => {
+    await createCounterOffer(quotation._id, price, message);
     await fetchQuotations();
   };
 
@@ -193,6 +200,20 @@ function ProviderQuotations() {
                   {quotation.request.description}
                 </p>
               )}
+              {(quotation.request?.area || quotation.request?.address) && (
+                <p>
+                  Location:{" "}
+                  {quotation.request.area
+                    ? `${quotation.request.area} · ${quotation.request.address}`
+                    : quotation.request.address}
+                </p>
+              )}
+              {quotation.request?.preferredStart && (
+                <p>
+                  Preferred service time:{" "}
+                  {formatRequestTime(quotation.request.preferredStart)}
+                </p>
+              )}
               {quotation.status === "cancelled" && (
                 <p className="provider-quotation-cancelled">
                   The customer cancelled this request.
@@ -207,11 +228,15 @@ function ProviderQuotations() {
               <QuotationNegotiationPanel
                 quotation={quotation}
                 user={user}
-                onCounterOffer={(price) =>
-                  handleCounterOffer(quotation, price)
+                onCounterOffer={(price, message) =>
+                  handleCounterOffer(quotation, price, message)
                 }
                 onAccept={() => handleAccept(quotation)}
                 accepting={acceptingId === quotation._id}
+                autoFocusRevision={
+                  shouldFocusRevision &&
+                  quotation._id === targetQuotationId
+                }
               />
             </article>
           ))}

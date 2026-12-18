@@ -1,16 +1,16 @@
 import api from "./api";
 
-export const getProviderNotifications = async () => {
+export const getNotifications = async () => {
   const response = await api.get("/notifications");
   return response.data;
 };
 
-export const markProviderNotificationRead = async (notificationId) => {
+export const markNotificationRead = async (notificationId) => {
   const response = await api.patch(`/notifications/${notificationId}/read`);
   return response.data;
 };
 
-export const markAllProviderNotificationsRead = async () => {
+export const markAllNotificationsRead = async () => {
   const response = await api.patch("/notifications/read-all");
   return response.data;
 };
