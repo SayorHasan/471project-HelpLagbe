@@ -27,9 +27,10 @@ import {
   emitToApprovedProviders,
   emitToUsers,
 } from "../realtime.js";
-import { sendSmsToUserSafely } from "../utils/smsNotifications.js";
+import { sendEmailToUsersSafely } from "../utils/emailNotifications.js";
+import { buildEmailHtml } from "../utils/emailTemplates.js";
 
-const formatSmsBookingTime = (startTime) =>
+const formatEmailBookingTime = (startTime) =>
   new Date(startTime).toLocaleString("en-GB", {
     timeZone: "Asia/Dhaka",
     dateStyle: "medium",
@@ -477,9 +478,9 @@ export const acceptQuotation = async (req, res) => {
       status: "hired",
     });
 
-    const bookingTime = formatSmsBookingTime(booking.startTime);
+    const bookingTime = formatEmailBookingTime(booking.startTime);
     const acceptedMessage =
-      `HelpLagbe: Bid accepted and booking confirmed for BDT ` +
+      `Bid accepted and booking confirmed for BDT ` +
       `${booking.agreedPrice} at ${bookingTime}.`;
     const referenceIds = {
       requestId: booking.request.toString(),
@@ -487,20 +488,21 @@ export const acceptQuotation = async (req, res) => {
       bookingId: booking._id.toString(),
     };
 
-    await Promise.all([
-      sendSmsToUserSafely({
-        userId: booking.customer,
-        body: acceptedMessage,
-        event: "quotation.accepted",
-        referenceIds,
+    await sendEmailToUsersSafely({
+      userIds: [booking.customer, booking.provider],
+      subject: "Bid accepted and booking confirmed",
+      text: `${acceptedMessage} Open HelpLagbe to view the booking.`,
+      html: buildEmailHtml({
+        heading: "Bid accepted and booking confirmed",
+        message: acceptedMessage,
+        details: [
+          { label: "Agreed price", value: `BDT ${booking.agreedPrice}` },
+          { label: "Service time", value: bookingTime },
+        ],
       }),
-      sendSmsToUserSafely({
-        userId: booking.provider,
-        body: acceptedMessage,
-        event: "quotation.accepted",
-        referenceIds,
-      }),
-    ]);
+      event: "quotation.accepted",
+      referenceIds,
+    });
 
     return res.status(201).json({
       success: true,
