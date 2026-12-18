@@ -7,6 +7,7 @@ import ServiceRequest from "../models/ServiceRequest.js";
 import Availability from "../models/Availability.js";
 import User from "../models/User.js";
 import Review from "../models/Review.js";
+import CustomerReview from "../models/CustomerReview.js";
 import { removeUploadedFiles } from "../middleware/uploadMiddleware.js";
 
 import checkProviderAvailability from "../utils/checkProviderAvailability.js";
@@ -617,9 +618,14 @@ export const getBookingById = async (req, res) => {
       });
     }
 
-    const review = await Review.findOne({
-      booking: booking._id,
-    }).select("rating comment createdAt");
+    const [reviewOfProvider, reviewOfCustomer] = await Promise.all([
+      Review.findOne({ booking: booking._id }).select("rating comment createdAt"),
+      CustomerReview.findOne({ booking: booking._id }).select("rating comment createdAt"),
+    ]);
+
+    // "review" is the current user's submitted review; receivedReview is feedback from the other participant.
+    const review = isProvider ? reviewOfCustomer : reviewOfProvider;
+    const receivedReview = isProvider ? reviewOfProvider : isCustomer ? reviewOfCustomer : null;
 
     return res.status(200).json({
       success: true,
@@ -627,6 +633,7 @@ export const getBookingById = async (req, res) => {
         ...booking.toObject(),
         statusHistory: getBookingHistory(booking),
         review,
+        receivedReview,
       },
     });
   } catch (error) {

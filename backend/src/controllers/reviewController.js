@@ -1,11 +1,22 @@
 import mongoose from "mongoose";
 import Booking from "../models/Booking.js";
 import Review from "../models/Review.js";
+import CustomerReview from "../models/CustomerReview.js";
 
 export const createReview = async (req, res) => {
   try {
     const { bookingId } = req.params;
-    const { rating, comment } = req.body;
+    const { rating, comment = "" } = req.body || {};
+    const role = req.user.role;
+
+    // The authenticated user determines the direction, never the request body.
+    if (!["customer", "provider"].includes(role)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only booking participants can submit reviews.",
+      });
+    }
+    const ReviewModel = role === "provider" ? CustomerReview : Review;
 
     if (!mongoose.Types.ObjectId.isValid(bookingId)) {
       return res.status(400).json({
@@ -34,7 +45,7 @@ export const createReview = async (req, res) => {
 
     const booking = await Booking.findOne({
       _id: bookingId,
-      customer: req.user._id,
+      [role]: req.user._id,
     });
 
     if (!booking) {
@@ -51,7 +62,7 @@ export const createReview = async (req, res) => {
       });
     }
 
-    const existingReview = await Review.findOne({ booking: booking._id });
+    const existingReview = await ReviewModel.findOne({ booking: booking._id });
 
     if (existingReview) {
       return res.status(409).json({
@@ -60,9 +71,9 @@ export const createReview = async (req, res) => {
       });
     }
 
-    const review = await Review.create({
+    const review = await ReviewModel.create({
       booking: booking._id,
-      customer: req.user._id,
+      customer: booking.customer,
       provider: booking.provider,
       rating,
       comment: comment.trim(),
@@ -118,6 +129,32 @@ export const getMyReviews = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to retrieve reviews.",
+    });
+  }
+};
+
+
+export const getCustomerReviews = async (req, res) => {
+  try {
+    const reviews = await CustomerReview.find({ customer: req.user._id })
+      .populate("provider", "name")
+      .sort({ createdAt: -1 });
+
+    const averageRating = reviews.length
+      ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
+      : 0;
+
+    return res.status(200).json({
+      success: true,
+      averageRating,
+      reviewCount: reviews.length,
+      reviews,
+    });
+  } catch (error) {
+    console.error("Get customer reviews error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve customer reviews.",
     });
   }
 };

@@ -192,10 +192,17 @@ export const getProfessionalById = async (req, res) => {
       return res.status(404).json({ success: false, message: "Professional not found." });
     }
 
+    const reviews = await Review.find({ provider: professionalId })
+      .select("customer rating comment createdAt")
+      .populate("customer", "name")
+      .sort({ createdAt: -1 })
+      .lean();
+
     return res.status(200).json({
       success: true,
       professional: {
         ...professional.toObject(),
+        reviews,
         rating: {
           averageRating: rating?.averageRating || 0,
           reviewCount: rating?.reviewCount || 0,
