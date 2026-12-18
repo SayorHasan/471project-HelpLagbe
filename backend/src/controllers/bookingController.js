@@ -27,8 +27,11 @@ import {
   emitToApprovedProviders,
   emitToUsers,
 } from "../realtime.js";
-import { sendEmailToUsersSafely } from "../utils/emailNotifications.js";
-import { buildEmailHtml } from "../utils/emailTemplates.js";
+import {
+  getProviderAcceptanceEmailAlert,
+  getProviderProgressEmailAlert,
+  sendEmailToUsersSafely,
+} from "../utils/emailNotifications.js";
 
 const formatEmailBookingTime = (startTime) =>
   new Date(startTime).toLocaleString("en-GB", {
@@ -479,30 +482,13 @@ export const acceptQuotation = async (req, res) => {
     });
 
     const bookingTime = formatEmailBookingTime(booking.startTime);
-    const acceptedMessage =
-      `Bid accepted and booking confirmed for BDT ` +
-      `${booking.agreedPrice} at ${bookingTime}.`;
-    const referenceIds = {
-      requestId: booking.request.toString(),
-      quotationId: booking.quotation.toString(),
-      bookingId: booking._id.toString(),
-    };
-
-    await sendEmailToUsersSafely({
-      userIds: [booking.customer, booking.provider],
-      subject: "Bid accepted and booking confirmed",
-      text: `${acceptedMessage} Open HelpLagbe to view the booking.`,
-      html: buildEmailHtml({
-        heading: "Bid accepted and booking confirmed",
-        message: acceptedMessage,
-        details: [
-          { label: "Agreed price", value: `BDT ${booking.agreedPrice}` },
-          { label: "Service time", value: bookingTime },
-        ],
-      }),
-      event: "quotation.accepted",
-      referenceIds,
-    });
+    if (req.user.role === "provider") {
+      const acceptanceEmailAlert = getProviderAcceptanceEmailAlert({
+        booking,
+        bookingTime,
+      });
+      await sendEmailToUsersSafely(acceptanceEmailAlert);
+    }
 
     return res.status(201).json({
       success: true,
@@ -1020,6 +1006,16 @@ export const updateBookingStatus = async (req, res) => {
         status: updatedBooking.status,
       }
     );
+
+    if (req.user.role === "provider") {
+      const progressEmailAlert = getProviderProgressEmailAlert({
+        booking: updatedBooking,
+        status,
+      });
+      if (progressEmailAlert) {
+        await sendEmailToUsersSafely(progressEmailAlert);
+      }
+    }
 
     return res.status(200).json({
       success: true,
