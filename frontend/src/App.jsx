@@ -29,6 +29,7 @@ import Workspace from "./pages/booking/Workspace";
 import ServiceHistory from "./pages/history/ServiceHistory";
 import MyComplaints from "./pages/complaints/MyComplaints";
 import AdminComplaints from "./pages/admin/Complaints";
+import ReviewInsights from "./pages/provider/ReviewInsights";
 import MessageCenter from "./pages/messages/MessageCenter";
 import EarlyStartPrompt from "./components/common/EarlyStartPrompt";
  
@@ -165,6 +166,10 @@ function App() {
             <Route
               path="/provider/complaints"
               element={<MyComplaints />}
+            />
+            <Route
+              path="/provider/reviews"
+              element={<ReviewInsights />}
             />
             <Route
               path="/provider/messages"

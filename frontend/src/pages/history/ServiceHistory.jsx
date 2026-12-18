@@ -258,6 +258,13 @@ function ServiceHistory() {
                             />
                           ))}
                           <span>{booking.review.rating}/5</span>
+                          {booking.review.sentiment && (
+                            <span
+                              className={`sh-sentiment sh-sentiment-${booking.review.sentiment}`}
+                            >
+                              {booking.review.sentiment}
+                            </span>
+                          )}
                         </div>
                         {booking.review.comment && (
                           <p>"{booking.review.comment}"</p>

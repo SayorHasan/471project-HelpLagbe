@@ -1,5 +1,6 @@
 import Booking from "../models/Booking.js";
 import Review from "../models/Review.js";
+import getReviewSentiments from "../utils/getReviewSentiments.js";
 
 const ONGOING_STATUSES = ["confirmed", "in-progress"];
 
@@ -19,11 +20,15 @@ export const getMyHistory = async (req, res) => {
 
     const bookingIds = bookings.map((booking) => booking._id);
     const reviews = await Review.find({ booking: { $in: bookingIds } })
-      .select("booking rating comment createdAt")
+      .select("booking provider rating comment createdAt")
       .lean();
+
+    const sentimentByReview = await getReviewSentiments(reviews);
 
     const reviewByBooking = {};
     reviews.forEach((review) => {
+      const sentiment = sentimentByReview[review._id.toString()];
+      review.sentiment = sentiment ? sentiment.label : null;
       reviewByBooking[review.booking.toString()] = review;
     });
 
