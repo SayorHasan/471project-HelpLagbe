@@ -4,12 +4,18 @@ import mongoose from "mongoose";
 import ServiceRequest from "../models/ServiceRequest.js";
 import Booking from "../models/Booking.js";
 import Quotation from "../models/Quotation.js";
+import User from "../models/User.js";
 import { removeUploadedFiles } from "../middleware/uploadMiddleware.js";
 import {
   emitToApprovedProviders,
   emitToUsers,
 } from "../realtime.js";
 import { isValidLocationCoordinates } from "../utils/locationCoordinates.js";
+import {
+  buildProviderMatchFilter,
+  createProviderNotifications,
+  emitProviderNotifications,
+} from "../utils/providerNotifications.js";
 import { sendEmailToUsersSafely } from "../utils/emailNotifications.js";
 import { buildEmailHtml } from "../utils/emailTemplates.js";
 
@@ -133,6 +139,7 @@ const requestFields = [
 ];
 
 const coreRequestFields = [
+  "title",
   "category",
   "description",
   "address",
@@ -141,6 +148,7 @@ const coreRequestFields = [
   "preferredStart",
   "estimatedDurationMinutes",
   "budget",
+  "referenceImages",
 ];
 
 const isSameValue = (field, oldValue, newValue) => {
@@ -166,46 +174,53 @@ const getChangedCoreFields = (serviceRequest, data) =>
       !isSameValue(field, serviceRequest[field], data[field])
   );
 
-const removeOutdatedQuotations = async (serviceRequest, outdatedQuotations, customerId) => {
-  await Quotation.deleteMany({
-    _id: { $in: outdatedQuotations.map((quotation) => quotation._id) },
-    status: "pending",
-  });
+const removeOutdatedQuotations = async (
+  serviceRequest,
+  outdatedQuotations,
+  submittedQuotations,
+  session
+) => {
+  if (outdatedQuotations.length) {
+    await Quotation.deleteMany({
+      _id: { $in: outdatedQuotations.map((quotation) => quotation._id) },
+      status: { $in: ["pending", "closed", "withdrawn"] },
+    }).session(session);
+  }
 
   const remainingQuotations = await Quotation.countDocuments({
     request: serviceRequest._id,
-  });
+  }).session(session);
   if (remainingQuotations === 0 && serviceRequest.progressStatus === "quotation-received") {
     serviceRequest.progressStatus = "requested";
     serviceRequest.statusHistory = serviceRequest.statusHistory.filter(
       (entry) => entry.status !== "quotation-received"
     );
-    await serviceRequest.save();
+    await serviceRequest.save({ session });
   }
 
-  const providerIds = outdatedQuotations.map((quotation) => quotation.provider);
+  const providerIds = [
+    ...new Set(
+      submittedQuotations.map((quotation) => quotation.provider.toString())
+    ),
+  ];
   const requestName = serviceRequest.title || serviceRequest.category;
-  const message = `The customer changed the details of "${requestName}", so your earlier offer was removed. Please check the new details and send a new quotation if you are still interested.`;
+  const area = serviceRequest.area || serviceRequest.address || "your area";
+  const message = `Customer updated details for '${requestName}' in ${area}. Review changes and update your quotation.`;
 
-  emitToUsers([...providerIds, customerId], "quotation:updated", {
-    requestId: serviceRequest._id.toString(),
-  });
-  emitToUsers(providerIds, "quotation:outdated", {
-    requestId: serviceRequest._id.toString(),
+  const notifications = await createProviderNotifications({
+    entries: providerIds.map((providerId) => ({
+      providerId,
+      targetPath: `/provider/requests?requestId=${serviceRequest._id}`,
+    })),
+    type: "request-updated",
+    title: "Request updated",
     message,
+    requestId: serviceRequest._id,
+    session,
+    emit: false,
   });
-  await sendEmailToUsersSafely({
-    userIds: providerIds,
-    subject: "Request details changed on HelpLagbe",
-    text: message,
-    html: buildEmailHtml({
-      heading: "Request details changed",
-      message,
-      details: [{ label: "Request", value: requestName }],
-    }),
-    event: "quotation.outdated",
-    referenceIds: { requestId: serviceRequest._id.toString() },
-  });
+
+  return { notifications, providerIds, message, requestName };
 };
 
 const pickRequestFields = (body) =>
@@ -295,23 +310,64 @@ export const createServiceRequest = async (req, res) => {
       });
     }
 
-    const serviceRequest = await ServiceRequest.create({
-      customer: req.user._id,
-      ...data,
-      title: typeof data.title === "string" && data.title.trim()
-        ? data.title.trim()
-        : data.category.trim(),
-      category: data.category.trim(),
-      description: data.description.trim(),
-      address: data.address.trim(),
-      preferredStart: new Date(data.preferredStart),
-      estimatedDurationMinutes: duration,
-      status: "active",
-      progressStatus: "requested",
-      statusHistory: [{ status: "requested", changedAt: new Date(), changedBy: req.user._id }],
-    });
+    let serviceRequest;
+    let providerNotifications = [];
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        [serviceRequest] = await ServiceRequest.create(
+          [{
+            customer: req.user._id,
+            ...data,
+            title: typeof data.title === "string" && data.title.trim()
+              ? data.title.trim()
+              : data.category.trim(),
+            category: data.category.trim(),
+            description: data.description.trim(),
+            address: data.address.trim(),
+            preferredStart: new Date(data.preferredStart),
+            estimatedDurationMinutes: duration,
+            status: "active",
+            progressStatus: "requested",
+            statusHistory: [
+              {
+                status: "requested",
+                changedAt: new Date(),
+                changedBy: req.user._id,
+              },
+            ],
+          }],
+          { session }
+        );
+
+        const providerMatchFilter = buildProviderMatchFilter(serviceRequest);
+        if (!providerMatchFilter) return;
+
+        const matchingProviders = await User.find(providerMatchFilter)
+          .select("_id")
+          .session(session)
+          .lean();
+        const area = serviceRequest.area || serviceRequest.address;
+        providerNotifications = await createProviderNotifications({
+          entries: matchingProviders.map((provider) => ({
+            providerId: provider._id,
+            targetPath: `/provider/requests?requestId=${serviceRequest._id}`,
+          })),
+          type: "new-job-available",
+          title: "New job request",
+          message: `New ${serviceRequest.category} job available in ${area}.`,
+          requestId: serviceRequest._id,
+          session,
+          emit: false,
+        });
+      });
+    } finally {
+      await session.endSession();
+    }
 
     keepUploadedFiles = true;
+    emitProviderNotifications(providerNotifications);
+
     emitToUsers([serviceRequest.customer], "request:updated", {
       requestId: serviceRequest._id.toString(),
       status: serviceRequest.status,
@@ -494,12 +550,15 @@ export const updateServiceRequest = async (req, res) => {
     }
 
     const changedCoreFields = getChangedCoreFields(serviceRequest, data);
-    const outdatedQuotations = changedCoreFields.length > 0
+    const submittedQuotations = changedCoreFields.length > 0
       ? await Quotation.find({
           request: serviceRequest._id,
-          status: "pending",
-        }).select("provider")
+        }).select("_id provider status").lean()
       : [];
+    const outdatedQuotations = submittedQuotations.filter(
+      (quotation) =>
+        ["pending", "closed", "withdrawn"].includes(quotation.status)
+    );
 
     if (data.estimatedDurationMinutes !== undefined) {
       const duration = Number(data.estimatedDurationMinutes);
@@ -535,26 +594,66 @@ export const updateServiceRequest = async (req, res) => {
 
     const update = { $set: updateFields };
     if (Object.keys(unsetFields).length > 0) update.$unset = unsetFields;
-    const updatedRequest = await ServiceRequest.findOneAndUpdate(
-      {
-        _id: serviceRequest._id,
-        customer: req.user._id,
-        status: "active",
-      },
-      update,
-      { new: true, runValidators: true }
-    );
-    if (!updatedRequest) {
-      return res.status(400).json({
-        success: false,
-        message: "This service request is no longer active and cannot be edited.",
+    let updatedRequest;
+    let updateNotificationData = null;
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        updatedRequest = await ServiceRequest.findOneAndUpdate(
+          {
+            _id: serviceRequest._id,
+            customer: req.user._id,
+            status: "active",
+          },
+          update,
+          { new: true, runValidators: true, session }
+        );
+        if (!updatedRequest) {
+          const error = new Error(
+            "This service request is no longer active and cannot be edited."
+          );
+          error.statusCode = 400;
+          throw error;
+        }
+
+        if (submittedQuotations.length > 0) {
+          updateNotificationData = await removeOutdatedQuotations(
+            updatedRequest,
+            outdatedQuotations,
+            submittedQuotations,
+            session
+          );
+        }
       });
+    } finally {
+      await session.endSession();
     }
 
     keepUploadedFiles = true;
 
-    if (outdatedQuotations.length > 0) {
-      await removeOutdatedQuotations(updatedRequest, outdatedQuotations, req.user._id);
+    if (updateNotificationData) {
+      emitProviderNotifications(updateNotificationData.notifications);
+      emitToUsers([req.user._id], "quotation:updated", {
+        requestId: updatedRequest._id.toString(),
+      });
+      emitToUsers(updateNotificationData.providerIds, "quotation:outdated", {
+        requestId: updatedRequest._id.toString(),
+        message: updateNotificationData.message,
+      });
+      await sendEmailToUsersSafely({
+        userIds: updateNotificationData.providerIds,
+        subject: "Request details changed on HelpLagbe",
+        text: updateNotificationData.message,
+        html: buildEmailHtml({
+          heading: "Request details changed",
+          message: updateNotificationData.message,
+          details: [
+            { label: "Request", value: updateNotificationData.requestName },
+          ],
+        }),
+        event: "quotation.outdated",
+        referenceIds: { requestId: updatedRequest._id.toString() },
+      });
     }
 
     const retainedImages = new Set(updatedRequest.referenceImages);
@@ -582,9 +681,11 @@ export const updateServiceRequest = async (req, res) => {
     });
   } catch (error) {
     console.error("Update service request error:", error);
-    return res.status(500).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
-      message: "Failed to update service request.",
+      message: error.statusCode
+        ? error.message
+        : "Failed to update service request.",
     });
   } finally {
     if (!keepUploadedFiles) await removeUploadedFiles(req.files || []);
@@ -666,11 +767,19 @@ export const cancelServiceRequest = async (req, res) => {
       }
     }
 
-    const quotationProviders = await Quotation.distinct("provider", {
+    const submittedQuotations = await Quotation.find({
       request: serviceRequest._id,
-    });
+    })
+      .select("_id provider")
+      .lean();
+    const quotationProviders = [
+      ...new Set(
+        submittedQuotations.map((quotation) => quotation.provider.toString())
+      ),
+    ];
     session = await mongoose.startSession();
     let cancelledRequest;
+    let providerNotifications = [];
     await session.withTransaction(async () => {
       cancelledRequest = await ServiceRequest.findOneAndUpdate(
         {
@@ -706,7 +815,18 @@ export const cancelServiceRequest = async (req, res) => {
       }
 
       await Quotation.updateMany(
-        { request: serviceRequest._id },
+        { request: serviceRequest._id, status: "pending" },
+        {
+          $set: {
+            status: "cancelled",
+            progressStatus: "cancelled",
+            statusHistory: cancelledRequest.statusHistory,
+          },
+        },
+        { session }
+      );
+      await Quotation.updateMany(
+        { request: serviceRequest._id, status: { $ne: "pending" } },
         {
           $set: {
             status: "closed",
@@ -716,8 +836,22 @@ export const cancelServiceRequest = async (req, res) => {
         },
         { session }
       );
+      providerNotifications = await createProviderNotifications({
+        entries: submittedQuotations.map((quotation) => ({
+          providerId: quotation.provider,
+          quotationId: quotation._id,
+          targetPath: `/provider/quotations?requestId=${cancelledRequest._id}&quotationId=${quotation._id}`,
+        })),
+        type: "request-cancelled",
+        title: "Request cancelled",
+        message: `Customer cancelled the request '${cancelledRequest.title || cancelledRequest.category}'.`,
+        requestId: cancelledRequest._id,
+        session,
+        emit: false,
+      });
     });
 
+    emitProviderNotifications(providerNotifications);
     emitToUsers(
       [cancelledRequest.customer, ...quotationProviders],
       "request:updated",
