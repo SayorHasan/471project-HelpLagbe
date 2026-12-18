@@ -78,14 +78,21 @@
 
 .my-requests-page .my-requests-toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(210px, 290px);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   margin-bottom: 23px;
 }
 
 .my-requests-page .activity-status-tabs--requests {
+  display: flex;
+  flex-wrap: wrap;
   margin: 0;
+}
+
+.my-requests-page .activity-status-tabs--requests .activity-status-tab {
+  flex: 1 1 auto;
+  white-space: nowrap;
 }
 
 .my-requests-page .my-requests-search {
