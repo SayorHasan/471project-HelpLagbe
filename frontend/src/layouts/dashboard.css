@@ -7429,7 +7429,7 @@
 
 .dashboard-header {
   position: sticky;
-  z-index: 15;
+  z-index: 30;
   top: 0;
   display: flex;
   min-height: 88px;

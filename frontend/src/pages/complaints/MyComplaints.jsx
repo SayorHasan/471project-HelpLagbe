@@ -12,7 +12,7 @@ import {
   getMyComplaints,
 } from "../../services/complaintService";
 import { getMyHistory } from "../../services/historyService";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import {
   categoryLabels,
   formatDate,

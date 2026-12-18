@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { MapPin, Menu, UserRound, X } from "lucide-react";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 
 const FEATURED_AREAS = ["Gulshan", "Banani", "Dhanmondi", "Uttara", "Mirpur"];
 

@@ -27,6 +27,15 @@ import {
   emitToApprovedProviders,
   emitToUsers,
 } from "../realtime.js";
+import { sendEmailToUsersSafely } from "../utils/emailNotifications.js";
+import { buildEmailHtml } from "../utils/emailTemplates.js";
+
+const formatEmailBookingTime = (startTime) =>
+  new Date(startTime).toLocaleString("en-GB", {
+    timeZone: "Asia/Dhaka",
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 
 const createInitialHistory = (serviceRequest, quotation, booking) => {
   const requestedAt =
@@ -467,6 +476,32 @@ export const acceptQuotation = async (req, res) => {
     emitToApprovedProviders("request:updated", {
       requestId: booking.request.toString(),
       status: "hired",
+    });
+
+    const bookingTime = formatEmailBookingTime(booking.startTime);
+    const acceptedMessage =
+      `Bid accepted and booking confirmed for BDT ` +
+      `${booking.agreedPrice} at ${bookingTime}.`;
+    const referenceIds = {
+      requestId: booking.request.toString(),
+      quotationId: booking.quotation.toString(),
+      bookingId: booking._id.toString(),
+    };
+
+    await sendEmailToUsersSafely({
+      userIds: [booking.customer, booking.provider],
+      subject: "Bid accepted and booking confirmed",
+      text: `${acceptedMessage} Open HelpLagbe to view the booking.`,
+      html: buildEmailHtml({
+        heading: "Bid accepted and booking confirmed",
+        message: acceptedMessage,
+        details: [
+          { label: "Agreed price", value: `BDT ${booking.agreedPrice}` },
+          { label: "Service time", value: bookingTime },
+        ],
+      }),
+      event: "quotation.accepted",
+      referenceIds,
     });
 
     return res.status(201).json({

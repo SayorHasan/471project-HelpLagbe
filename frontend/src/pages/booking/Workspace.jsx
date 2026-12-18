@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getWorkspace, getMessages, sendMessage, shareImage } from "../../services/workspaceService";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import "../professional-shared.css";
 import "./workspace.css";
 
