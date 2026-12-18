@@ -29,6 +29,16 @@ test("accepts a booking fully inside working hours", () => {
   assert.equal(result.available, true);
 });
 
+test("accepts a Dhaka-local 9 AM booking even though it is stored as UTC", () => {
+  const result = checkProviderAvailability(
+    createAvailability(),
+    new Date("2030-01-01T03:00:00.000Z"),
+    new Date("2030-01-01T06:51:00.000Z")
+  );
+
+  assert.equal(result.available, true);
+});
+
 test("rejects a booking outside working hours", () => {
   const result = checkProviderAvailability(
     createAvailability(),

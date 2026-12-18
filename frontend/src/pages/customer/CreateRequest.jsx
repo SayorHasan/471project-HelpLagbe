@@ -26,19 +26,20 @@ import {
 import { SERVICE_AREAS } from "../../constants/serviceOptions";
 import { getImageLink } from "../../services/profileService";
 import { getProfessional } from "../../services/professionalService";
+import {
+  dateTimeLocalInZoneToISO,
+  formatDateTimeLocalInZone,
+} from "../../utils/timezone";
 import "./create-request.css";
  
+const REQUEST_TIMEZONE = "Asia/Dhaka";
+
 const getMinDateTime = () => {
-  const now = new Date();
-  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-  return now.toISOString().slice(0, 16);
+  return formatDateTimeLocalInZone(new Date(), REQUEST_TIMEZONE);
 };
  
 const toLocalDateTime = (date) => {
-  const value = new Date(date);
-  if (!date || Number.isNaN(value.getTime())) return "";
-  value.setMinutes(value.getMinutes() - value.getTimezoneOffset());
-  return value.toISOString().slice(0, 16);
+  return formatDateTimeLocalInZone(date, REQUEST_TIMEZONE);
 };
  
 const emptyForm = (service) => ({
@@ -236,7 +237,18 @@ function CreateRequest() {
       return;
     }
 
-    if (new Date(formData.preferredStart) <= new Date()) {
+    let preferredStart;
+    try {
+      preferredStart = dateTimeLocalInZoneToISO(
+        formData.preferredStart,
+        REQUEST_TIMEZONE
+      );
+    } catch (timeError) {
+      setError(timeError.message || "Enter a valid preferred date and time.");
+      return;
+    }
+
+    if (new Date(preferredStart) <= new Date()) {
       setError("The preferred date and time must be in the future.");
       return;
     }
@@ -252,7 +264,7 @@ function CreateRequest() {
         address: formData.address.trim(),
         coordinates: formData.coordinates,
         area: formData.area || undefined,
-        preferredStart: new Date(formData.preferredStart).toISOString(),
+        preferredStart,
         estimatedDurationMinutes: Number(formData.estimatedDurationMinutes) || 60,
         referenceImages: formData.referenceImages
           .map((image) => image.trim())
@@ -479,7 +491,7 @@ function CreateRequest() {
               </div>
               <div className="request-form-grid">
                 <div className="request-form-field">
-                  <label htmlFor="preferredStart"><CalendarDays size={15} />Preferred date &amp; time</label>
+                  <label htmlFor="preferredStart"><CalendarDays size={15} />Preferred date &amp; time (Dhaka)</label>
                   <input
                     id="preferredStart"
                     name="preferredStart"

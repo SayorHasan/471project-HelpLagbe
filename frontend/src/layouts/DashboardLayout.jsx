@@ -64,7 +64,6 @@ const navigation = {
 const realtimeNotificationEvents = [
   { event: "booking:created", title: "A new booking was created" },
   { event: "booking:updated", title: "A booking was updated" },
-  { event: "quotation:updated", title: "A quotation was updated" },
   { event: "request:updated", title: "A service request was updated" },
   { event: "notification:new", title: "New provider notification", popup: true },
   { event: "new_job_available", title: "New job available", popup: true },
@@ -171,30 +170,20 @@ function DashboardLayout() {
 
     const listeners = realtimeNotificationEvents.map(({ event, title, popup }) => {
       const handler = (payload) => {
-        const isNewCustomerQuotation =
-          event === "quotation:updated" &&
-          payload?.action === "created" &&
-          user.role === "customer";
-
         const action = getNotificationAction(event, payload, user.role);
         if (event === "request:updated" && user.role === "provider" && !action) {
           return;
         }
 
-        const notificationTitle = action?.title || (
-          isNewCustomerQuotation
-            ? "Someone is interested in your work"
-            : payload?.title || payload?.message || title
-        );
+        const notificationTitle =
+          action?.title || payload?.title || payload?.message || title;
         if (popup || action?.popup) setNotificationsOpen(true);
 
         const notification = normalizeNotification(
           payload,
           notificationTitle
         );
-        if (action || isNewCustomerQuotation) {
-          notification.title = notificationTitle;
-        }
+        if (action) notification.title = notificationTitle;
         if (action) {
           notification.path = action.path;
           notification.actionLabel = action.actionLabel;
@@ -217,14 +206,6 @@ function DashboardLayout() {
           )
         );
 
-        if (isNewCustomerQuotation) {
-          if (!isViewingCustomerRequests) {
-            setUnreadQuotationCount((count) => count + 1);
-          }
-          setQuotationToast({
-            id: Date.now(),
-          });
-        }
       };
 
       socket.on(event, handler);
@@ -235,6 +216,88 @@ function DashboardLayout() {
       listeners.forEach(({ event, handler }) => socket.off(event, handler));
     };
   }, [isViewingCustomerRequests, noticeStorageKey, socket, user.role]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+
+    const handleQuotationUpdate = (payload) => {
+      if (payload?.action === "created" && user.role === "customer") {
+        const eventId = [
+          "quotation",
+          payload.requestId,
+          payload.quotationId,
+          payload.action,
+          payload.eventAt || "",
+        ].join(":");
+        const notification = normalizeNotification(
+          {
+            ...payload,
+            id: eventId,
+            title: "Someone is interested in your work",
+            message: "A provider sent you a new quotation.",
+            createdAt: payload.eventAt || Date.now(),
+            path: `/customer/requests/${payload.requestId}/quotations`,
+            actionLabel: "Review quotation",
+          },
+          "New quotation received"
+        );
+        notification.id = eventId;
+        notification.persistent = false;
+        setNotifications((current) => [
+          notification,
+          ...current.filter((item) => item.id !== eventId),
+        ]);
+        if (!isViewingCustomerRequests) {
+          setUnreadQuotationCount((count) => count + 1);
+        }
+        setNotificationsOpen(true);
+        setQuotationToast({ id: eventId });
+        return;
+      }
+
+      if (
+        payload?.action !== "counteroffer" ||
+        !["customer", "provider"].includes(user.role) ||
+        payload.senderRole === user.role
+      ) {
+        return;
+      }
+
+      const eventId = [
+        "quotation",
+        payload.requestId,
+        payload.quotationId,
+        payload.action,
+        payload.eventAt || "",
+      ].join(":");
+      const targetPath =
+        user.role === "customer"
+          ? `/customer/requests/${payload.requestId}/quotations`
+          : `/provider/quotations?requestId=${payload.requestId}&quotationId=${payload.quotationId}`;
+      const notification = normalizeNotification(
+        {
+          ...payload,
+          id: eventId,
+          title: "New counter-offer received",
+          message: `A counter-offer of ৳${Number(payload.price).toLocaleString("en-BD")} was submitted.`,
+          createdAt: payload.eventAt || Date.now(),
+          path: targetPath,
+          actionLabel: "Review offer",
+        },
+        "New counter-offer received"
+      );
+      notification.id = eventId;
+      notification.persistent = false;
+      setNotifications((current) => [
+        notification,
+        ...current.filter((item) => item.id !== eventId),
+      ]);
+      setNotificationsOpen(true);
+    };
+
+    socket.on("quotation:updated", handleQuotationUpdate);
+    return () => socket.off("quotation:updated", handleQuotationUpdate);
+  }, [isViewingCustomerRequests, socket, user.role]);
 
   const loadSavedNotifications = useCallback(
     async (isActive = () => true) => {
