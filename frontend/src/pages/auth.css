@@ -25,6 +25,14 @@
   grid-template-columns: minmax(0, 0.82fr) minmax(580px, 1.18fr);
 }
 
+.auth-single-column {
+  width: min(560px, 100%);
+  min-height: auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.auth-single-column .auth-panel { padding: clamp(14px, 3vw, 28px); }
+
 .auth-story {
   position: relative;
   display: flex;
@@ -301,6 +309,17 @@
   border-radius: 11px;
   color: #b91c1c;
   background: #fff1f2;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.auth-success {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #bbf7d0;
+  border-radius: 11px;
+  color: #166534;
+  background: #f0fdf4;
   font-size: 11px;
   line-height: 1.5;
 }

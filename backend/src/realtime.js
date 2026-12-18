@@ -7,6 +7,11 @@ import {
   publishToApprovedProviders,
   publishToUsers,
 } from "./utils/realtimeRooms.js";
+import {
+  ACCESS_COOKIE_NAME,
+  readCookie,
+} from "./utils/authCookies.js";
+import { isCurrentTokenVersion } from "./utils/accessToken.js";
 
 let io;
 
@@ -19,7 +24,9 @@ export const initializeRealtime = (httpServer) => {
   });
 
   io.use(async (socket, next) => {
-    const token = socket.handshake.auth?.token;
+    const token =
+      socket.handshake.auth?.token ||
+      readCookie(socket.handshake.headers.cookie, ACCESS_COOKIE_NAME);
     if (!token) {
       return next(new Error("Authentication required."));
     }
@@ -33,10 +40,14 @@ export const initializeRealtime = (httpServer) => {
 
     try {
       const user = await User.findById(decoded.id).select(
-        "_id role isActive providerVerification serviceAreas"
+        "_id role isActive providerVerification serviceAreas tokenVersion"
       );
 
-      if (!user || !user.isActive) {
+      if (
+        !user ||
+        !user.isActive ||
+        !isCurrentTokenVersion(decoded, user)
+      ) {
         return next(new Error("Your account is not authorized."));
       }
 
@@ -89,4 +100,12 @@ export const emitToApprovedProviders = (event, payload) => {
   }
 
   publishToApprovedProviders(io, event, payload);
+};
+
+export const disconnectUserSockets = (userId) => {
+  if (!io) {
+    throw new Error("Realtime server has not been initialized.");
+  }
+
+  io.in(`user:${userId}`).disconnectSockets(true);
 };

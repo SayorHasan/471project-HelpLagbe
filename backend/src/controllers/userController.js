@@ -1,4 +1,10 @@
-import jwt from "jsonwebtoken";
+import {
+  createAccountToken,
+  hashAccountToken,
+} from "../utils/accountTokens.js";
+import { sendVerificationEmail } from "../services/accountEmailService.js";
+import { disconnectUserSockets } from "../realtime.js";
+import { clearAuthCookie } from "../utils/authCookies.js";
 
 const serializeProfile = (user) => ({
   id: user._id,
@@ -6,6 +12,7 @@ const serializeProfile = (user) => ({
   email: user.email,
   phone: user.phone || "",
   role: user.role,
+  emailVerified: user.emailVerified,
   createdAt: user.createdAt,
 });
 
@@ -74,20 +81,46 @@ export const updateCustomerProfile = async (req, res) => {
 
   try {
     const updatedUser = req.user;
+    const emailChanged = email !== updatedUser.email;
     updatedUser.name = name;
     updatedUser.email = email;
     updatedUser.phone = phone;
+    let verificationToken;
+    if (emailChanged) {
+      verificationToken = createAccountToken();
+      updatedUser.emailVerified = false;
+      updatedUser.emailVerificationTokenHash =
+        hashAccountToken(verificationToken);
+      updatedUser.emailVerificationExpiresAt =
+        new Date(Date.now() + 24 * 60 * 60 * 1000);
+      updatedUser.passwordResetTokenHash = undefined;
+      updatedUser.passwordResetExpiresAt = undefined;
+      updatedUser.tokenVersion = (updatedUser.tokenVersion ?? 0) + 1;
+    }
     await updatedUser.save();
+
+    if (emailChanged) {
+      disconnectUserSockets(updatedUser._id);
+      clearAuthCookie(res);
+      const emailSent = await sendVerificationEmail(
+        updatedUser,
+        verificationToken
+      );
+      return res.status(200).json({
+        success: true,
+        message: emailSent
+          ? "Profile updated. Verify your new email before logging in."
+          : "Profile updated, but the verification email could not be sent. Request another email to continue.",
+        requiresEmailVerification: true,
+        emailSent,
+        user: serializeProfile(updatedUser),
+      });
+    }
 
     return res.status(200).json({
       success: true,
       message: "Profile updated successfully.",
       user: serializeProfile(updatedUser),
-      token: jwt.sign(
-        { id: updatedUser._id, role: updatedUser.role },
-        process.env.JWT_SECRET,
-        { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }
-      ),
     });
   } catch (error) {
     if (error.code === 11000) {

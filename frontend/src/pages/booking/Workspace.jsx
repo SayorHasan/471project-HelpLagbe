@@ -2,12 +2,53 @@
 // MODULE 2: Service Workspace — chat + image sharing for one confirmed booking
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { getWorkspace, getMessages, sendMessage, shareImage } from "../../services/workspaceService";
+import {
+  getWorkspace,
+  getMessages,
+  getWorkspaceImage,
+  sendMessage,
+  shareImage,
+} from "../../services/workspaceService";
 import { useAuth } from "../../context/useAuth";
 import "../professional-shared.css";
 import "./workspace.css";
 
-const SERVER = "http://localhost:3000";
+function WorkspaceImage({ bookingId, imageUrl }) {
+  const [src, setSrc] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl;
+    const filename = imageUrl?.split("/").pop();
+    if (!filename) return undefined;
+
+    getWorkspaceImage(bookingId, filename)
+      .then((blob) => {
+        objectUrl = URL.createObjectURL(blob);
+        if (active) {
+          setSrc(objectUrl);
+        } else {
+          URL.revokeObjectURL(objectUrl);
+        }
+      })
+      .catch(() => {
+        if (active) setSrc("");
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [bookingId, imageUrl]);
+
+  if (!src) return <span className="om-sub">Loading shared photo...</span>;
+
+  return (
+    <a href={src} target="_blank" rel="noreferrer">
+      <img src={src} alt="Shared in workspace" />
+    </a>
+  );
+}
 
 export default function Workspace({ embedded = false }) {
   const { bookingId } = useParams();
@@ -102,9 +143,7 @@ export default function Workspace({ embedded = false }) {
               <div className="om-bubble">
                 {m.text && <div>{m.text}</div>}
                 {m.imageUrl && (
-                  <a href={SERVER + m.imageUrl} target="_blank" rel="noreferrer">
-                    <img src={SERVER + m.imageUrl} alt="Shared in workspace" />
-                  </a>
+                  <WorkspaceImage bookingId={bookingId} imageUrl={m.imageUrl} />
                 )}
               </div>
               <span className="om-meta">

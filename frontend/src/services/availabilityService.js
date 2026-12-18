@@ -1,22 +1,12 @@
 
 import api from "./api";
 
-export const getMyAvailability = async (token) => {
-  const response = await api.get("/availability/me", {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
+export const getMyAvailability = async () => {
+  const response = await api.get("/availability/me");
   return response.data;
 };
 
-export const updateMyAvailability = async (availabilityData, token) => {
-  const response = await api.put("/availability/me", availabilityData, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
+export const updateMyAvailability = async (availabilityData) => {
+  const response = await api.put("/availability/me", availabilityData);
   return response.data;
 };

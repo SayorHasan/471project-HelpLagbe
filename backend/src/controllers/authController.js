@@ -1,7 +1,24 @@
 
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import {
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+} from "../services/accountEmailService.js";
+import { disconnectUserSockets } from "../realtime.js";
+import { generateAccessToken } from "../utils/accessToken.js";
+import {
+  CSRF_COOKIE_NAME,
+  clearAuthCookie,
+  readCookie,
+  setAuthCookies,
+  setCsrfCookie,
+} from "../utils/authCookies.js";
+import {
+  createAccountToken,
+  hashAccountToken,
+  isValidAccountToken,
+} from "../utils/accountTokens.js";
 import {
   SERVICE_CATEGORIES,
   SERVICE_AREAS,
@@ -32,19 +49,6 @@ const normalizeList = (value) => {
 const rejectRegistration = async (res, file, status, message) => {
   if (file) await removeUploadedFiles([file]);
   return res.status(status).json({ success: false, message });
-};
-
-const generateToken = (user) => {
-  return jwt.sign(
-    {
-      id: user._id,
-      role: user.role,
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn: process.env.JWT_EXPIRES_IN || "7d",
-    }
-  );
 };
 
 export const register = async (req, res) => {
@@ -200,6 +204,7 @@ export const register = async (req, res) => {
     }
 
     const hashedPassword = await bcrypt.hash(password, 12);
+    const verificationToken = createAccountToken();
     const originalName = uploadedFile
       ? String(uploadedFile.originalname).split(/[\\/]/).pop()
         .replace(/[\u0000-\u001f\u007f]/g, "")
@@ -210,6 +215,9 @@ export const register = async (req, res) => {
       name: name.trim(),
       email: normalizedEmail,
       password: hashedPassword,
+      emailVerified: false,
+      emailVerificationTokenHash: hashAccountToken(verificationToken),
+      emailVerificationExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
       role: userRole,
       phone: typeof phone === "string" ? phone.trim() : "",
       address: typeof body.address === "string" ? body.address.trim() : "",
@@ -229,19 +237,19 @@ export const register = async (req, res) => {
       }),
     });
 
-    const token = generateToken(createdUser);
+    const emailSent = await sendVerificationEmail(
+      createdUser,
+      verificationToken
+    );
 
     return res.status(201).json({
       success: true,
-      message: "Registration successful",
-      token,
-      user: {
-        id: createdUser._id,
-        name: createdUser.name,
-        email: createdUser.email,
-        role: createdUser.role,
-        providerVerification: createdUser.providerVerification,
-      },
+      message: emailSent
+        ? "Account created. Verify your email before logging in."
+        : "Account created, but the verification email could not be sent. Request another email to continue.",
+      requiresEmailVerification: true,
+      emailSent,
+      email: createdUser.email,
     });
   } catch (error) {
     console.error("Registration error:", error);
@@ -266,9 +274,14 @@ export const register = async (req, res) => {
 
 export const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    if (!email || !password) {
+    if (
+      typeof email !== "string" ||
+      !email.trim() ||
+      typeof password !== "string" ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: "Email and password are required",
@@ -305,18 +318,40 @@ export const login = async (req, res) => {
       });
     }
 
-    const token = generateToken(user);
+    if (!user.emailVerified) {
+      return res.status(403).json({
+        success: false,
+        code: "EMAIL_NOT_VERIFIED",
+        message: "Verify your email before logging in.",
+      });
+    }
+
+    if (!Number.isInteger(user.tokenVersion) || user.tokenVersion < 0) {
+      user.tokenVersion = 1;
+      await user.save();
+    }
+
+    const token = generateAccessToken(user);
+    const existingCsrfToken = readCookie(
+      req.headers.cookie,
+      CSRF_COOKIE_NAME
+    );
+    const csrfToken = isValidAccountToken(existingCsrfToken)
+      ? existingCsrfToken
+      : createAccountToken();
+    setAuthCookies(res, token, csrfToken);
 
     return res.status(200).json({
       success: true,
       message: "Login successful",
-      token,
+      csrfToken,
       user: {
         id: user._id,
         name: user.name,
         email: user.email,
         role: user.role,
         providerVerification: user.providerVerification,
+        emailVerified: user.emailVerified,
       },
     });
   } catch (error) {
@@ -329,6 +364,14 @@ export const login = async (req, res) => {
   }
 };
 
+export const getCsrfToken = (req, res) => {
+  const existingToken = readCookie(req.headers.cookie, CSRF_COOKIE_NAME);
+  const csrfToken = isValidAccountToken(existingToken)
+    ? existingToken
+    : createAccountToken();
+  setCsrfCookie(res, csrfToken);
+  return res.status(200).json({ success: true, csrfToken });
+};
 
 export const getMe = async (req, res) => {
   res.status(200).json({
@@ -339,8 +382,181 @@ export const getMe = async (req, res) => {
       email: req.user.email,
       role: req.user.role,
       phone: req.user.phone || "",
+      emailVerified: req.user.emailVerified,
       createdAt: req.user.createdAt,
       providerVerification: req.user.providerVerification,
     },
   });
+};
+
+export const logout = async (req, res) => {
+  try {
+    req.user.tokenVersion = (req.user.tokenVersion ?? 0) + 1;
+    await req.user.save();
+    disconnectUserSockets(req.user._id);
+    clearAuthCookie(res);
+    return res.status(200).json({ success: true, message: "Logged out." });
+  } catch (error) {
+    console.error("Logout error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to revoke this session.",
+    });
+  }
+};
+
+export const forgotPassword = async (req, res) => {
+  const genericResponse = {
+    success: true,
+    message: "If an account exists for that email, a reset link will be sent.",
+  };
+  const email =
+    typeof req.body?.email === "string"
+      ? req.body.email.trim().toLowerCase()
+      : "";
+
+  try {
+    if (!email || email.length > 254) {
+      return res.status(200).json(genericResponse);
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) return res.status(200).json(genericResponse);
+
+    const token = createAccountToken();
+    user.passwordResetTokenHash = hashAccountToken(token);
+    user.passwordResetExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    await user.save();
+
+    await sendPasswordResetEmail(user, token);
+    return res.status(200).json(genericResponse);
+  } catch (error) {
+    console.error("Forgot password error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to process the password reset request.",
+    });
+  }
+};
+
+export const resetPassword = async (req, res) => {
+  const { token, password } = req.body || {};
+  if (
+    !isValidAccountToken(token) ||
+    typeof password !== "string" ||
+    password.length < 8 ||
+    password.length > 128
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Provide a valid reset token and a password of 8 to 128 characters.",
+    });
+  }
+
+  try {
+    const user = await User.findOne({
+      passwordResetTokenHash: hashAccountToken(token),
+      passwordResetExpiresAt: { $gt: new Date() },
+    });
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "This password reset link is invalid or expired.",
+      });
+    }
+
+    user.password = await bcrypt.hash(password, 12);
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+    user.passwordResetTokenHash = undefined;
+    user.passwordResetExpiresAt = undefined;
+    user.emailVerificationTokenHash = undefined;
+    user.emailVerificationExpiresAt = undefined;
+    await user.save();
+    disconnectUserSockets(user._id);
+    clearAuthCookie(res);
+
+    return res.status(200).json({
+      success: true,
+      message: "Password reset. Log in with your new password.",
+    });
+  } catch (error) {
+    console.error("Reset password error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to reset the password.",
+    });
+  }
+};
+
+export const verifyEmail = async (req, res) => {
+  const token = req.body?.token;
+  if (!isValidAccountToken(token)) {
+    return res.status(400).json({
+      success: false,
+      message: "A valid verification token is required.",
+    });
+  }
+
+  try {
+    const user = await User.findOne({
+      emailVerificationTokenHash: hashAccountToken(token),
+      emailVerificationExpiresAt: { $gt: new Date() },
+    });
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "This verification link is invalid or expired.",
+      });
+    }
+
+    user.emailVerified = true;
+    user.emailVerificationTokenHash = undefined;
+    user.emailVerificationExpiresAt = undefined;
+    await user.save();
+    return res.status(200).json({
+      success: true,
+      message: "Email verified. You can now log in.",
+    });
+  } catch (error) {
+    console.error("Verify email error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to verify this email address.",
+    });
+  }
+};
+
+export const resendVerification = async (req, res) => {
+  const genericResponse = {
+    success: true,
+    message: "If the account needs verification, a new link will be sent.",
+  };
+  const email =
+    typeof req.body?.email === "string"
+      ? req.body.email.trim().toLowerCase()
+      : "";
+
+  try {
+    if (!email || email.length > 254) {
+      return res.status(200).json(genericResponse);
+    }
+
+    const user = await User.findOne({ email });
+    if (!user || user.emailVerified) {
+      return res.status(200).json(genericResponse);
+    }
+
+    const token = createAccountToken();
+    user.emailVerificationTokenHash = hashAccountToken(token);
+    user.emailVerificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await user.save();
+    await sendVerificationEmail(user, token);
+    return res.status(200).json(genericResponse);
+  } catch (error) {
+    console.error("Resend verification error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to resend the verification email.",
+    });
+  }
 };

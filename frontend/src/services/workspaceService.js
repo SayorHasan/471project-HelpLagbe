@@ -17,3 +17,11 @@ export const shareImage = (bookingId, file, caption) => {
     .post(`/workspaces/${bookingId}/images`, form, { headers: { "Content-Type": "multipart/form-data" } })
     .then((res) => res.data);
 };
+
+export const getWorkspaceImage = (bookingId, filename) =>
+  api
+    .get(
+      `/workspaces/bookings/${bookingId}/files/${encodeURIComponent(filename)}`,
+      { responseType: "blob" }
+    )
+    .then((res) => res.data);

@@ -18,6 +18,7 @@ import {
   requireApprovedProvider,
 } from "../middleware/authMiddleware.js";
 import { uploadWorkEvidence } from "../middleware/uploadMiddleware.js";
+import { uploadLimiter } from "../middleware/rateLimiters.js";
 
 const router = express.Router();
 
@@ -82,6 +83,7 @@ router.post(
   "/:bookingId/evidence",
   authorizeRoles("provider"),
   requireApprovedProvider,
+  uploadLimiter,
   uploadWorkEvidence,
   uploadBookingEvidence
 );

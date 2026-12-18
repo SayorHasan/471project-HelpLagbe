@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   CalendarDays,
   Mail,
@@ -50,7 +50,8 @@ const formatAccountDate = (date) => {
 };
 
 function Profile() {
-  const { updateUser } = useAuth();
+  const { updateUser, clearAuthentication } = useAuth();
+  const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
   const [reviewSummary, setReviewSummary] = useState(null);
   const [reviewsError, setReviewsError] = useState("");
@@ -158,13 +159,18 @@ function Profile() {
       setError("");
       setSuccess("");
       const response = await updateCustomerProfile({ name, email, phone });
+      if (response.requiresEmailVerification) {
+        clearAuthentication();
+        navigate(`/verify-email?email=${encodeURIComponent(response.user.email)}`);
+        return;
+      }
       setProfile(response.user);
       setFormData({
         name: response.user.name,
         email: response.user.email,
         phone: response.user.phone,
       });
-      updateUser(response.user, response.token);
+      updateUser(response.user);
       setEditing(false);
       setSuccess("Your profile has been updated.");
     } catch (requestError) {

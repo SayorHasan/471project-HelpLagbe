@@ -1,7 +1,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Clock, Plus, Trash2, Save, RefreshCw } from "lucide-react";
-import { useAuth } from "../../context/useAuth";
 import {
   getMyAvailability,
   updateMyAvailability,
@@ -38,8 +37,6 @@ const formatUnavailableTime = (value, timezone) =>
   });
 
 function Schedule() {
-  const { token } = useAuth();
-
   const [workingDays, setWorkingDays] = useState(defaultWorkingDays);
   const [holidays, setHolidays] = useState([]);
   const [unavailablePeriods, setUnavailablePeriods] = useState([]);
@@ -60,7 +57,7 @@ function Schedule() {
   const [success, setSuccess] = useState("");
 
   const fetchAvailability = useCallback(async () => {
-    const response = await getMyAvailability(token);
+    const response = await getMyAvailability();
     const availability = response?.availability;
     if (
       !availability ||
@@ -73,7 +70,7 @@ function Schedule() {
     }
 
     return availability;
-  }, [token]);
+  }, []);
 
   const applyAvailability = useCallback((availability) => {
     const loadedTimezone = availability.timezone || defaultTimezone;
@@ -230,8 +227,7 @@ function Schedule() {
             endDate: dateTimeLocalInZoneToISO(period.endDate, timezone),
             reason: period.reason,
           })),
-        },
-        token
+        }
       );
 
       setWorkingDays(response.availability.workingDays);

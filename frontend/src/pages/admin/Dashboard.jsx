@@ -19,7 +19,7 @@ import { serviceRequestCategories } from "../../services/serviceCatalog";
 import "./dashboard.css";
 
 function AdminDashboard() {
-  const { user, token } = useAuth();
+  const { user } = useAuth();
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -27,7 +27,7 @@ function AdminDashboard() {
   useEffect(() => {
     let active = true;
 
-    getAdminDashboardSummary(token)
+    getAdminDashboardSummary()
       .then((data) => {
         if (active) setSummary(data.summary);
       })
@@ -46,7 +46,7 @@ function AdminDashboard() {
     return () => {
       active = false;
     };
-  }, [token]);
+  }, []);
 
   const stats = [
     {

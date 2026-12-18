@@ -88,7 +88,7 @@ export const searchProfessionals = async (req, res) => {
 
     // Apply the existing database filters first, then rank fuzzy keyword matches.
     const candidates = await User.find(filter)
-      .select("name profileImage skills experienceYears serviceCategories serviceAreas serviceLocation serviceCharges portfolioImages")
+      .select("name profileImage skills experienceYears serviceCategories serviceAreas serviceCharges portfolioImages")
       .sort({ experienceYears: -1, name: 1 });
     const providers = rankProfessionals(candidates, keyword);
 
@@ -194,6 +194,18 @@ export const getProfessionalById = async (req, res) => {
       return res.status(404).json({ success: false, message: "Professional not found." });
     }
 
+    const canViewPhone =
+      req.user?.role === "admin" ||
+      professional._id.toString() === req.user?._id?.toString() ||
+      (req.user?.role === "customer" &&
+        Boolean(
+          await Booking.exists({
+            customer: req.user._id,
+            provider: professional._id,
+            status: { $in: ["confirmed", "in-progress"] },
+          })
+        ));
+
     const reviews = await Review.find({ provider: professionalId })
       .select("customer rating comment createdAt")
       .populate("customer", "name")
@@ -204,6 +216,7 @@ export const getProfessionalById = async (req, res) => {
       success: true,
       professional: {
         ...professional.toObject(),
+        phone: canViewPhone ? professional.phone : null,
         reviews,
         rating: {
           averageRating: rating?.averageRating || 0,

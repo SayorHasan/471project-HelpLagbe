@@ -15,6 +15,7 @@ import {
   requireApprovedProvider,
 } from "../middleware/authMiddleware.js";
 import { uploadReferenceImages } from "../middleware/uploadMiddleware.js";
+import { uploadLimiter } from "../middleware/rateLimiters.js";
 
 const router = express.Router();
 
@@ -25,6 +26,7 @@ router.use(protect);
 router.post(
   "/",
   authorizeRoles("customer"),
+  uploadLimiter,
   uploadReferenceImages,
   createServiceRequest
 );
@@ -38,6 +40,7 @@ router.get(
 router.patch(
   "/:requestId",
   authorizeRoles("customer"),
+  uploadLimiter,
   uploadReferenceImages,
   updateServiceRequest
 );
@@ -45,6 +48,7 @@ router.patch(
 router.put(
   "/:requestId",
   authorizeRoles("customer"),
+  uploadLimiter,
   uploadReferenceImages,
   updateServiceRequest
 );

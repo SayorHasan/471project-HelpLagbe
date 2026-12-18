@@ -1,4 +1,5 @@
 import api from "./api";
+import { resolveAssetUrl } from "./assetUrl";
 
 export const getCustomerProfile = async () => {
   const response = await api.get("/users/profile");
@@ -10,19 +11,7 @@ export const updateCustomerProfile = async (profileData) => {
   return response.data;
 };
 
-export const SERVER_URL = "http://localhost:3000";
-
-export const getImageLink = (imageUrl) => {
-  if (!imageUrl) return "";
-  if (
-    imageUrl.startsWith("http://") ||
-    imageUrl.startsWith("https://") ||
-    imageUrl.startsWith("data:")
-  ) {
-    return imageUrl;
-  }
-  return `${SERVER_URL}${imageUrl}`;
-};
+export const getImageLink = resolveAssetUrl;
 
 const formDataHeaders = {
   headers: { "Content-Type": "multipart/form-data" },

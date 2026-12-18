@@ -1,24 +1,35 @@
 
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import {
+  ACCESS_COOKIE_NAME,
+  hasValidCsrfToken,
+  readCookie,
+} from "../utils/authCookies.js";
+import { isCurrentTokenVersion } from "../utils/accessToken.js";
 
-export const protect = async (req, res, next) => {
+const authenticateRequest = async (req, res, next, optional) => {
   const authHeader = req.headers.authorization;
+  const bearerToken =
+    authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : null;
+  const cookieToken = readCookie(req.headers.cookie, ACCESS_COOKIE_NAME);
+  const token = bearerToken || cookieToken;
+  const authenticatedWithCookie = !bearerToken && Boolean(cookieToken);
 
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+  if (!token) {
+    if (optional) return next();
     return res.status(401).json({
       success: false,
       message: "Authentication required. Please log in.",
     });
   }
 
-  const token = authHeader.split(" ")[1];
-
   let decoded;
 
   try {
     decoded = jwt.verify(token, process.env.JWT_SECRET);
   } catch (error) {
+    if (optional) return next();
     return res.status(401).json({
       success: false,
       message:
@@ -31,6 +42,7 @@ export const protect = async (req, res, next) => {
   const user = await User.findById(decoded.id);
 
   if (!user) {
+    if (optional) return next();
     return res.status(401).json({
       success: false,
       message: "User account not found.",
@@ -38,16 +50,42 @@ export const protect = async (req, res, next) => {
   }
 
   if (!user.isActive) {
+    if (optional) return next();
     return res.status(403).json({
       success: false,
       message: "Your account has been deactivated.",
     });
   }
 
+  if (!isCurrentTokenVersion(decoded, user)) {
+    if (optional) return next();
+    return res.status(401).json({
+      success: false,
+      message: "Your session has been revoked. Please log in again.",
+    });
+  }
+
+  if (
+    authenticatedWithCookie &&
+    !["GET", "HEAD", "OPTIONS"].includes(req.method) &&
+    !hasValidCsrfToken(req)
+  ) {
+    return res.status(403).json({
+      success: false,
+      message: "Invalid or missing CSRF token. Refresh the page and try again.",
+    });
+  }
+
   req.user = user;
 
-  next();
+  return next();
 };
+
+export const protect = (req, res, next) =>
+  authenticateRequest(req, res, next, false);
+
+export const optionalProtect = (req, res, next) =>
+  authenticateRequest(req, res, next, true);
 
 export const authorizeRoles = (...roles) => {
   return (req, res, next) => {
