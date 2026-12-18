@@ -6,6 +6,10 @@ import {
   isValidEmail,
   sendEmailSafely,
 } from "../src/services/mailtrapEmailService.js";
+import {
+  getProviderAcceptanceEmailAlert,
+  getProviderProgressEmailAlert,
+} from "../src/utils/emailNotifications.js";
 
 test("validates recipient email addresses", () => {
   assert.equal(isValidEmail("customer@example.com"), true);
@@ -118,4 +122,62 @@ test("Mailtrap delivery failures are logged and do not throw", async () => {
   assert.equal(logs[0][1].event, "test.event");
   assert.equal(logs[0][1].requestId, "request-1");
   assert.equal(logs[0][1].error, "Mailtrap unavailable");
+});
+
+test("provider progress alerts target the customer only", () => {
+  const booking = {
+    _id: "booking-1",
+    customer: "customer-1",
+    provider: "provider-1",
+    request: "request-1",
+    quotation: "quotation-1",
+    jobTitle: "House cleaning",
+    jobCategory: "Cleaning",
+    startTime: "2026-12-20T10:00:00.000Z",
+  };
+
+  const started = getProviderProgressEmailAlert({
+    booking,
+    status: "in-progress",
+  });
+  const completed = getProviderProgressEmailAlert({
+    booking,
+    status: "completed",
+  });
+
+  assert.deepEqual(started.userIds, ["customer-1"]);
+  assert.equal(started.event, "booking.progress.in_progress");
+  assert.match(started.text, /started your job/i);
+  assert.deepEqual(completed.userIds, ["customer-1"]);
+  assert.equal(completed.event, "booking.progress.completed");
+  assert.match(completed.text, /completed your job/i);
+});
+
+test("provider acceptance alert targets the customer only", () => {
+  const alert = getProviderAcceptanceEmailAlert({
+    booking: {
+      _id: "booking-1",
+      customer: "customer-1",
+      provider: "provider-1",
+      request: "request-1",
+      quotation: "quotation-1",
+      agreedPrice: 1500,
+    },
+    bookingTime: "20 Dec 2026, 10:00",
+  });
+
+  assert.deepEqual(alert.userIds, ["customer-1"]);
+  assert.equal(alert.event, "quotation.accepted_by_provider");
+  assert.match(alert.text, /provider accepted your bid/i);
+  assert.match(alert.text, /BDT 1500/i);
+});
+
+test("customer cancellation does not create a provider progress alert", () => {
+  assert.equal(
+    getProviderProgressEmailAlert({
+      booking: { customer: "customer-1" },
+      status: "cancelled",
+    }),
+    null
+  );
 });
