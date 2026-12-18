@@ -118,7 +118,7 @@ export const declineQuotation = async (req, res) => {
             },
           },
         },
-        { new: true, runValidators: true, session }
+        { returnDocument: "after", runValidators: true, session }
       );
       if (!declinedQuotation) {
         const error = new Error(
