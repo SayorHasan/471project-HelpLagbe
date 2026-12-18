@@ -5,6 +5,7 @@ import Quotation from "../models/Quotation.js";
 import Availability from "../models/Availability.js";
 import Booking from "../models/Booking.js";
 import Review from "../models/Review.js";
+import User from "../models/User.js";
 import { canProviderAccessRequest, providerRequestVisibility, providerMatchesRequest } from "../utils/directRequests.js";
 import { emitRequestToProviders } from "../utils/requestRealtime.js";
 import checkProviderAvailability from "../utils/checkProviderAvailability.js";
@@ -12,10 +13,17 @@ import {
   canRespondToQuotation,
   getQuotationOffers,
   getLatestQuotationOffer,
+  isDifferentFromDeclinedPrice,
+  isRequestOpenForRevision,
+  MAX_QUOTATION_REVISIONS,
 } from "../utils/quotationOffers.js";
 import {
   emitToUsers,
 } from "../realtime.js";
+import {
+  createNotifications,
+  emitProviderNotifications,
+} from "../utils/providerNotifications.js";
 import { sendEmailToUsersSafely } from "../utils/emailNotifications.js";
 import { buildEmailHtml } from "../utils/emailTemplates.js";
 
@@ -56,10 +64,7 @@ export const createQuotation = async (req, res) => {
     }
 
     // Only open requests can receive quotations
-    if (
-      serviceRequest.status !== "active" ||
-      serviceRequest.preferredStart <= new Date()
-    ) {
+    if (!isRequestOpenForRevision(serviceRequest)) {
       return res.status(400).json({
         success: false,
         message: "This service request is no longer available.",
@@ -86,6 +91,7 @@ export const createQuotation = async (req, res) => {
         const currentRequest = await ServiceRequest.findOne({
           _id: serviceRequest._id,
           status: "active",
+          progressStatus: { $nin: ["completed", "cancelled"] },
           preferredStart: { $gt: new Date() },
           ...providerRequestVisibility(req.user._id),
         }).session(session);
@@ -262,6 +268,8 @@ export const createQuotation = async (req, res) => {
 export const createCounterOffer = async (req, res) => {
   const { quotationId } = req.params;
   const { price } = req.body;
+  const message =
+    typeof req.body?.message === "string" ? req.body.message.trim() : "";
 
   if (!mongoose.Types.ObjectId.isValid(quotationId)) {
     return res.status(400).json({
@@ -276,12 +284,20 @@ export const createCounterOffer = async (req, res) => {
       message: "Please provide a valid price.",
     });
   }
+  if (message.length > 1500) {
+    return res.status(400).json({
+      success: false,
+      message: "Offer message cannot exceed 1500 characters.",
+    });
+  }
 
   const session = await mongoose.startSession();
   let requestId;
   let customerId;
   let providerId;
   let updatedQuotation;
+  let revisionNotifications = [];
+  let isRevision = false;
 
   try {
     await session.withTransaction(async () => {
@@ -312,36 +328,145 @@ export const createCounterOffer = async (req, res) => {
         throw error;
       }
 
-      if (
-        !canRespondToQuotation({
-          quotation,
-          serviceRequest,
-          user: req.user,
-        })
-      ) {
-        const isParticipant =
-          (req.user.role === "customer" &&
-            serviceRequest.customer.toString() === req.user._id.toString()) ||
-          (req.user.role === "provider" &&
-            quotation.provider.toString() === req.user._id.toString());
-        const error = new Error(
-          isParticipant
-            ? "Wait for the other participant to respond before making another offer."
-            : "You are not authorized to negotiate this quotation."
+      isRevision =
+        req.user.role === "provider" &&
+        quotation.provider.toString() === req.user._id.toString() &&
+        ["counter_declined", "terms_updated"].includes(quotation.status);
+
+      if (isRevision) {
+        if (
+          serviceRequest.status !== "active" ||
+          serviceRequest.preferredStart <= new Date()
+        ) {
+          const error = new Error(
+            "This request is no longer open for revised offers."
+          );
+          error.statusCode = 409;
+          throw error;
+        }
+
+        if (Number(quotation.revisionCount || 0) >= MAX_QUOTATION_REVISIONS) {
+          const error = new Error(
+            `You have reached the maximum of ${MAX_QUOTATION_REVISIONS} revised offers for this request.`
+          );
+          error.statusCode = 409;
+          throw error;
+        }
+        if (!isDifferentFromDeclinedPrice(quotation, price)) {
+          const error = new Error(
+            "Choose a different price from the one the customer declined."
+          );
+          error.statusCode = 400;
+          throw error;
+        }
+
+        const requestLock = await ServiceRequest.updateOne(
+          {
+            _id: serviceRequest._id,
+            status: "active",
+            progressStatus: { $nin: ["completed", "cancelled"] },
+            preferredStart: { $gt: new Date() },
+          },
+          { $inc: { quotationRevisionVersion: 1 } },
+          { session }
         );
-        error.statusCode = isParticipant ? 409 : 403;
+        if (requestLock.modifiedCount !== 1) {
+          const error = new Error(
+            "This request is no longer open for revised offers."
+          );
+          error.statusCode = 409;
+          throw error;
+        }
+
+        const offers = getQuotationOffers(quotation);
+        offers.push({
+          price,
+          proposedBy: req.user._id,
+          createdAt: new Date(),
+          message,
+        });
+        quotation.offers = offers;
+        quotation.price = price;
+        quotation.proposal = message || quotation.proposal;
+        quotation.status = "pending";
+        quotation.revisionCount += 1;
+        await quotation.save({ session });
+
+        const provider = await User.findById(quotation.provider)
+          .select("name")
+          .session(session);
+        const providerName = provider?.name || "The provider";
+        const customerPath =
+          `/customer/requests/${serviceRequest._id}/quotations`;
+        const providerPath =
+          `/provider/quotations?requestId=${serviceRequest._id}&quotationId=${quotation._id}`;
+        revisionNotifications = await createNotifications({
+          entries: [
+            {
+              recipientId: serviceRequest.customer,
+              quotationId: quotation._id,
+              targetPath: customerPath,
+              message: `${providerName} submitted a revised counter-offer of ৳${price}.`,
+            },
+            {
+              recipientId: quotation.provider,
+              quotationId: quotation._id,
+              targetPath: providerPath,
+              message: `Your revised counter-offer of ৳${price} was sent to the customer.`,
+            },
+          ],
+          type: "quotation-revised",
+          title: "Revised counter-offer submitted",
+          message: `${providerName} submitted a revised counter-offer of ৳${price}.`,
+          requestId: serviceRequest._id,
+          session,
+          emit: false,
+        });
+      } else if (
+        quotation.status !== "pending" ||
+        (req.user.role === "provider" &&
+          quotation.provider.toString() !== req.user._id.toString())
+      ) {
+        const error = new Error(
+          "Only an open quotation or your declined counter-offer can be updated."
+        );
+        error.statusCode = 409;
         throw error;
       }
 
-      const offers = getQuotationOffers(quotation);
-      offers.push({
-        price,
-        proposedBy: req.user._id,
-        createdAt: new Date(),
-      });
-      quotation.offers = offers;
-      quotation.price = price;
-      await quotation.save({ session });
+      if (!isRevision) {
+        if (
+          !canRespondToQuotation({
+            quotation,
+            serviceRequest,
+            user: req.user,
+          })
+        ) {
+          const isParticipant =
+            (req.user.role === "customer" &&
+              serviceRequest.customer.toString() === req.user._id.toString()) ||
+            (req.user.role === "provider" &&
+              quotation.provider.toString() === req.user._id.toString());
+          const error = new Error(
+            isParticipant
+              ? "Wait for the other participant to respond before making another offer."
+              : "You are not authorized to negotiate this quotation."
+          );
+          error.statusCode = isParticipant ? 409 : 403;
+          throw error;
+        }
+
+        const offers = getQuotationOffers(quotation);
+        offers.push({
+          price,
+          proposedBy: req.user._id,
+          createdAt: new Date(),
+          message,
+        });
+        quotation.offers = offers;
+        quotation.price = price;
+        await quotation.save({ session });
+      }
       requestId = serviceRequest._id;
       customerId = serviceRequest.customer;
       providerId = quotation.provider;
@@ -357,32 +482,40 @@ export const createCounterOffer = async (req, res) => {
       }
     );
 
-    const counterOfferText =
-      `The customer submitted a reverse bid of BDT ${updatedQuotation.price}.`;
-    await sendEmailToUsersSafely({
-      userIds: [providerId],
-      subject: "New reverse bid received on HelpLagbe",
-      text: `${counterOfferText} Open HelpLagbe to respond.`,
-      html: buildEmailHtml({
-        heading: "New reverse bid received",
-        message: counterOfferText,
-        details: [
-          {
-            label: "Proposed price",
-            value: `BDT ${updatedQuotation.price}`,
-          },
-        ],
-      }),
-      event: "quotation.counteroffer",
-      referenceIds: {
-        requestId: requestId.toString(),
-        quotationId: updatedQuotation._id.toString(),
-      },
-    });
+    if (revisionNotifications.length) {
+      emitProviderNotifications(revisionNotifications);
+    }
+
+    if (!isRevision) {
+      const counterOfferText =
+        `The customer submitted a reverse bid of BDT ${updatedQuotation.price}.`;
+      await sendEmailToUsersSafely({
+        userIds: [providerId],
+        subject: "New reverse bid received on HelpLagbe",
+        text: `${counterOfferText} Open HelpLagbe to respond.`,
+        html: buildEmailHtml({
+          heading: "New reverse bid received",
+          message: counterOfferText,
+          details: [
+            {
+              label: "Proposed price",
+              value: `BDT ${updatedQuotation.price}`,
+            },
+          ],
+        }),
+        event: "quotation.counteroffer",
+        referenceIds: {
+          requestId: requestId.toString(),
+          quotationId: updatedQuotation._id.toString(),
+        },
+      });
+    }
 
     return res.status(200).json({
       success: true,
-      message: "Counteroffer submitted successfully.",
+      message: isRevision
+        ? "Revised counter-offer submitted successfully."
+        : "Counteroffer submitted successfully.",
       quotation: updatedQuotation,
     });
   } catch (error) {
@@ -419,7 +552,15 @@ export const getRequestQuotations = async (req, res) => {
     // Retrieve all quotations submitted for this request
     const quotations = await Quotation.find({
       request: requestId,
-      status: { $in: ["pending", "accepted", "closed"] },
+      status: {
+        $in: [
+          "pending",
+          "counter_declined",
+          "terms_updated",
+          "accepted",
+          "closed",
+        ],
+      },
     })
       .populate(
         "provider",
@@ -561,12 +702,21 @@ export const getProviderQuotations = async (req, res) => {
   try {
     const quotations = await Quotation.find({
       provider: req.user._id,
-      status: { $in: ["pending", "accepted", "closed", "cancelled"] },
+      status: {
+        $in: [
+          "pending",
+          "counter_declined",
+          "terms_updated",
+          "accepted",
+          "closed",
+          "cancelled",
+        ],
+      },
     })
       .populate({
         path: "request",
         select:
-          "requestId title category description preferredStart progressStatus statusHistory customer booking",
+          "requestId title category description address area preferredStart estimatedDurationMinutes budget status progressStatus statusHistory customer booking",
         populate: { path: "customer", select: "name" },
       })
       .populate("offers.proposedBy", "name role")

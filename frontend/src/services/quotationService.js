@@ -31,9 +31,17 @@ export const getProviderQuotations = async () => {
   return response.data;
 };
 
-export const createCounterOffer = async (quotationId, price) => {
+export const createCounterOffer = async (quotationId, price, message = "") => {
   const response = await api.post(`/quotations/${quotationId}/offers`, {
     price,
+    message,
+  });
+  return response.data;
+};
+
+export const declineQuotation = async (quotationId, reason) => {
+  const response = await api.patch(`/quotations/${quotationId}/decline`, {
+    reason,
   });
   return response.data;
 };

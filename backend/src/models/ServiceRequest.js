@@ -161,6 +161,12 @@ const serviceRequestSchema = new mongoose.Schema(
       ref: "Booking",
       default: null,
     },
+
+    quotationRevisionVersion: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
   },
   {
     timestamps: true,

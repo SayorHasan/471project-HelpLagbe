@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import Notification from "../models/Notification.js";
 
-export const getProviderNotifications = async (req, res) => {
+export const getNotifications = async (req, res) => {
   try {
     const notifications = await Notification.find({
       recipient: req.user._id,
@@ -16,7 +16,7 @@ export const getProviderNotifications = async (req, res) => {
       notifications,
     });
   } catch (error) {
-    console.error("Get provider notifications error:", error);
+    console.error("Get notifications error:", error);
     return res.status(500).json({
       success: false,
       message: "Failed to retrieve notifications.",
@@ -24,7 +24,7 @@ export const getProviderNotifications = async (req, res) => {
   }
 };
 
-export const markProviderNotificationRead = async (req, res) => {
+export const markNotificationRead = async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(req.params.notificationId)) {
     return res.status(400).json({
       success: false,
@@ -54,7 +54,7 @@ export const markProviderNotificationRead = async (req, res) => {
       notification,
     });
   } catch (error) {
-    console.error("Mark provider notification read error:", error);
+    console.error("Mark notification read error:", error);
     return res.status(500).json({
       success: false,
       message: "Failed to update notification.",
@@ -62,7 +62,7 @@ export const markProviderNotificationRead = async (req, res) => {
   }
 };
 
-export const markAllProviderNotificationsRead = async (req, res) => {
+export const markAllNotificationsRead = async (req, res) => {
   try {
     const result = await Notification.updateMany(
       { recipient: req.user._id, readAt: null },
@@ -74,7 +74,7 @@ export const markAllProviderNotificationsRead = async (req, res) => {
       updatedCount: result.modifiedCount,
     });
   } catch (error) {
-    console.error("Mark all provider notifications read error:", error);
+    console.error("Mark all notifications read error:", error);
     return res.status(500).json({
       success: false,
       message: "Failed to update notifications.",

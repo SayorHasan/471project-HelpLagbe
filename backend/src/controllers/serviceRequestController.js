@@ -22,6 +22,7 @@ import {
 } from "../utils/providerNotifications.js";
 import { sendEmailToUsersSafely } from "../utils/emailNotifications.js";
 import { buildEmailHtml } from "../utils/emailTemplates.js";
+import { filterAvailableProviders } from "../utils/providerAvailability.js";
 
 const requiredFieldsMessage =
   "Service category, location, preferred date and time, and job description are required.";
@@ -178,43 +179,35 @@ const getChangedCoreFields = (serviceRequest, data) =>
       !isSameValue(field, serviceRequest[field], data[field])
   );
 
-const removeOutdatedQuotations = async (
+const flagOutdatedQuotations = async (
   serviceRequest,
   outdatedQuotations,
-  submittedQuotations,
   session
 ) => {
   if (outdatedQuotations.length) {
-    await Quotation.deleteMany({
-      _id: { $in: outdatedQuotations.map((quotation) => quotation._id) },
-      status: { $in: ["pending", "closed", "withdrawn"] },
-    }).session(session);
-  }
-
-  const remainingQuotations = await Quotation.countDocuments({
-    request: serviceRequest._id,
-  }).session(session);
-  if (remainingQuotations === 0 && serviceRequest.progressStatus === "quotation-received") {
-    serviceRequest.progressStatus = "requested";
-    serviceRequest.statusHistory = serviceRequest.statusHistory.filter(
-      (entry) => entry.status !== "quotation-received"
+    await Quotation.updateMany(
+      {
+        _id: { $in: outdatedQuotations.map((quotation) => quotation._id) },
+        status: { $in: ["pending", "counter_declined", "terms_updated"] },
+      },
+      { $set: { status: "terms_updated" } },
+      { session }
     );
-    await serviceRequest.save({ session });
   }
 
-  const providerIds = [
-    ...new Set(
-      submittedQuotations.map((quotation) => quotation.provider.toString())
-    ),
-  ];
+  const providerIds = outdatedQuotations.map((quotation) => quotation.provider);
   const requestName = serviceRequest.title || serviceRequest.category;
   const area = serviceRequest.area || serviceRequest.address || "your area";
-  const message = `Customer updated details for '${requestName}' in ${area}. Review changes and update your quotation.`;
+  const message =
+    `Customer updated details for '${requestName}' in ${area}. ` +
+    "Your previous offer is marked as needing review; submit an updated offer.";
 
   const notifications = await createProviderNotifications({
-    entries: providerIds.map((providerId) => ({
-      providerId,
-      targetPath: `/provider/requests?requestId=${serviceRequest._id}`,
+    entries: outdatedQuotations.map((quotation) => ({
+      providerId: quotation.provider,
+      quotationId: quotation._id,
+      targetPath:
+        `/provider/quotations?requestId=${serviceRequest._id}&quotationId=${quotation._id}&revise=1`,
     })),
     type: "request-updated",
     title: "Request updated",
@@ -224,7 +217,12 @@ const removeOutdatedQuotations = async (
     emit: false,
   });
 
-  return { notifications, providerIds, message, requestName };
+  return {
+    notifications,
+    providerIds: [...new Set(providerIds.map((id) => id.toString()))],
+    message,
+    requestName,
+  };
 };
 
 const pickRequestFields = (body) =>
@@ -376,10 +374,16 @@ export const createServiceRequest = async (req, res) => {
               .session(session)
               .lean()
             : [];
+        const availableProviderIds = targetProvider
+          ? matchingProviders.map((provider) => provider._id)
+          : await filterAvailableProviders(
+            matchingProviders.map((provider) => provider._id),
+            serviceRequest
+          );
         const area = serviceRequest.area || serviceRequest.address;
         providerNotifications = await createProviderNotifications({
-          entries: matchingProviders.map((provider) => ({
-            providerId: provider._id,
+          entries: availableProviderIds.map((providerId) => ({
+            providerId,
             targetPath: `/provider/requests?requestId=${serviceRequest._id}`,
           })),
           type: "new-job-available",
@@ -598,7 +602,9 @@ export const updateServiceRequest = async (req, res) => {
       : [];
     const outdatedQuotations = submittedQuotations.filter(
       (quotation) =>
-        ["pending", "closed", "withdrawn"].includes(quotation.status)
+        ["pending", "counter_declined", "terms_updated"].includes(
+          quotation.status
+        )
     );
 
     if (data.estimatedDurationMinutes !== undefined) {
@@ -657,11 +663,10 @@ export const updateServiceRequest = async (req, res) => {
           throw error;
         }
 
-        if (submittedQuotations.length > 0) {
-          updateNotificationData = await removeOutdatedQuotations(
+        if (outdatedQuotations.length > 0) {
+          updateNotificationData = await flagOutdatedQuotations(
             updatedRequest,
             outdatedQuotations,
-            submittedQuotations,
             session
           );
         }
@@ -680,6 +685,10 @@ export const updateServiceRequest = async (req, res) => {
       emitToUsers(updateNotificationData.providerIds, "quotation:outdated", {
         requestId: updatedRequest._id.toString(),
         message: updateNotificationData.message,
+      });
+      emitToUsers(updateNotificationData.providerIds, "quotation:updated", {
+        requestId: updatedRequest._id.toString(),
+        action: "terms_updated",
       });
       await sendEmailToUsersSafely({
         userIds: updateNotificationData.providerIds,
@@ -715,7 +724,7 @@ export const updateServiceRequest = async (req, res) => {
       success: true,
       message:
         outdatedQuotations.length > 0
-          ? "Service request updated. Earlier offers were removed because the details changed."
+          ? "Service request updated. Existing offers were marked as needing review because the details changed."
           : "Service request updated successfully.",
       removedQuotations: outdatedQuotations.length,
       serviceRequest: updatedRequest,

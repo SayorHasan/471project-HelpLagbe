@@ -6,8 +6,10 @@ import { useAuth } from "../../context/useAuth";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import {
   acceptQuotation,
+  declineQuotation,
   getRequestQuotations,
 } from "../../services/quotationService";
+import QuotationDeclineForm from "./QuotationDeclineForm";
 import "./liveBidPopup.css";
 
 const formatPrice = (price) => `৳${Number(price).toLocaleString("en-BD")}`;
@@ -25,6 +27,8 @@ function LiveBidPopup() {
   const navigate = useNavigate();
   const [bids, setBids] = useState([]);
   const [acceptingId, setAcceptingId] = useState(null);
+  const [decliningId, setDecliningId] = useState(null);
+  const [declineFormId, setDeclineFormId] = useState(null);
   const [error, setError] = useState("");
   const isCustomer = user?.role === "customer";
 
@@ -57,8 +61,23 @@ function LiveBidPopup() {
     return () => socket.off("quotation:updated", handleQuotationUpdate);
   }, [isCustomer, socket]);
 
-  const declineBid = (quotationId) => {
-    setBids((current) => current.filter((bid) => bid.quotation._id !== quotationId));
+  const declineBid = async (quotationId, reason) => {
+    try {
+      setDecliningId(quotationId);
+      setError("");
+      await declineQuotation(quotationId, reason);
+      setBids((current) => current.filter((bid) => bid.quotation._id !== quotationId));
+      setDeclineFormId(null);
+      return true;
+    } catch (declineError) {
+      setError(
+        declineError.response?.data?.message ||
+          "Unable to decline this offer. Please try again."
+      );
+      throw declineError;
+    } finally {
+      setDecliningId(null);
+    }
   };
 
   const acceptBid = async (bid) => {
@@ -151,8 +170,8 @@ function LiveBidPopup() {
                   <button
                     type="button"
                     className="live-bid-decline"
-                    onClick={() => declineBid(quotation._id)}
-                    disabled={Boolean(acceptingId)}
+                    onClick={() => setDeclineFormId(quotation._id)}
+                    disabled={Boolean(acceptingId || decliningId)}
                   >
                     Decline
                   </button>
@@ -160,11 +179,18 @@ function LiveBidPopup() {
                     type="button"
                     className="live-bid-accept"
                     onClick={() => acceptBid(bid)}
-                    disabled={Boolean(acceptingId)}
+                    disabled={Boolean(acceptingId || decliningId || declineFormId)}
                   >
                     {isAccepting ? <LoaderCircle size={18} className="live-bid-spin" /> : "Accept"}
                   </button>
                 </div>
+                {declineFormId === quotation._id && (
+                  <QuotationDeclineForm
+                    submitting={decliningId === quotation._id}
+                    onCancel={() => setDeclineFormId(null)}
+                    onSubmit={(reason) => declineBid(quotation._id, reason)}
+                  />
+                )}
               </div>
             );
           })}
