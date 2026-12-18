@@ -5,25 +5,32 @@ import {
   publishToUsers,
 } from "../src/utils/realtimeRooms.js";
 
-test("authenticated sockets only join their own private room", () => {
+test("authenticated sockets join their private and role rooms", () => {
   assert.deepEqual(
     getRealtimeRooms({
       userId: "customer-1",
       role: "customer",
       providerApproved: false,
     }),
-    ["user:customer-1"]
+    ["user:customer-1", "role:customer"]
   );
 });
 
-test("only approved providers join the request marketplace room", () => {
+test("providers join role, service-area, and approved marketplace rooms", () => {
   assert.deepEqual(
     getRealtimeRooms({
       userId: "provider-1",
       role: "provider",
       providerApproved: true,
+      serviceAreas: ["Dhaka", "North Dhaka", "Dhaka", " "],
     }),
-    ["user:provider-1", "providers:approved"]
+    [
+      "user:provider-1",
+      "role:provider",
+      "area:Dhaka",
+      "area:North Dhaka",
+      "providers:approved",
+    ]
   );
   assert.deepEqual(
     getRealtimeRooms({
@@ -31,7 +38,7 @@ test("only approved providers join the request marketplace room", () => {
       role: "provider",
       providerApproved: false,
     }),
-    ["user:provider-2"]
+    ["user:provider-2", "role:provider"]
   );
 });
 
@@ -64,6 +71,6 @@ test("socket users cannot join a client-selected room", () => {
       role: "customer",
       room: "user:victim",
     }),
-    ["user:customer-1"]
+    ["user:customer-1", "role:customer"]
   );
 });

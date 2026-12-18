@@ -1,13 +1,28 @@
-export const getRealtimeRooms = ({ userId, role, providerApproved }) => {
+export const getRealtimeRooms = ({
+  userId,
+  role,
+  providerApproved,
+  serviceAreas = [],
+}) => {
   if (!userId) {
     throw new Error("An authenticated user ID is required.");
   }
 
   const rooms = [`user:${userId}`];
+  if (role) {
+    rooms.push(`role:${role}`);
+  }
+  if (Array.isArray(serviceAreas)) {
+    for (const area of serviceAreas) {
+      if (typeof area === "string" && area.trim()) {
+        rooms.push(`area:${area.trim()}`);
+      }
+    }
+  }
   if (role === "provider" && providerApproved) {
     rooms.push("providers:approved");
   }
-  return rooms;
+  return [...new Set(rooms)];
 };
 
 export const publishToUsers = (socketServer, userIds, event, payload) => {
