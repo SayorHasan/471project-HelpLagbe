@@ -15,6 +15,7 @@ import {
   MessageSquareWarning,
   Search,
   ShieldCheck,
+  Sparkles,
   UserRound,
   X,
 } from "lucide-react";
@@ -40,6 +41,7 @@ const navigation = {
     { label: "My Quotations", path: "/provider/quotations", icon: HandCoins },
     { label: "My Bookings", path: "/provider/bookings", icon: BriefcaseBusiness },
     { label: "Service History", path: "/provider/history", icon: History },
+    { label: "Review Insights", path: "/provider/reviews", icon: Sparkles },
     { label: "Complaints", path: "/provider/complaints", icon: MessageSquareWarning },
     { label: "My Schedule", path: "/provider/schedule", icon: CalendarDays },
     { label: "Messages", path: "/provider/messages", icon: MessageCircle },
