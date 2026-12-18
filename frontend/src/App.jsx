@@ -32,6 +32,7 @@ import AdminComplaints from "./pages/admin/Complaints";
 import ReviewInsights from "./pages/provider/ReviewInsights";
 import MessageCenter from "./pages/messages/MessageCenter";
 import EarlyStartPrompt from "./components/common/EarlyStartPrompt";
+import LiveBidPopup from "./components/common/LiveBidPopup";
  
  
 function NotFound() {
@@ -193,6 +194,7 @@ function App() {
         <Route path="*" element={<NotFound />} />
       </Routes>
       <EarlyStartPrompt />
+      <LiveBidPopup />
     </BrowserRouter>
   );
 }
