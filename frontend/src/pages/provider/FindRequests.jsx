@@ -35,13 +35,9 @@ const emptyQuotationForm = {
 
 function FindRequests() {
   const socket = useRealtimeSocket();
-<<<<<<< HEAD
   const [searchParams, setSearchParams] = useSearchParams();
   const activeRequest = searchParams.get("requestId");
-=======
-  const [searchParams] = useSearchParams();
   const highlightedRequest = searchParams.get("request");
->>>>>>> main
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -142,7 +138,9 @@ function FindRequests() {
 
   useEffect(() => {
     if (highlightedRequest && requests.some((request) => request._id === highlightedRequest)) {
-      document.getElementById(`marketplace-request-${highlightedRequest}`)?.scrollIntoView({ block: "center" });
+      document
+        .getElementById(`provider-request-${highlightedRequest}`)
+        ?.scrollIntoView({ block: "center" });
     }
   }, [highlightedRequest, requests]);
 
@@ -434,7 +432,6 @@ function FindRequests() {
                       : ""
                   }`}
                   key={request._id}
-                  id={`marketplace-request-${request._id}`}
                 >
                   {/* Card heading */}
 
