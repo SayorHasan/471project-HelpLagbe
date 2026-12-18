@@ -4,9 +4,11 @@ import mongoose from "mongoose";
 import ServiceRequest from "../models/ServiceRequest.js";
 import Booking from "../models/Booking.js";
 import Quotation from "../models/Quotation.js";
+import User from "../models/User.js";
+import { providerMatchesRequest, providerRequestVisibility } from "../utils/directRequests.js";
+import { emitRequestToProviders } from "../utils/requestRealtime.js";
 import { removeUploadedFiles } from "../middleware/uploadMiddleware.js";
 import {
-  emitToApprovedProviders,
   emitToUsers,
 } from "../realtime.js";
 import { isValidLocationCoordinates } from "../utils/locationCoordinates.js";
@@ -220,6 +222,18 @@ const getRequestBody = (req) => {
   return JSON.parse(req.body.payload);
 };
 
+async function validateDirectProvider(targetProvider, data) {
+  if (typeof targetProvider !== "string" || !mongoose.isValidObjectId(targetProvider)) {
+    return "Invalid selected professional.";
+  }
+  const provider = await User.findById(targetProvider)
+    .select("role isActive providerVerification serviceCategories serviceAreas")
+    .lean();
+  return providerMatchesRequest(provider, data)
+    ? null
+    : "The selected professional is unavailable for this service category or area.";
+}
+
 const requestImageUrl = (file) => `/uploads/requests/${file.filename}`;
 
 const removeRequestImages = async (images = []) => {
@@ -295,9 +309,16 @@ export const createServiceRequest = async (req, res) => {
       });
     }
 
+    const targetProvider = body.targetProvider == null ? null : body.targetProvider;
+    if (targetProvider !== null) {
+      const directError = await validateDirectProvider(targetProvider, data);
+      if (directError) return res.status(400).json({ success: false, message: directError });
+    }
+
     const serviceRequest = await ServiceRequest.create({
       customer: req.user._id,
       ...data,
+      targetProvider,
       title: typeof data.title === "string" && data.title.trim()
         ? data.title.trim()
         : data.category.trim(),
@@ -316,9 +337,13 @@ export const createServiceRequest = async (req, res) => {
       requestId: serviceRequest._id.toString(),
       status: serviceRequest.status,
     });
-    emitToApprovedProviders("request:updated", {
+    emitRequestToProviders(serviceRequest.targetProvider, {
       requestId: serviceRequest._id.toString(),
       status: serviceRequest.status,
+      ...(serviceRequest.targetProvider ? {
+        directRequest: true,
+        message: "A customer sent you a direct service request.",
+      } : {}),
     });
     return res.status(201).json({
       success: true,
@@ -344,6 +369,7 @@ export const getMyServiceRequests = async (req, res) => {
         customer: req.user._id,
       })
         .populate("hiredQuotation")
+        .populate("targetProvider", "name serviceCategories serviceAreas")
         .populate("cancelledBy", "name role")
         .sort({ createdAt: -1 })
         .lean(),
@@ -493,6 +519,13 @@ export const updateServiceRequest = async (req, res) => {
       return res.status(400).json({ success: false, message: optionalError });
     }
 
+    // The recipient of a direct request is immutable. Edits must still fit
+    // that provider's current service categories and areas.
+    if (serviceRequest.targetProvider) {
+      const directError = await validateDirectProvider(String(serviceRequest.targetProvider), merged);
+      if (directError) return res.status(400).json({ success: false, message: directError });
+    }
+
     const changedCoreFields = getChangedCoreFields(serviceRequest, data);
     const outdatedQuotations = changedCoreFields.length > 0
       ? await Quotation.find({
@@ -566,7 +599,7 @@ export const updateServiceRequest = async (req, res) => {
       requestId: updatedRequest._id.toString(),
       status: updatedRequest.status,
     });
-    emitToApprovedProviders("request:updated", {
+    emitRequestToProviders(updatedRequest.targetProvider, {
       requestId: updatedRequest._id.toString(),
       status: updatedRequest.status,
     });
@@ -726,7 +759,7 @@ export const cancelServiceRequest = async (req, res) => {
         status: cancelledRequest.status,
       }
     );
-    emitToApprovedProviders("request:updated", {
+    emitRequestToProviders(cancelledRequest.targetProvider, {
       requestId: cancelledRequest._id.toString(),
       status: cancelledRequest.status,
     });
@@ -757,6 +790,7 @@ export const getOpenServiceRequests = async (req, res) => {
     const serviceRequests = await ServiceRequest.find({
       status: "active",
       preferredStart: { $gt: new Date() },
+      ...providerRequestVisibility(req.user._id),
     })
       .populate("customer", "name")
       .sort({ preferredStart: 1, createdAt: -1 });

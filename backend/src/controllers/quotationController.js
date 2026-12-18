@@ -5,6 +5,8 @@ import Quotation from "../models/Quotation.js";
 import Availability from "../models/Availability.js";
 import Booking from "../models/Booking.js";
 import Review from "../models/Review.js";
+import { canProviderAccessRequest, providerRequestVisibility, providerMatchesRequest } from "../utils/directRequests.js";
+import { emitRequestToProviders } from "../utils/requestRealtime.js";
 import checkProviderAvailability from "../utils/checkProviderAvailability.js";
 import {
   canRespondToQuotation,
@@ -12,7 +14,6 @@ import {
   getLatestQuotationOffer,
 } from "../utils/quotationOffers.js";
 import {
-  emitToApprovedProviders,
   emitToUsers,
 } from "../realtime.js";
 import { sendEmailToUsersSafely } from "../utils/emailNotifications.js";
@@ -43,11 +44,15 @@ export const createQuotation = async (req, res) => {
     // Find the requested service
     const serviceRequest = await ServiceRequest.findById(requestId);
 
-    if (!serviceRequest) {
+    if (!canProviderAccessRequest(serviceRequest, req.user._id)) {
       return res.status(404).json({
         success: false,
         message: "Service request not found.",
       });
+    }
+
+    if (serviceRequest.targetProvider && !providerMatchesRequest(req.user, serviceRequest)) {
+      return res.status(403).json({ success: false, message: "This direct request does not match your current services." });
     }
 
     // Only open requests can receive quotations
@@ -81,6 +86,8 @@ export const createQuotation = async (req, res) => {
         const currentRequest = await ServiceRequest.findOne({
           _id: serviceRequest._id,
           status: "active",
+          preferredStart: { $gt: new Date() },
+          ...providerRequestVisibility(req.user._id),
         }).session(session);
         if (!currentRequest) {
           const error = new Error("This service request is no longer available.");
@@ -88,6 +95,11 @@ export const createQuotation = async (req, res) => {
           throw error;
         }
 
+        if (currentRequest.targetProvider && !providerMatchesRequest(req.user, currentRequest)) {
+          const error = new Error("This direct request does not match your current services.");
+          error.statusCode = 403;
+          throw error;
+        }
         const requestProgress =
           currentRequest.progressStatus || "requested";
         const requestHistory = currentRequest.statusHistory?.length
@@ -194,7 +206,7 @@ export const createQuotation = async (req, res) => {
         status: "quotation-received",
       }
     );
-    emitToApprovedProviders("request:updated", {
+    emitRequestToProviders(serviceRequest.targetProvider, {
       requestId: serviceRequest._id.toString(),
       status: "quotation-received",
     });
