@@ -186,7 +186,7 @@ export const updateProviderVerification = async (req, res) => {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     ).select("name email phone providerVerification");

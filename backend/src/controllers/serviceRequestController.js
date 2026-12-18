@@ -653,7 +653,7 @@ export const updateServiceRequest = async (req, res) => {
             status: "active",
           },
           update,
-          { new: true, runValidators: true, session }
+          { returnDocument: "after", runValidators: true, session }
         );
         if (!updatedRequest) {
           const error = new Error(
@@ -854,7 +854,7 @@ export const cancelServiceRequest = async (req, res) => {
             ],
           },
         },
-        { new: true, runValidators: true, session }
+        { returnDocument: "after", runValidators: true, session }
       );
       if (!cancelledRequest) {
         const error = new Error(

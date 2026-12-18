@@ -76,7 +76,7 @@ async function reconcile(booking) {
         paymentAmount: session.amount_total / 100,
         stripePaymentIntentId: session.payment_intent || null,
       },
-    }, { new: true });
+    }, { returnDocument: "after" });
     // Only the call that actually changed the state sends a receipt.
     if (paidBooking) notifyPayment(paidBooking, "card-paid");
     booking = paidBooking || await Booking.findById(booking._id);
@@ -88,7 +88,7 @@ async function reconcile(booking) {
         stripeCheckoutSessionId: null,
         stripePaymentAttemptId: null,
       },
-    }, { new: true }) || await Booking.findById(booking._id);
+    }, { returnDocument: "after" }) || await Booking.findById(booking._id);
   }
   return { booking, session };
 }
@@ -159,7 +159,7 @@ export async function createPaymentCheckout(req, res) {
       cashReceiptStatus: null,
       cashConfirmedAt: null,
       stripePaymentAttemptId: randomUUID(),
-    } }, { new: true });
+    } }, { returnDocument: "after" });
     booking = allocated || await Booking.findById(booking._id);
     if (booking.paymentStatus === "paid") return respond(res, booking);
     if (isCashPending(booking)) {
@@ -192,7 +192,7 @@ export async function createPaymentCheckout(req, res) {
       stripePaymentAttemptId: booking.stripePaymentAttemptId,
       paymentStatus: "pending",
       stripeCheckoutSessionId: null,
-    }, { $set: { stripeCheckoutSessionId: session.id } }, { new: true });
+    }, { $set: { stripeCheckoutSessionId: session.id } }, { returnDocument: "after" });
     booking = saved || await Booking.findById(booking._id);
     if (booking.paymentStatus === "paid") return respond(res, booking);
     if (booking.stripeCheckoutSessionId !== session.id) {
@@ -273,7 +273,7 @@ export async function requestCashPayment(req, res) {
       cashConfirmedAt: null,
       paymentPaidAt: null,
       paymentAmount: null,
-    } }, { new: true });
+    } }, { returnDocument: "after" });
 
     if (!updated) {
       return res.status(409).json({
@@ -308,7 +308,7 @@ export async function confirmCashPayment(req, res) {
       paymentMethod: "cash",
       paymentStatus: "pending",
       cashReceiptStatus: "pending",
-    }, { $set: cashDecisionFields(booking, received) }, { new: true });
+    }, { $set: cashDecisionFields(booking, received) }, { returnDocument: "after" });
     if (!updated) {
       return res.status(409).json({
         success: false, message: "Payment status has changed. Refresh the booking.",
