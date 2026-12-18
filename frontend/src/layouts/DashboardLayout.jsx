@@ -59,6 +59,11 @@ const realtimeNotificationEvents = [
   { event: "booking:updated", title: "A booking was updated" },
   { event: "quotation:updated", title: "A quotation was updated" },
   { event: "request:updated", title: "A service request was updated" },
+  {
+    event: "quotation:outdated",
+    title: "A customer changed a request. Your old offer was removed, so you can send a new one.",
+    popup: true,
+  },
 ];
 
 function DashboardLayout() {
@@ -82,12 +87,13 @@ function DashboardLayout() {
   useEffect(() => {
     if (!socket) return undefined;
 
-    const listeners = realtimeNotificationEvents.map(({ event, title }) => {
-      const handler = () => {
+    const listeners = realtimeNotificationEvents.map(({ event, title, popup }) => {
+      const handler = (payload) => {
+        if (popup) setNotificationsOpen(true);
         setNotifications((current) => [
           {
             id: `${Date.now()}-${Math.random()}`,
-            title,
+            title: payload?.message || title,
             createdAt: new Date(),
             read: false,
           },
