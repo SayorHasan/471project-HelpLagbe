@@ -1,0 +1,208 @@
+.live-bid-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1900;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(15 23 42 / 55%);
+}
+
+.live-bid-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 26rem);
+  max-height: calc(100vh - 2rem);
+  padding: 1.25rem;
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow: 0 1.5rem 4rem rgb(15 23 42 / 25%);
+}
+
+.live-bid-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.live-bid-header h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 1.25rem;
+}
+
+.live-bid-header p {
+  margin: 0.2rem 0 0;
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+.live-bid-close {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #334155;
+  cursor: pointer;
+}
+
+.live-bid-error {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.6rem;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.85rem;
+}
+
+.live-bid-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow-y: auto;
+}
+
+.live-bid-card {
+  padding: 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(15 23 42 / 6%);
+  animation: live-bid-slide-in 300ms ease-out;
+}
+
+.live-bid-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.live-bid-avatar {
+  display: grid;
+  flex-shrink: 0;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #e11d48;
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.live-bid-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.live-bid-info strong {
+  color: #0f172a;
+  font-size: 1rem;
+}
+
+.live-bid-rating,
+.live-bid-duration {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #475569;
+  font-size: 0.82rem;
+}
+
+.live-bid-rating svg {
+  color: #f59e0b;
+}
+
+.live-bid-price {
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.6rem;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-size: 1.15rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.live-bid-warning {
+  margin: 0.6rem 0 0;
+  color: #b45309;
+  font-size: 0.8rem;
+}
+
+.live-bid-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+}
+
+.live-bid-actions button {
+  display: grid;
+  min-height: 2.75rem;
+  place-items: center;
+  border-radius: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.live-bid-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.live-bid-decline {
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+}
+
+.live-bid-accept {
+  border: 0;
+  background: #16a34a;
+  color: #fff;
+  font-size: 1.05rem;
+}
+
+.live-bid-accept:hover:not(:disabled) {
+  background: #15803d;
+}
+
+.live-bid-view-all {
+  margin-top: 0.9rem;
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #e11d48;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.live-bid-spin {
+  animation: live-bid-spin 800ms linear infinite;
+}
+
+@keyframes live-bid-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes live-bid-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
