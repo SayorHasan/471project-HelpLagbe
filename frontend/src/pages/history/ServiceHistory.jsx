@@ -87,10 +87,9 @@ function ServiceHistory() {
   const otherPartyLabel = isProvider ? "Customer" : "Professional";
   const bookings = history[activeTab];
 
-  const completedTotal = history.completed.reduce(
-    (sum, booking) => sum + (booking.agreedPrice || 0),
-    0
-  );
+  const paidTotal = [...history.ongoing, ...history.completed, ...history.cancelled]
+    .filter((booking) => booking.paymentStatus === "paid")
+    .reduce((sum, booking) => sum + (booking.paymentAmount ?? booking.agreedPrice ?? 0), 0);
 
   const stats = [
     { label: "Total", value: counts.total, icon: History, tone: "total" },
@@ -102,8 +101,8 @@ function ServiceHistory() {
       tone: "completed",
     },
     {
-      label: isProvider ? "Earned" : "Spent",
-      value: formatPrice(completedTotal),
+      label: "Recorded payments",
+      value: formatPrice(paidTotal),
       icon: Wallet,
       tone: "money",
     },
@@ -232,6 +231,15 @@ function ServiceHistory() {
                     {address}
                   </li>
                 </ul>
+
+                <div className="sh-note">
+                  <strong>{booking.paymentMethod === "cash" ? "Cash payment: " : booking.paymentMethod === "card" || booking.stripeCheckoutSessionId || booking.stripePaymentAttemptId ? "Card payment (test): " : "Payment: "}</strong>
+                  {booking.paymentStatus === "paid" ? "Paid" : booking.paymentStatus === "pending" ? "Pending" : "Unpaid"}
+                  {booking.cashReceiptStatus === "not-received" && <p>Cash not received</p>}
+                  {booking.paymentStatus === "paid" && (
+                    <p>{formatPrice(booking.paymentAmount ?? booking.agreedPrice)} · {formatDateTime(booking.paymentPaidAt)}</p>
+                  )}
+                </div>
 
                 {booking.status === "cancelled" &&
                   booking.cancellationReason && (

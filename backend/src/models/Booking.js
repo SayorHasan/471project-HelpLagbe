@@ -91,6 +91,24 @@ quotation: {
       min: 1,
     },
  
+    // Payment is separate from job progress. Cash requires the provider's confirmation.
+    paymentMethod: { type: String, enum: ["cash", "card"], default: null },
+    cashReceiptStatus: {
+      type: String,
+      enum: ["pending", "received", "not-received"],
+      default: null,
+    },
+    cashConfirmedAt: { type: Date, default: null },
+    paymentStatus: {
+      type: String,
+      enum: ["unpaid", "pending", "paid"],
+      default: "unpaid",
+    },
+    stripeCheckoutSessionId: { type: String, default: null },
+    stripePaymentAttemptId: { type: String, default: null },
+    stripePaymentIntentId: { type: String, default: null },
+    paymentPaidAt: { type: Date, default: null },
+    paymentAmount: { type: Number, default: null },
     status: {
       type: String,
       enum: ["confirmed", "in-progress", "completed", "cancelled"],

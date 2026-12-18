@@ -15,12 +15,14 @@ import marketplaceRoutes from "./routes/marketplaceRoutes.js";
 import professionalRoutes from "./routes/professionalRoutes.js";
 import workspaceRoutes from "./routes/workspaceRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
 import imageRoutes from "./routes/imageRoutes.js";
 import historyRoutes from "./routes/historyRoutes.js";
 import complaintRoutes from "./routes/complaintRoutes.js";
 import geocodingRoutes from "./routes/geocodingRoutes.js";
 import sentimentRoutes from "./routes/sentimentRoutes.js";
 import { getClientOrigin } from "./utils/clientOrigin.js";
+import { notFoundHandler, errorHandler } from "./middleware/errorMiddleware.js";
 
 const app = express();
 
@@ -61,10 +63,14 @@ app.use("/api/marketplace", marketplaceRoutes);
 app.use("/api/professionals", professionalRoutes);
 app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/reviews", reviewRoutes);
+app.use("/api/payments", paymentRoutes);
 app.use("/api/images", imageRoutes);
 app.use("/api/history", historyRoutes);
 app.use("/api/complaints", complaintRoutes);
 app.use("/api/geocoding", geocodingRoutes);
 app.use("/api/sentiment", sentimentRoutes);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 export default app;

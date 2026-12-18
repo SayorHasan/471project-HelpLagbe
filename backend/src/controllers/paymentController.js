@@ -1,0 +1,286 @@
+import mongoose from "mongoose";
+import { randomUUID } from "node:crypto";
+import Booking from "../models/Booking.js";
+import { getClientOrigin } from "../utils/clientOrigin.js";
+import { getPaymentMethod, isCashPending, cashDecisionFields } from "../utils/paymentState.js";
+import {
+  testKey, createCheckoutSession, retrieveCheckoutSession, expireCheckoutSession,
+  assertMatchingSession, isVerifiedPaid,
+} from "../services/stripeCheckoutService.js";
+
+const paymentView = (booking) => ({
+  paymentStatus: booking.paymentStatus || "unpaid",
+  paymentMethod: getPaymentMethod(booking),
+  cashReceiptStatus: booking.cashReceiptStatus || null,
+  cashConfirmedAt: booking.cashConfirmedAt || null,
+  paymentPaidAt: booking.paymentPaidAt || null,
+  paymentAmount: booking.paymentAmount ?? null,
+});
+
+async function loadBooking(req, res) {
+  const { bookingId } = req.params;
+  if (!mongoose.isValidObjectId(bookingId)) {
+    res.status(400).json({ success: false, message: "Invalid booking ID." });
+    return null;
+  }
+  const booking = await Booking.findOne({
+    _id: bookingId, [req.user.role]: req.user._id,
+  });
+  if (!booking) {
+    res.status(404).json({ success: false, message: "Booking not found." });
+    return null;
+  }
+  return booking;
+}
+
+function respond(res, booking, checkoutUrl) {
+  const body = { success: true, payment: paymentView(booking) };
+  if (checkoutUrl) body.checkoutUrl = checkoutUrl;
+  return res.json(body);
+}
+
+// Both participants can reconcile the saved session against Stripe.
+// This also recovers a payment if the customer did not return from Checkout.
+async function reconcile(booking) {
+  if (booking.paymentStatus === "paid" || !booking.stripeCheckoutSessionId) {
+    return { booking, session: null };
+  }
+  const session = await retrieveCheckoutSession(booking.stripeCheckoutSessionId);
+  assertMatchingSession(session, booking);
+
+  // Updates are restricted to the same saved session; repeat calls are safe.
+  const filter = {
+    _id: booking._id,
+    stripeCheckoutSessionId: session.id,
+    paymentStatus: { $ne: "paid" },
+  };
+
+  if (isVerifiedPaid(session, booking)) {
+    booking = await Booking.findOneAndUpdate(filter, {
+      $set: {
+        paymentStatus: "paid",
+        paymentMethod: "card",
+        paymentPaidAt: new Date(),
+        paymentAmount: session.amount_total / 100,
+        stripePaymentIntentId: session.payment_intent || null,
+      },
+    }, { new: true }) || await Booking.findById(booking._id);
+  } else if (session.status === "expired") {
+    booking = await Booking.findOneAndUpdate(filter, {
+      $set: {
+        paymentStatus: "unpaid",
+        paymentMethod: null,
+        stripeCheckoutSessionId: null,
+        stripePaymentAttemptId: null,
+      },
+    }, { new: true }) || await Booking.findById(booking._id);
+  }
+  return { booking, session };
+}
+
+export async function createPaymentCheckout(req, res) {
+  try {
+    let booking = await loadBooking(req, res);
+    if (!booking) return;
+    // For the course demo, payment occurs after service completion.
+    if (booking.status !== "completed") {
+      return res.status(409).json({ success: false, message: "Payment is available after the job is completed." });
+    }
+    if (booking.paymentStatus === "paid") return respond(res, booking);
+    if (isCashPending(booking)) {
+      return res.status(409).json({
+        success: false, message: "Wait for the provider to confirm or reject the cash payment.",
+      });
+    }
+    testKey();
+    const origin = getClientOrigin();
+    if (!origin) throw new Error("Set CLIENT_URL in backend/.env.");
+
+    if (booking.stripeCheckoutSessionId) {
+      const result = await reconcile(booking);
+      booking = result.booking;
+      if (booking.paymentStatus === "paid") return respond(res, booking);
+      if (result.session?.status === "open" && result.session.url) {
+        return respond(res, booking, result.session.url);
+      }
+      if (booking.stripeCheckoutSessionId) {
+        return res.status(409).json({ success: false, message: "The existing payment is still processing. Refresh its status." });
+      }
+    }
+
+    // Atomically allocate one attempt per booking. Concurrent requests reuse
+    // its ID, which is also Stripe's idempotency key.
+    const allocated = await Booking.findOneAndUpdate({
+      _id: booking._id,
+      customer: req.user._id,
+      status: "completed",
+      paymentStatus: { $ne: "paid" },
+      stripeCheckoutSessionId: null,
+      stripePaymentAttemptId: null,
+      $or: [{ paymentStatus: { $ne: "pending" } }, { paymentMethod: { $ne: "cash" } }],
+    }, { $set: {
+      paymentStatus: "pending",
+      paymentMethod: "card",
+      cashReceiptStatus: null,
+      cashConfirmedAt: null,
+      stripePaymentAttemptId: randomUUID(),
+    } }, { new: true });
+    booking = allocated || await Booking.findById(booking._id);
+    if (booking.paymentStatus === "paid") return respond(res, booking);
+    if (isCashPending(booking)) {
+      return res.status(409).json({
+        success: false, message: "A cash payment is already awaiting confirmation.",
+      });
+    }
+    if (booking.stripeCheckoutSessionId) {
+      const result = await reconcile(booking);
+      if (result.booking.paymentStatus === "paid") return respond(res, result.booking);
+      if (result.session?.status === "open" && result.session.url) {
+        return respond(res, result.booking, result.session.url);
+      }
+      return res.status(409).json({ success: false, message: "Refresh payment status and try again." });
+    }
+
+    if (!booking.stripePaymentAttemptId || booking.status !== "completed") {
+      return res.status(409).json({ success: false, message: "Could not start this payment. Please try again." });
+    }
+    const session = await createCheckoutSession(booking, origin);
+    assertMatchingSession(session, booking);
+    if (!session.id?.startsWith("cs_test_") || !session.url ||
+        new URL(session.url).origin !== "https://checkout.stripe.com") {
+      throw new Error("Stripe did not return a valid sandbox checkout URL.");
+    }
+
+    // Save the session before allowing the browser to visit Checkout.
+    const saved = await Booking.findOneAndUpdate({
+      _id: booking._id,
+      stripePaymentAttemptId: booking.stripePaymentAttemptId,
+      paymentStatus: "pending",
+      stripeCheckoutSessionId: null,
+    }, { $set: { stripeCheckoutSessionId: session.id } }, { new: true });
+    booking = saved || await Booking.findById(booking._id);
+    if (booking.paymentStatus === "paid") return respond(res, booking);
+    if (booking.stripeCheckoutSessionId !== session.id) {
+      return res.status(409).json({ success: false, message: "Payment state changed. Refresh and try again." });
+    }
+    return respond(res, booking, session.url);
+  } catch (error) {
+    console.error("Stripe checkout:", error.message);
+    return res.status(502).json({ success: false, message: error.message || "Could not start Stripe Checkout." });
+  }
+}
+
+export async function refreshPayment(req, res) {
+  try {
+    const booking = await loadBooking(req, res);
+    if (!booking) return;
+    const result = await reconcile(booking);
+    return respond(res, result.booking);
+  } catch (error) {
+    console.error("Stripe verification:", error.message);
+    return res.status(502).json({ success: false, message: error.message || "Could not verify payment." });
+  }
+}
+
+
+// The customer chooses cash after completion. Selecting cash is not proof of payment.
+export async function requestCashPayment(req, res) {
+  try {
+    let booking = await loadBooking(req, res);
+    if (!booking) return;
+    if (booking.status !== "completed") {
+      return res.status(409).json({ success: false, message: "Payment is available after the job is completed." });
+    }
+    if (booking.paymentStatus === "paid" || isCashPending(booking)) {
+      return respond(res, booking);
+    }
+
+    // Before switching to cash, close any previously opened Stripe checkout.
+    // A completed card payment is never converted into a cash payment.
+    if (booking.stripeCheckoutSessionId) {
+      let result = await reconcile(booking);
+      booking = result.booking;
+      if (booking.paymentStatus === "paid") return respond(res, booking);
+      if (result.session?.status === "open" &&
+          booking.stripeCheckoutSessionId === result.session.id) {
+        try {
+          await expireCheckoutSession(result.session.id);
+        } catch (error) {
+          // It may have completed at Stripe while the customer was switching.
+          console.error("Could not expire checkout:", error.message);
+        }
+        result = await reconcile(booking);
+        booking = result.booking;
+      }
+      if (booking.paymentStatus === "paid") return respond(res, booking);
+      if (booking.stripeCheckoutSessionId) {
+        return res.status(409).json({
+          success: false, message: "The card payment is still active. Refresh its status and try again.",
+        });
+      }
+    }
+
+    // Atomic update prevents a cash request and a newly saved card session
+    // from coexisting. Clearing the attempt also invalidates an in-flight
+    // session creation before it can return a checkout URL to the customer.
+    const updated = await Booking.findOneAndUpdate({
+      _id: booking._id,
+      customer: req.user._id,
+      status: "completed",
+      paymentStatus: { $ne: "paid" },
+      stripeCheckoutSessionId: null,
+      $or: [{ paymentStatus: { $ne: "pending" } }, { paymentMethod: { $ne: "cash" } }],
+    }, { $set: {
+      stripePaymentAttemptId: null,
+      paymentMethod: "cash",
+      paymentStatus: "pending",
+      cashReceiptStatus: "pending",
+      cashConfirmedAt: null,
+      paymentPaidAt: null,
+      paymentAmount: null,
+    } }, { new: true });
+
+    if (!updated) {
+      return res.status(409).json({
+        success: false, message: "A payment is already active. Refresh the booking first.",
+      });
+    }
+    return respond(res, updated);
+  } catch (error) {
+    console.error("Cash payment:", error.message);
+    return res.status(500).json({ success: false, message: "Could not select cash payment." });
+  }
+}
+
+// Only the assigned provider can acknowledge that the cash was physically received.
+export async function confirmCashPayment(req, res) {
+  try {
+    const booking = await loadBooking(req, res);
+    if (!booking) return;
+    const { received } = req.body || {};
+    if (typeof received !== "boolean") {
+      return res.status(400).json({ success: false, message: "Select received or not received." });
+    }
+    if (booking.status !== "completed" || !isCashPending(booking) || booking.cashReceiptStatus !== "pending") {
+      return res.status(409).json({ success: false, message: "There is no pending cash payment to confirm." });
+    }
+
+    const updated = await Booking.findOneAndUpdate({
+      _id: booking._id,
+      provider: req.user._id,
+      status: "completed",
+      paymentMethod: "cash",
+      paymentStatus: "pending",
+      cashReceiptStatus: "pending",
+    }, { $set: cashDecisionFields(booking, received) }, { new: true });
+    if (!updated) {
+      return res.status(409).json({
+        success: false, message: "Payment status has changed. Refresh the booking.",
+      });
+    }
+    return respond(res, updated);
+  } catch (error) {
+    console.error("Cash confirmation:", error.message);
+    return res.status(500).json({ success: false, message: "Could not confirm cash payment." });
+  }
+}

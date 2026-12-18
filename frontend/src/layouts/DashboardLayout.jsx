@@ -101,11 +101,13 @@ function DashboardLayout() {
           event === "quotation:updated" &&
           payload?.action === "created" &&
           user.role === "customer";
+
         const notificationTitle = isNewCustomerQuotation
           ? "Someone is interested in your work"
           : payload?.message || title;
 
         if (popup) setNotificationsOpen(true);
+
         setNotifications((current) => [
           {
             id: `${Date.now()}-${Math.random()}`,
