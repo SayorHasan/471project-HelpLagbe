@@ -1,9 +1,14 @@
 
 import axios from "axios";
 
-export const API_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:3000/api";
+const DEFAULT_API_URL = "http://localhost:3000/api";
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim() || DEFAULT_API_URL;
+const apiOrigin = configuredApiUrl
+  .replace(/(?:\/api)+\/?$/i, "")
+  .replace(/\/+$/, "");
+export const API_URL = `${apiOrigin}/api`;
 let csrfToken = "";
+let csrfRequest = null;
 
 export const setCsrfToken = (token) => {
   csrfToken = typeof token === "string" ? token : "";
@@ -17,10 +22,32 @@ const api = axios.create({
   },
 });
 
+export const getCsrfToken = async () => {
+  if (csrfToken) return csrfToken;
+
+  if (!csrfRequest) {
+    csrfRequest = api
+      .get("/auth/csrf")
+      .then((response) => {
+        const token = response.data?.csrfToken;
+        if (typeof token !== "string" || !token) {
+          throw new Error("The server did not provide a CSRF token.");
+        }
+        csrfToken = token;
+        return token;
+      })
+      .finally(() => {
+        csrfRequest = null;
+      });
+  }
+
+  return csrfRequest;
+};
+
 api.interceptors.request.use(
-  (config) => {
+  async (config) => {
     if (!["get", "head", "options"].includes(config.method?.toLowerCase())) {
-      config.headers["X-CSRF-Token"] = csrfToken;
+      config.headers["X-CSRF-Token"] = await getCsrfToken();
     }
 
     return config;

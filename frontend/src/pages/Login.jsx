@@ -5,7 +5,7 @@ import { useAuth } from "../context/useAuth";
 import "./auth.css";
 
 function Login() {
-  const { login } = useAuth();
+  const { login, getAuthErrorMessage } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -32,9 +32,7 @@ function Login() {
       if (loginError.response?.data?.code === "EMAIL_NOT_VERIFIED") {
         setUnverifiedEmail(email.trim());
       }
-      setError(
-        loginError.response?.data?.message || "Login failed. Please try again."
-      );
+      setError(getAuthErrorMessage(loginError));
     } finally {
       setSubmitting(false);
     }
