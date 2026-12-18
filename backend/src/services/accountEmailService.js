@@ -1,4 +1,5 @@
 import { sendEmailSafely } from "./mailtrapEmailService.js";
+import { getClientOrigin } from "../utils/clientOrigin.js";
 
 const sendAccountActionEmail = async ({
   user,
@@ -7,18 +8,27 @@ const sendAccountActionEmail = async ({
   subject,
   text,
 }) => {
-  const clientUrl = process.env.CLIENT_URL;
-  if (!clientUrl) {
-    console.error("Account email not sent because CLIENT_URL is not configured.");
+  let clientOrigin;
+  try {
+    clientOrigin = getClientOrigin();
+  } catch (error) {
+    console.error("Account email not sent because the frontend URL is invalid.", {
+      error: error?.message || "Unknown URL error",
+    });
+    return false;
+  }
+
+  if (!clientOrigin) {
+    console.error("Account email not sent because the frontend URL is not configured.");
     return false;
   }
 
   let actionUrl;
   try {
-    actionUrl = new URL(pathname, clientUrl);
+    actionUrl = new URL(pathname, clientOrigin);
     actionUrl.searchParams.set("token", token);
   } catch (error) {
-    console.error("Account email not sent because CLIENT_URL is invalid.", {
+    console.error("Account email not sent because the frontend URL is invalid.", {
       error: error?.message || "Unknown error",
     });
     return false;

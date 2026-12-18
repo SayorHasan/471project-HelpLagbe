@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import bcrypt from "bcryptjs";
 import User from "../src/models/User.js";
-import { login } from "../src/controllers/authController.js";
+import { login, verifyEmail } from "../src/controllers/authController.js";
+import {
+  createAccountToken,
+  hashAccountToken,
+} from "../src/utils/accountTokens.js";
 
 test("login accepts legacy accounts without verification or token version fields", async () => {
   const previousSecret = process.env.JWT_SECRET;
@@ -54,16 +58,53 @@ test("login accepts legacy accounts without verification or token version fields
 
     assert.equal(responseStatus, 200);
     assert.equal(responseBody.user.emailVerified, true);
-    assert.equal(legacyUser.tokenVersion, 1);
+    assert.equal(legacyUser.tokenVersion, 0);
     assert.deepEqual(versionUpdate, [
       { _id: legacyUser._id },
-      { $set: { tokenVersion: 1 } },
+      { $set: { tokenVersion: 0 } },
     ]);
   } finally {
     User.findOne = originalFindOne;
     User.updateOne = originalUpdateOne;
     if (previousSecret === undefined) delete process.env.JWT_SECRET;
     else process.env.JWT_SECRET = previousSecret;
+  }
+});
+
+test("email verification marks the account verified and consumes the token", async () => {
+  const originalFindOne = User.findOne;
+  const token = createAccountToken();
+  const user = {
+    emailVerified: false,
+    emailVerificationTokenHash: hashAccountToken(token),
+    emailVerificationExpiresAt: new Date(Date.now() + 60_000),
+    save: async () => {},
+  };
+  let responseStatus;
+  let responseBody;
+
+  User.findOne = async () => user;
+  const response = {
+    status(status) {
+      responseStatus = status;
+      return this;
+    },
+    json(body) {
+      responseBody = body;
+      return this;
+    },
+  };
+
+  try {
+    await verifyEmail({ body: { token } }, response);
+
+    assert.equal(responseStatus, 200);
+    assert.equal(user.emailVerified, true);
+    assert.equal(user.emailVerificationTokenHash, undefined);
+    assert.equal(user.emailVerificationExpiresAt, undefined);
+    assert.match(responseBody.message, /verified/i);
+  } finally {
+    User.findOne = originalFindOne;
   }
 });
 

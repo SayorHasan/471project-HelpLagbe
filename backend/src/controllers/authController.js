@@ -51,6 +51,17 @@ const rejectRegistration = async (res, file, status, message) => {
   return res.status(status).json({ success: false, message });
 };
 
+const dispatchVerificationEmail = (user, token) => {
+  void Promise.resolve()
+    .then(() => sendVerificationEmail(user, token))
+    .catch((error) => {
+      console.error(
+        "Verification email dispatch failed:",
+        error?.message || "Unknown email delivery error."
+      );
+    });
+};
+
 export const register = async (req, res) => {
   const uploadedFile = req.file;
   let createdUser;
@@ -237,23 +248,13 @@ export const register = async (req, res) => {
       }),
     });
 
-    let emailSent = false;
-    try {
-      emailSent = await sendVerificationEmail(createdUser, verificationToken);
-    } catch (error) {
-      console.error(
-        "Verification email dispatch failed:",
-        error?.message || "Unknown email delivery error."
-      );
-    }
+    dispatchVerificationEmail(createdUser, verificationToken);
 
     return res.status(201).json({
       success: true,
-      message: emailSent
-        ? "Account created. Verify your email before logging in."
-        : "Account created, but the verification email could not be sent. Request another email to continue.",
+      message: "Account created. Check your email for a verification link.",
       requiresEmailVerification: true,
-      emailSent,
+      emailSent: null,
       email: createdUser.email,
     });
   } catch (error) {
@@ -341,9 +342,9 @@ export const login = async (req, res) => {
     if (!Number.isInteger(user.tokenVersion) || user.tokenVersion < 0) {
       await User.updateOne(
         { _id: user._id },
-        { $set: { tokenVersion: 1 } }
+        { $set: { tokenVersion: 0 } }
       );
-      user.tokenVersion = 1;
+      user.tokenVersion = 0;
     }
 
     const token = generateAccessToken(user);
@@ -397,7 +398,7 @@ export const getMe = async (req, res) => {
       email: req.user.email,
       role: req.user.role,
       phone: req.user.phone || "",
-      emailVerified: req.user.emailVerified,
+      emailVerified: req.user.emailVerified ?? true,
       createdAt: req.user.createdAt,
       providerVerification: req.user.providerVerification,
     },
@@ -565,7 +566,7 @@ export const resendVerification = async (req, res) => {
     user.emailVerificationTokenHash = hashAccountToken(token);
     user.emailVerificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     await user.save();
-    await sendVerificationEmail(user, token);
+    dispatchVerificationEmail(user, token);
     return res.status(200).json(genericResponse);
   } catch (error) {
     console.error("Resend verification error:", error);

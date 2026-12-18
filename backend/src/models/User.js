@@ -61,7 +61,7 @@ const userSchema = new mongoose.Schema(
     tokenVersion: {
       type: Number,
       min: 0,
-      default: 1,
+      default: 0,
     },
 
     role: {

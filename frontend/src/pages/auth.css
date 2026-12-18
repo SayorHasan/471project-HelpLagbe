@@ -293,6 +293,26 @@
 .auth-switch a:hover,
 .auth-back-home:hover { color: var(--accent-primary-hover); }
 
+.auth-resend-button {
+  border: 0;
+  padding: 0;
+  color: var(--accent-primary);
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.auth-resend-button:hover:not(:disabled) {
+  color: var(--accent-primary-hover);
+}
+
+.auth-resend-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 .auth-back-home {
   display: block;
   width: fit-content;
