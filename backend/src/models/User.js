@@ -177,6 +177,30 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+userSchema.index({
+  role: 1,
+  providerVerification: 1,
+  isActive: 1,
+  experienceYears: -1,
+  name: 1,
+  _id: 1,
+});
+userSchema.index({
+  role: 1,
+  providerVerification: 1,
+  isActive: 1,
+  serviceCategories: 1,
+});
+userSchema.index({
+  role: 1,
+  providerVerification: 1,
+  isActive: 1,
+  serviceAreas: 1,
+});
+userSchema.index({ role: 1, providerVerification: 1, createdAt: -1, _id: -1 });
+userSchema.index({ role: 1, createdAt: -1, _id: -1 });
+userSchema.index({ createdAt: -1, _id: -1 });
+
 const User = mongoose.model("User", userSchema);
 
 export default User;

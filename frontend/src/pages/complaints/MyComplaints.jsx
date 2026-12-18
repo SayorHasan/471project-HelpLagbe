@@ -32,16 +32,34 @@ function MyComplaints() {
   const { user } = useAuth();
 
   const [complaints, setComplaints] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 });
   const [bookings, setBookings] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const loadComplaints = async () => {
-    const data = await getMyComplaints();
-    setComplaints(data.complaints);
+  const loadComplaints = async (page = 1, append = false) => {
+    if (append) setLoadingMore(true);
+    try {
+      const data = await getMyComplaints({ page, limit: 20 });
+      setComplaints((current) =>
+        append ? [...current, ...data.complaints] : data.complaints
+      );
+      setPagination({
+        page: data.page,
+        total: data.total,
+        totalPages: data.totalPages,
+      });
+    } catch (loadError) {
+      setError(
+        loadError.response?.data?.message || "Could not load complaints."
+      );
+    } finally {
+      setLoadingMore(false);
+    }
   };
 
   useEffect(() => {
@@ -94,11 +112,6 @@ function MyComplaints() {
   const otherPartyName = (booking) =>
     user.role === "provider" ? booking.customer?.name : booking.provider?.name;
 
-  const openCount = complaints.filter(
-    (complaint) => complaint.status === "open" || complaint.status === "in-review"
-  ).length;
-  const closedCount = complaints.length - openCount;
-
   return (
     <div className="cp-page">
       <section className="cp-hero">
@@ -112,12 +125,8 @@ function MyComplaints() {
         </div>
         <div className="cp-hero-stats">
           <div>
-            <strong>{openCount}</strong>
-            <span>Active</span>
-          </div>
-          <div>
-            <strong>{closedCount}</strong>
-            <span>Closed</span>
+            <strong>{pagination.total}</strong>
+            <span>Total complaints</span>
           </div>
         </div>
       </section>
@@ -209,6 +218,16 @@ function MyComplaints() {
               <ComplaintCard key={complaint._id} complaint={complaint} />
             ))}
           </div>
+          {pagination.page < pagination.totalPages && (
+            <button
+              type="button"
+              className="cp-button"
+              onClick={() => loadComplaints(pagination.page + 1, true)}
+              disabled={loadingMore}
+            >
+              {loadingMore ? "Loading..." : "Load more complaints"}
+            </button>
+          )}
         </section>
       </div>
     </div>

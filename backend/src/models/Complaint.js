@@ -63,8 +63,9 @@ const complaintSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-complaintSchema.index({ complainant: 1, createdAt: -1 });
-complaintSchema.index({ status: 1, createdAt: -1 });
+complaintSchema.index({ complainant: 1, createdAt: -1, _id: -1 });
+complaintSchema.index({ status: 1, createdAt: -1, _id: -1 });
+complaintSchema.index({ createdAt: -1, _id: -1 });
 
 const Complaint = mongoose.model("Complaint", complaintSchema);
 

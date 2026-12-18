@@ -23,6 +23,26 @@ test("existing health endpoint still works", async () => {
     assert.equal(response.status, 200);
 });
 
+test("liveness is healthy and echoes a safe request ID", async () => {
+    const response = await fetch(`${baseUrl}/api/health/live`, {
+        headers: { "X-Request-Id": "health-check-1" },
+    });
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("x-request-id"), "health-check-1");
+    assert.equal(data.status, "alive");
+});
+
+test("readiness returns 503 while critical dependencies are unavailable", async () => {
+    const response = await fetch(`${baseUrl}/api/health/ready`);
+    const data = await response.json();
+
+    assert.equal(response.status, 503);
+    assert.equal(data.success, false);
+    assert.equal(data.dependencies.database, false);
+});
+
 test("unknown endpoint returns JSON 404", async () => {
     const response = await fetch(`${baseUrl}/api/unknown`);
     const data = await response.json();

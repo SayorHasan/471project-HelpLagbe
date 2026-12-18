@@ -3,7 +3,8 @@ import { STATUS_CODES } from "node:http";
 export const notFoundHandler = (req, res) => {
     return res.status(404).json({
         success: false,
-        message: "API endpoint not found."
+        message: "API endpoint not found.",
+        requestId: req.requestId || null,
     });
 };
 
@@ -38,12 +39,18 @@ export const errorHandler = (err, req, res, next) => {
     }
 
     if (statusCode >= 500) {
-        console.error("Unhandled server error:", err.name);
+        console.error(JSON.stringify({
+            type: "http.error",
+            requestId: req.requestId || null,
+            statusCode,
+            errorName: err.name || "Error",
+        }));
         message = "Internal server error.";
     }
 
     return res.status(statusCode).json({
         success: false,
-        message
+        message,
+        requestId: req.requestId || null,
     });
 };

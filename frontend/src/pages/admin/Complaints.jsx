@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Inbox, RefreshCw, Save, ShieldAlert } from "lucide-react";
 
 import {
@@ -17,16 +17,26 @@ const filters = ["", "open", "in-review", "resolved", "rejected"];
 
 function AdminComplaints() {
   const [complaints, setComplaints] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 });
   const [statusFilter, setStatusFilter] = useState("");
   const [drafts, setDrafts] = useState({});
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [savingId, setSavingId] = useState(null);
   const [error, setError] = useState("");
 
-  const loadComplaints = async (filter) => {
+  const loadComplaints = useCallback(async (filter, page = 1, append = false) => {
     try {
-      const data = await getAllComplaints(filter);
-      setComplaints(data.complaints);
+      if (append) setLoadingMore(true);
+      const data = await getAllComplaints(filter, { page, limit: 20 });
+      setComplaints((current) =>
+        append ? [...current, ...data.complaints] : data.complaints
+      );
+      setPagination({
+        page: data.page,
+        total: data.total,
+        totalPages: data.totalPages,
+      });
 
       const newDrafts = {};
       data.complaints.forEach((complaint) => {
@@ -35,14 +45,15 @@ function AdminComplaints() {
           adminNote: complaint.adminNote || "",
         };
       });
-      setDrafts(newDrafts);
+      setDrafts((current) => ({ ...(append ? current : {}), ...newDrafts }));
       setError("");
     } catch (err) {
       setError(err.response?.data?.message || "Could not load complaints.");
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     const loadOnFilterChange = async () => {
@@ -50,7 +61,7 @@ function AdminComplaints() {
     };
 
     loadOnFilterChange();
-  }, [statusFilter]);
+  }, [loadComplaints, statusFilter]);
 
   const changeFilter = (filter) => {
     setLoading(true);
@@ -131,6 +142,18 @@ function AdminComplaints() {
                   {statusLabels[complaint.status]}
                 </span>
               </div>
+              {!loading && pagination.page < pagination.totalPages && (
+                <button
+                  type="button"
+                  className="cp-button"
+                  onClick={() =>
+                    loadComplaints(statusFilter, pagination.page + 1, true)
+                  }
+                  disabled={loadingMore}
+                >
+                  {loadingMore ? "Loading..." : "Load more complaints"}
+                </button>
+              )}
 
               <h3>{complaint.subject}</h3>
               <p className="cp-description">{complaint.description}</p>

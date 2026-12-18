@@ -2,6 +2,8 @@ import ReviewSentiment from "../models/ReviewSentiment.js";
 import analyzeSentiment from "./analyzeSentiment.js";
 
 const getReviewSentiments = async (reviews) => {
+  if (!reviews.length) return {};
+
   const reviewIds = reviews.map((review) => review._id);
 
   const savedSentiments = await ReviewSentiment.find({
@@ -13,29 +15,33 @@ const getReviewSentiments = async (reviews) => {
     sentimentByReview[sentiment.review.toString()] = sentiment;
   });
 
-  for (const review of reviews) {
-    const reviewId = review._id.toString();
-
-    if (sentimentByReview[reviewId]) continue;
-
-    try {
-      const result = await analyzeSentiment(review.comment, review.rating);
-
-      const sentiment = await ReviewSentiment.create({
-        review: review._id,
-        provider: review.provider._id || review.provider,
-        label: result.label,
-        score: result.score,
-        source: result.source,
-      });
-
-      sentimentByReview[reviewId] = sentiment.toObject();
-    } catch (error) {
-      console.error("Sentiment analysis failed:", error.message);
-    }
-  }
-
   return sentimentByReview;
+};
+
+export const analyzeAndCacheReview = async (review) => {
+  try {
+    const result = await analyzeSentiment(review.comment, review.rating);
+    const providerId = review.provider?._id || review.provider;
+
+    await ReviewSentiment.findOneAndUpdate(
+      { review: review._id },
+      {
+        $set: {
+          provider: providerId,
+          label: result.label,
+          score: result.score,
+          source: result.source,
+        },
+      },
+      {
+        upsert: true,
+        returnDocument: "after",
+        setDefaultsOnInsert: true,
+      }
+    );
+  } catch (error) {
+    console.error("Sentiment analysis failed:", error?.message || error);
+  }
 };
 
 export default getReviewSentiments;

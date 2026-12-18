@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Complaint from "../models/Complaint.js";
 import Booking from "../models/Booking.js";
+import { paginationMetadata, parsePagination } from "../utils/pagination.js";
 
 const CATEGORIES = ["service", "cancellation", "behavior", "other"];
 const STATUSES = ["open", "in-review", "resolved", "rejected"];
@@ -77,15 +78,28 @@ export const createComplaint = async (req, res) => {
 
 export const getMyComplaints = async (req, res) => {
   try {
-    const complaints = await Complaint.find({ complainant: req.user._id })
-      .populate("booking", "jobTitle jobCategory startTime status")
-      .populate("againstUser", "name role")
-      .sort({ createdAt: -1 });
+    const pagination = parsePagination(req.query);
+    if (pagination.error) {
+      return res.status(400).json({ success: false, message: pagination.error });
+    }
+
+    const filter = { complainant: req.user._id };
+    const [complaints, total] = await Promise.all([
+      Complaint.find(filter)
+        .populate("booking", "jobTitle jobCategory startTime status")
+        .populate("againstUser", "name role")
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit),
+      Complaint.countDocuments(filter),
+    ]);
 
     return res.status(200).json({
       success: true,
-      count: complaints.length,
+      count: total,
       complaints,
+      items: complaints,
+      ...paginationMetadata(pagination.page, pagination.limit, total),
     });
   } catch (error) {
     console.error("Get my complaints error:", error);
@@ -99,23 +113,41 @@ export const getMyComplaints = async (req, res) => {
 
 export const getAllComplaints = async (req, res) => {
   try {
+    const pagination = parsePagination(req.query);
+    if (pagination.error) {
+      return res.status(400).json({ success: false, message: pagination.error });
+    }
+
     const filter = {};
 
-    if (STATUSES.includes(req.query.status)) {
+    if (req.query.status !== undefined && !STATUSES.includes(req.query.status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please choose a valid complaint status.",
+      });
+    }
+    if (req.query.status) {
       filter.status = req.query.status;
     }
 
-    const complaints = await Complaint.find(filter)
-      .populate("complainant", "name email phone role")
-      .populate("againstUser", "name email phone role")
-      .populate("booking", "jobTitle jobCategory startTime status")
-      .populate("handledBy", "name")
-      .sort({ createdAt: -1 });
+    const [complaints, total] = await Promise.all([
+      Complaint.find(filter)
+        .populate("complainant", "name email phone role")
+        .populate("againstUser", "name email phone role")
+        .populate("booking", "jobTitle jobCategory startTime status")
+        .populate("handledBy", "name")
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit),
+      Complaint.countDocuments(filter),
+    ]);
 
     return res.status(200).json({
       success: true,
-      count: complaints.length,
+      count: total,
       complaints,
+      items: complaints,
+      ...paginationMetadata(pagination.page, pagination.limit, total),
     });
   } catch (error) {
     console.error("Get all complaints error:", error);

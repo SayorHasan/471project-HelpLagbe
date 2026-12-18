@@ -4,14 +4,35 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   getWorkspace,
-  getMessages,
   getWorkspaceImage,
   sendMessage,
   shareImage,
 } from "../../services/workspaceService";
+import api from "../../services/api";
 import { useAuth } from "../../context/useAuth";
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import "../professional-shared.css";
 import "./workspace.css";
+
+const MESSAGE_PAGE_SIZE = 50;
+
+const fetchMessages = async (bookingId, page = 1) => {
+  const response = await api.get(`/workspaces/${bookingId}/messages`, {
+    params: { page, limit: MESSAGE_PAGE_SIZE },
+  });
+  return response.data;
+};
+
+const mergeMessages = (current, incoming) => {
+  const messagesById = new Map(current.map((message) => [message._id, message]));
+  for (const message of incoming) {
+    if (message?._id) messagesById.set(message._id, message);
+  }
+  return [...messagesById.values()].sort(
+    (left, right) =>
+      new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime()
+  );
+};
 
 function WorkspaceImage({ bookingId, imageUrl }) {
   const [src, setSrc] = useState("");
@@ -53,53 +74,177 @@ function WorkspaceImage({ bookingId, imageUrl }) {
 export default function Workspace({ embedded = false }) {
   const { bookingId } = useParams();
   const { user } = useAuth();
+  const socket = useRealtimeSocket();
   const [booking, setBooking] = useState(null);
   const [myId, setMyId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [file, setFile] = useState(null);
   const [error, setError] = useState("");
+  const [totalPages, setTotalPages] = useState(0);
+  const [nextOlderPage, setNextOlderPage] = useState(2);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const chatEnd = useRef(null);
+  const messagesRef = useRef([]);
+  const lastScrolledMessageId = useRef(null);
+  const historyVersion = useRef(0);
 
-  const loadMessages = useCallback(async () => {
-    try {
-      const data = await getMessages(bookingId);
-      setMessages(data.messages);
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not load messages.");
-    }
-  }, [bookingId]);
+  const updateMessages = useCallback((incoming) => {
+    const updated = mergeMessages(messagesRef.current, incoming);
+    messagesRef.current = updated;
+    setMessages(updated);
+  }, []);
 
   useEffect(() => {
+    let active = true;
     getWorkspace(bookingId)
       .then((data) => {
+        if (!active) return;
         setBooking(data.booking);
         setMyId(data.me || null);
-        loadMessages();
       })
-      .catch((err) => setError(err.response?.data?.message || "Could not open workspace."));
-    // check for new messages every 5 seconds
-    const timer = setInterval(loadMessages, 5000);
-    return () => clearInterval(timer);
-  }, [bookingId, loadMessages]);
+      .catch((err) => {
+        if (active) {
+          setError(err.response?.data?.message || "Could not open workspace.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [bookingId, updateMessages]);
 
-  // scroll to the newest message
-  useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.length]);
+  useEffect(() => {
+    let active = true;
+    const loadInitialMessages = async () => {
+      const currentVersion = historyVersion.current;
+      try {
+        const data = await fetchMessages(bookingId);
+        if (active) {
+          updateMessages(data.items || []);
+          if (currentVersion === historyVersion.current) {
+            setTotalPages(data.totalPages || 0);
+            setNextOlderPage(2);
+          }
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.response?.data?.message || "Could not load messages.");
+        }
+      }
+    };
+
+    if (!socket) {
+      loadInitialMessages();
+      return () => {
+        active = false;
+      };
+    }
+
+    let hasConnected = false;
+
+    const catchUp = async () => {
+      const currentVersion = ++historyVersion.current;
+      const oldestKnownId = messagesRef.current[0]?._id;
+      let page = 1;
+      let totalPages = 1;
+      let foundOldest = false;
+
+      try {
+        while (active && page <= totalPages && !foundOldest) {
+          const data = await fetchMessages(bookingId, page);
+          if (!active) return;
+          const items = data.items || [];
+          updateMessages(items);
+          foundOldest = oldestKnownId
+            ? items.some(
+                (message) => String(message._id) === String(oldestKnownId)
+              )
+            : false;
+          totalPages = data.totalPages;
+          page += 1;
+        }
+        if (active && currentVersion === historyVersion.current) {
+          setTotalPages(totalPages);
+          setNextOlderPage(page);
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.response?.data?.message || "Could not catch up on messages.");
+        }
+      }
+    };
+
+    const handleConnect = () => {
+      const isReconnect = hasConnected;
+      hasConnected = true;
+      socket.emit("workspace:join", bookingId, (response) => {
+        if (!active) return;
+        if (!response?.success) {
+          setError(response?.message || "Could not join workspace chat.");
+          return;
+        }
+        if (isReconnect) {
+          catchUp();
+        } else {
+          loadInitialMessages();
+        }
+      });
+    };
+    const handleMessage = (message) => {
+      if (message?._id) updateMessages([message]);
+    };
+
+    socket.on("connect", handleConnect);
+    socket.on("workspace:message", handleMessage);
+    if (socket.connected) handleConnect();
+
+    return () => {
+      active = false;
+      socket.off("connect", handleConnect);
+      socket.off("workspace:message", handleMessage);
+      if (socket.connected) socket.emit("workspace:leave", bookingId);
+    };
+  }, [bookingId, socket, updateMessages]);
+
+  useEffect(() => {
+    const newestMessageId = messages[messages.length - 1]?._id ?? null;
+    if (newestMessageId === lastScrolledMessageId.current) return;
+    lastScrolledMessageId.current = newestMessageId;
+    chatEnd.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const handleLoadOlder = async () => {
+    if (loadingOlder || nextOlderPage > totalPages) return;
+
+    setLoadingOlder(true);
+    try {
+      const data = await fetchMessages(bookingId, nextOlderPage);
+      const items = data.items || [];
+      updateMessages(items);
+      setTotalPages(data.totalPages || 0);
+      setNextOlderPage((page) => page + 1);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not load older messages.");
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
 
   const handleSend = async (e) => {
     e.preventDefault();
     try {
+      let data;
       if (file) {
-        await shareImage(bookingId, file, text);
+        data = await shareImage(bookingId, file, text);
         setFile(null);
       } else if (text.trim()) {
-        await sendMessage(bookingId, text);
+        data = await sendMessage(bookingId, text);
       } else {
         return;
       }
+      if (data?.message) updateMessages([data.message]);
       setText("");
       setError("");
-      loadMessages();
     } catch (err) {
       setError(err.response?.data?.message || "Could not send.");
     }
@@ -133,6 +278,16 @@ export default function Workspace({ embedded = false }) {
       </div>
 
       <div className="om-chat">
+        {nextOlderPage <= totalPages && (
+          <button
+            className="om-btn"
+            type="button"
+            onClick={handleLoadOlder}
+            disabled={loadingOlder}
+          >
+            {loadingOlder ? "Loading..." : "Load older messages"}
+          </button>
+        )}
         {messages.length === 0 && (
           <p className="om-sub om-no-messages">No messages yet. Say hello!</p>
         )}

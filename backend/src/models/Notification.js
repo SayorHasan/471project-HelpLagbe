@@ -54,7 +54,7 @@ const notificationSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-notificationSchema.index({ recipient: 1, readAt: 1, createdAt: -1 });
+notificationSchema.index({ recipient: 1, readAt: 1, createdAt: -1, _id: -1 });
 
 const Notification = mongoose.model("Notification", notificationSchema);
 
