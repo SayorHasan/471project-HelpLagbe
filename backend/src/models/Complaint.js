@@ -1,5 +1,28 @@
 import mongoose from "mongoose";
 
+const complaintTimelineSchema = new mongoose.Schema(
+  {
+    status: {
+      type: String,
+      enum: ["open", "in-review", "resolved", "rejected"],
+      required: true,
+    },
+    note: { type: String, trim: true, maxlength: 1000, default: "" },
+    actorRole: {
+      type: String,
+      enum: ["customer", "provider", "admin"],
+      required: true,
+    },
+    actorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const complaintSchema = new mongoose.Schema(
   {
     complainant: {
@@ -55,6 +78,29 @@ const complaintSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
+    assignedTo: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    timeline: {
+      type: [complaintTimelineSchema],
+      default: [],
+    },
+    resolutionOutcome: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: null,
+    },
+    slaDueAt: {
+      type: Date,
+      default: null,
+    },
+    slaCompletedAt: {
+      type: Date,
+      default: null,
+    },
     resolvedAt: {
       type: Date,
       default: null,
@@ -66,6 +112,8 @@ const complaintSchema = new mongoose.Schema(
 complaintSchema.index({ complainant: 1, createdAt: -1, _id: -1 });
 complaintSchema.index({ status: 1, createdAt: -1, _id: -1 });
 complaintSchema.index({ createdAt: -1, _id: -1 });
+complaintSchema.index({ assignedTo: 1, status: 1, createdAt: -1 });
+complaintSchema.index({ status: 1, slaDueAt: 1 });
 
 const Complaint = mongoose.model("Complaint", complaintSchema);
 

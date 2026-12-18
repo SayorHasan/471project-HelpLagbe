@@ -688,33 +688,37 @@ export const getRequestQuotations = async (req, res) => {
           available: false,
           message: "This professional is no longer eligible for hiring.",
         };
-      } else if (requestTimePassed) {
-        availabilityCheck = {
-          available: false,
-          message: "The requested service time has already passed.",
-        };
       } else {
         const endTime = new Date(
           startTime.getTime() +
             quotation.estimatedDurationMinutes * 60 * 1000
         );
-        availabilityCheck = checkProviderAvailability(
+        const scheduleCheck = checkProviderAvailability(
           availabilityByProvider.get(providerId),
           startTime,
           endTime
         );
 
-        if (
-          availabilityCheck.available &&
+        if (requestTimePassed) {
+          availabilityCheck = {
+            ...scheduleCheck,
+            available: false,
+            message: "The requested service time has already passed.",
+          };
+        } else if (
+          scheduleCheck.available &&
           (bookingsByProvider.get(providerId) || []).some(
             (booking) =>
               booking.startTime < endTime && booking.endTime > startTime
           )
         ) {
           availabilityCheck = {
+            ...scheduleCheck,
             available: false,
             message: "Provider already has a booking during this time.",
           };
+        } else {
+          availabilityCheck = scheduleCheck;
         }
       }
 

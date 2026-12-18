@@ -1,0 +1,75 @@
+.admin-reason-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.admin-reason-dialog {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 480px);
+  padding: 24px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-ambient);
+}
+
+.admin-reason-dialog h2,
+.admin-reason-dialog p {
+  margin: 0;
+}
+
+.admin-reason-dialog p {
+  color: var(--ink-secondary);
+}
+
+.admin-reason-dialog label {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-reason-dialog select,
+.admin-reason-dialog textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink-primary);
+  font: inherit;
+}
+
+.admin-reason-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.admin-reason-actions button {
+  padding: 9px 14px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink-primary);
+  cursor: pointer;
+}
+
+.admin-reason-actions button[type="submit"] {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+  color: #fff;
+  font-weight: 700;
+}
+
+.admin-reason-actions button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

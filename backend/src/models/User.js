@@ -6,6 +6,32 @@ import {
   CHARGE_UNITS,
 } from "../utils/serviceOptions.js";
 
+const lifecycleHistorySchema = new mongoose.Schema(
+  {
+    action: {
+      type: String,
+      enum: [
+        "approved",
+        "rejected",
+        "suspended",
+        "reactivated",
+        "role_changed",
+      ],
+      required: true,
+    },
+    reasonCode: { type: String, trim: true, default: "" },
+    reason: { type: String, trim: true, maxlength: 1000, default: "" },
+    actorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    metadata: { type: mongoose.Schema.Types.Mixed, default: {} },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -112,6 +138,11 @@ const userSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true,
+    },
+
+    lifecycleHistory: {
+      type: [lifecycleHistorySchema],
+      default: [],
     },
 
     // ---------- Provider profile fields (Profile Management) ----------

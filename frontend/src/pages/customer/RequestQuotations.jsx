@@ -722,10 +722,19 @@ function RequestQuotations() {
                               ? "Available"
                               : "Unavailable"}
                         </strong>
-                        {!isAvailable && !isAccepted && (
+                        {!isAccepted && (
                           <small className="quotation-availability-message">
-                            {quotation.availability?.message ||
-                              "Availability has not been confirmed"}
+                            {quotation.availability?.workingWindowLabel && (
+                              <>
+                                Provider&apos;s working window:{" "}
+                                {quotation.availability.workingWindowLabel}.{" "}
+                              </>
+                            )}
+                            {quotation.availability?.policy ||
+                              "Bookings must start and finish within the provider's working hours on the same calendar day."}
+                            {!isAvailable && quotation.availability?.message
+                              ? ` ${quotation.availability.message}`
+                              : ""}
                           </small>
                         )}
                       </div>

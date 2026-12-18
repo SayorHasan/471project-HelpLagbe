@@ -1,6 +1,19 @@
 
 import { DateTime } from "luxon";
 
+export const BOOKING_SCHEDULE_POLICY =
+  "Bookings must start and finish within the provider's working hours on the same calendar day.";
+
+const makeResult = (available, message, workingWindow = null) => ({
+  available,
+  message,
+  policy: BOOKING_SCHEDULE_POLICY,
+  workingWindow,
+  workingWindowLabel: workingWindow
+    ? `${workingWindow.dayLabel}: ${workingWindow.startTime}–${workingWindow.endTime} (${workingWindow.timezone})`
+    : null,
+});
+
 // Check whether a provider is available for the entire booking period.
 const checkProviderAvailability = (
   availability,
@@ -8,10 +21,10 @@ const checkProviderAvailability = (
   endTime
 ) => {
   if (!availability) {
-    return {
-      available: false,
-      message: "Provider availability schedule was not found.",
-    };
+    return makeResult(
+      false,
+      "Provider availability schedule was not found."
+    );
   }
 
   const timezone = availability.timezone || "Asia/Dhaka";
@@ -29,22 +42,34 @@ const checkProviderAvailability = (
     !end.isValid ||
     end.toMillis() <= start.toMillis()
   ) {
-    return {
-      available: false,
-      message: "Invalid booking time.",
-    };
-  }
-
-  // This schedule supports bookings within a single local calendar day.
-  if (start.toISODate() !== end.toISODate()) {
-    return {
-      available: false,
-      message: "Bookings cannot extend beyond the provider's working day.",
-    };
+    return makeResult(false, "Invalid booking time.");
   }
 
   const bookingDate = start.toISODate();
   const dayOfWeek = start.weekday % 7;
+  const workingDays = Array.isArray(availability.workingDays)
+    ? availability.workingDays
+    : [];
+  const workingDay = workingDays.find((day) => day.day === dayOfWeek);
+  const workingWindow = workingDay
+    ? {
+        date: bookingDate,
+        dayLabel: start.toFormat("cccc, d LLL"),
+        startTime: workingDay.startTime,
+        endTime: workingDay.endTime,
+        timezone,
+        isWorking: workingDay.isWorking,
+      }
+    : null;
+
+  // This schedule supports bookings within a single local calendar day.
+  if (start.toISODate() !== end.toISODate()) {
+    return makeResult(
+      false,
+      "Bookings cannot extend beyond the provider's working day.",
+      workingWindow
+    );
+  }
 
   // Check holidays.
   const holidays = Array.isArray(availability.holidays)
@@ -52,26 +77,19 @@ const checkProviderAvailability = (
     : [];
 
   if (holidays.includes(bookingDate)) {
-    return {
-      available: false,
-      message: "Provider is unavailable on this holiday.",
-    };
+    return makeResult(
+      false,
+      "Provider is unavailable on this holiday.",
+      workingWindow
+    );
   }
 
-  // Find the provider's schedule for this weekday.
-  const workingDays = Array.isArray(availability.workingDays)
-    ? availability.workingDays
-    : [];
-
-  const workingDay = workingDays.find(
-    (day) => day.day === dayOfWeek
-  );
-
   if (!workingDay || !workingDay.isWorking) {
-    return {
-      available: false,
-      message: "Provider does not work on this day.",
-    };
+    return makeResult(
+      false,
+      "Provider does not work on this day.",
+      workingWindow
+    );
   }
 
   // Convert working hours into timezone-aware DateTime values.
@@ -90,18 +108,20 @@ const checkProviderAvailability = (
     !workEnd.isValid ||
     workEnd <= workStart
   ) {
-    return {
-      available: false,
-      message: "Provider's working hours are invalid.",
-    };
+    return makeResult(
+      false,
+      "Provider's working hours are invalid.",
+      workingWindow
+    );
   }
 
   // Booking must fit completely within working hours.
   if (start < workStart || end > workEnd) {
-    return {
-      available: false,
-      message: "Booking time is outside the provider's working hours.",
-    };
+    return makeResult(
+      false,
+      "Booking time is outside the provider's working hours.",
+      workingWindow
+    );
   }
 
   // Check unavailable periods for overlapping dates and times.
@@ -122,16 +142,18 @@ const checkProviderAvailability = (
   );
 
   if (hasUnavailableConflict) {
-    return {
-      available: false,
-      message: "Provider has an unavailable period during this time.",
-    };
+    return makeResult(
+      false,
+      "Provider has an unavailable period during this time.",
+      workingWindow
+    );
   }
 
-  return {
-    available: true,
-    message: "Provider is available for this booking.",
-  };
+  return makeResult(
+    true,
+    "Provider is available for this booking.",
+    workingWindow
+  );
 };
 
 export default checkProviderAvailability;

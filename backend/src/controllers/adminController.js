@@ -3,15 +3,47 @@ import mongoose from "mongoose";
 import fs from "node:fs/promises";
 import path from "node:path";
 import Booking from "../models/Booking.js";
+import AdminAuditLog from "../models/AdminAuditLog.js";
 import ServiceRequest from "../models/ServiceRequest.js";
 import User from "../models/User.js";
 import { paginationMetadata, parsePagination } from "../utils/pagination.js";
+import { writeAdminAuditLog } from "../utils/adminAudit.js";
+import { createAdministrativeNotifications } from "../utils/administrativeNotifications.js";
+import { disconnectUserSockets } from "../realtime.js";
 
 const verificationDocumentDirectory = path.resolve(
   process.cwd(),
   "private",
   "provider-verification"
 );
+const PROVIDER_REASON_CODES = [
+  "incomplete_documents",
+  "verification_failed",
+  "policy_violation",
+  "fraud_risk",
+  "other",
+];
+const SUSPENSION_REASON_CODES = [
+  "policy_violation",
+  "safety_concern",
+  "fraud_or_misrepresentation",
+  "repeated_complaints",
+  "other",
+];
+
+const isValidReason = (reason) =>
+  typeof reason === "string" && reason.trim().length > 0 && reason.trim().length <= 1000;
+
+const disconnectTargetSockets = (userId) => {
+  try {
+    disconnectUserSockets(userId);
+  } catch (error) {
+    console.error("Could not disconnect sessions after an admin action.", {
+      userId: userId.toString(),
+      error: error.message,
+    });
+  }
+};
 
 export const getDashboardSummary = async (req, res) => {
   try {
@@ -184,6 +216,37 @@ export const getAdminBookings = async (req, res) => {
   }
 };
 
+export const getAdminAuditLogs = async (req, res) => {
+  try {
+    const pagination = parsePagination(req.query);
+    if (pagination.error) {
+      return res.status(400).json({ success: false, message: pagination.error });
+    }
+
+    const [items, total] = await Promise.all([
+      AdminAuditLog.find({})
+        .populate("actorId", "name email role")
+        .sort({ timestamp: -1, _id: -1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit)
+        .lean(),
+      AdminAuditLog.countDocuments({}),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      items,
+      ...paginationMetadata(pagination.page, pagination.limit, total),
+    });
+  } catch (error) {
+    console.error("Get admin audit logs error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve audit logs.",
+    });
+  }
+};
+
 export const downloadProviderVerificationDocument = async (req, res) => {
   try {
     const { providerId } = req.params;
@@ -260,11 +323,10 @@ export const downloadProviderVerificationDocument = async (req, res) => {
   }
 };
 
-// Approve or reject a provider
 export const updateProviderVerification = async (req, res) => {
   try {
     const { providerId } = req.params;
-    const { status } = req.body;
+    const { status, reasonCode, reason: submittedReason } = req.body || {};
 
     if (!mongoose.Types.ObjectId.isValid(providerId)) {
       return res.status(400).json({
@@ -280,27 +342,92 @@ export const updateProviderVerification = async (req, res) => {
       });
     }
 
+    const reason = typeof submittedReason === "string"
+      ? submittedReason.trim()
+      : "";
+    if (status === "rejected") {
+      if (!PROVIDER_REASON_CODES.includes(reasonCode) || !isValidReason(reason)) {
+        return res.status(400).json({
+          success: false,
+          message: "Choose a rejection reason and provide details.",
+        });
+      }
+    }
+
+    const currentProvider = await User.findOne({
+      _id: providerId,
+      role: "provider",
+    }).select("name providerVerification");
+    if (!currentProvider) {
+      return res.status(404).json({
+        success: false,
+        message: "Provider not found.",
+      });
+    }
+    if (currentProvider.providerVerification === status) {
+      return res.status(409).json({
+        success: false,
+        message: `Provider is already ${status}.`,
+      });
+    }
+
+    const lifecycleReason =
+      reason || "Provider application approved by an administrator.";
     const provider = await User.findOneAndUpdate(
       {
         _id: providerId,
         role: "provider",
+        providerVerification: { $ne: status },
       },
       {
         $set: {
           providerVerification: status,
+        },
+        $push: {
+          lifecycleHistory: {
+            action: status,
+            reasonCode: status === "rejected" ? reasonCode : "",
+            reason: lifecycleReason,
+            actorId: req.user._id,
+            metadata: { from: currentProvider.providerVerification, to: status },
+          },
         },
       },
       {
         returnDocument: "after",
         runValidators: true,
       }
-    ).select("name email phone providerVerification");
+    ).select("name email phone providerVerification lifecycleHistory");
 
     if (!provider) {
-      return res.status(404).json({
+      return res.status(409).json({
         success: false,
-        message: "Provider not found.",
+        message: "Provider verification changed before this action completed.",
       });
+    }
+
+    await writeAdminAuditLog({
+      actorId: req.user._id,
+      action: `provider.${status}`,
+      targetType: "provider",
+      targetId: provider._id,
+      reason: lifecycleReason,
+      metadata: {
+        from: currentProvider.providerVerification,
+        to: status,
+        reasonCode: status === "rejected" ? reasonCode : null,
+      },
+    });
+
+    if (status === "rejected") {
+      await createAdministrativeNotifications([{
+        recipientId: provider._id,
+        type: "provider-rejected",
+        title: "Provider application update",
+        message: `Your provider application was rejected (${reasonCode}): ${reason}`,
+        targetPath: "/provider/profile",
+      }]);
+      disconnectTargetSockets(provider._id);
     }
 
     return res.status(200).json({
@@ -309,9 +436,225 @@ export const updateProviderVerification = async (req, res) => {
       provider,
     });
   } catch (error) {
+    console.error("Update provider verification error:", error);
     return res.status(500).json({
       success: false,
       message: "Failed to update provider verification.",
+    });
+  }
+};
+
+export const setProviderSuspension = async (req, res) => {
+  try {
+    const { providerId } = req.params;
+    const { suspended, reasonCode, reason: submittedReason } = req.body || {};
+
+    if (!mongoose.isValidObjectId(providerId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid provider ID.",
+      });
+    }
+    if (typeof suspended !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "Suspended must be a boolean value.",
+      });
+    }
+
+    const reason = typeof submittedReason === "string"
+      ? submittedReason.trim()
+      : "";
+    if (
+      suspended &&
+      (!SUSPENSION_REASON_CODES.includes(reasonCode) || !isValidReason(reason))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Choose a suspension reason and provide details.",
+      });
+    }
+
+    const currentProvider = await User.findOne({
+      _id: providerId,
+      role: "provider",
+    }).select("name isActive");
+    if (!currentProvider) {
+      return res.status(404).json({
+        success: false,
+        message: "Provider not found.",
+      });
+    }
+    if (currentProvider.isActive === !suspended) {
+      return res.status(409).json({
+        success: false,
+        message: suspended
+          ? "Provider is already suspended."
+          : "Provider is already active.",
+      });
+    }
+
+    const action = suspended ? "suspended" : "reactivated";
+    const actionReason = suspended
+      ? reason
+      : reason || "Provider access restored by an administrator.";
+    const provider = await User.findOneAndUpdate(
+      {
+        _id: providerId,
+        role: "provider",
+        isActive: currentProvider.isActive,
+      },
+      {
+        $set: { isActive: !suspended },
+        $inc: { tokenVersion: 1 },
+        $push: {
+          lifecycleHistory: {
+            action,
+            reasonCode: suspended ? reasonCode : "",
+            reason: actionReason,
+            actorId: req.user._id,
+          },
+        },
+      },
+      { returnDocument: "after", runValidators: true }
+    ).select("name email role isActive tokenVersion lifecycleHistory");
+
+    if (!provider) {
+      return res.status(409).json({
+        success: false,
+        message: "Provider account status changed before this action completed.",
+      });
+    }
+
+    await writeAdminAuditLog({
+      actorId: req.user._id,
+      action: `provider.${action}`,
+      targetType: "provider",
+      targetId: provider._id,
+      reason: actionReason,
+      metadata: { reasonCode: suspended ? reasonCode : null },
+    });
+
+    await createAdministrativeNotifications([{
+      recipientId: provider._id,
+      type: suspended ? "provider-suspended" : "provider-reactivated",
+      title: suspended ? "Provider account suspended" : "Provider account reactivated",
+      message: suspended
+        ? `Your provider account was suspended (${reasonCode}): ${reason}`
+        : "Your provider account has been reactivated.",
+      targetPath: "/provider/dashboard",
+    }]);
+    if (suspended) disconnectTargetSockets(provider._id);
+
+    return res.status(200).json({
+      success: true,
+      message: suspended
+        ? "Provider suspended successfully."
+        : "Provider reactivated successfully.",
+      provider,
+    });
+  } catch (error) {
+    console.error("Set provider suspension error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update provider suspension.",
+    });
+  }
+};
+
+export const changeUserRole = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { role, reason: submittedReason } = req.body || {};
+    const reason = typeof submittedReason === "string"
+      ? submittedReason.trim()
+      : "";
+
+    if (!mongoose.isValidObjectId(userId)) {
+      return res.status(400).json({ success: false, message: "Invalid user ID." });
+    }
+    if (!["customer", "provider", "admin"].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: "Role must be customer, provider, or admin.",
+      });
+    }
+    if (!isValidReason(reason)) {
+      return res.status(400).json({
+        success: false,
+        message: "A reason is required for changing a user's role.",
+      });
+    }
+    if (new mongoose.Types.ObjectId(userId).equals(req.user._id)) {
+      return res.status(409).json({
+        success: false,
+        message: "You cannot change your own role.",
+      });
+    }
+
+    const currentUser = await User.findById(userId)
+      .select("name role providerVerification")
+      .lean();
+    if (!currentUser) {
+      return res.status(404).json({ success: false, message: "User not found." });
+    }
+    if (currentUser.role === role) {
+      return res.status(409).json({
+        success: false,
+        message: "User already has this role.",
+      });
+    }
+    if (role === "provider" && currentUser.providerVerification !== "approved") {
+      return res.status(409).json({
+        success: false,
+        message: "Only an approved provider can be assigned the provider role.",
+      });
+    }
+
+    const updatedUser = await User.findOneAndUpdate(
+      { _id: userId, role: currentUser.role },
+      {
+        $set: { role },
+        $inc: { tokenVersion: 1 },
+        $push: {
+          lifecycleHistory: {
+            action: "role_changed",
+            reason,
+            actorId: req.user._id,
+            metadata: { from: currentUser.role, to: role },
+          },
+        },
+      },
+      { returnDocument: "after", runValidators: true }
+    ).select("name email role isActive providerVerification tokenVersion");
+
+    if (!updatedUser) {
+      return res.status(409).json({
+        success: false,
+        message: "User role changed before this action completed.",
+      });
+    }
+
+    await writeAdminAuditLog({
+      actorId: req.user._id,
+      action: "user.role_changed",
+      targetType: "user",
+      targetId: updatedUser._id,
+      reason,
+      metadata: { from: currentUser.role, to: role },
+    });
+    disconnectTargetSockets(updatedUser._id);
+
+    return res.status(200).json({
+      success: true,
+      message: "User role updated successfully.",
+      user: updatedUser,
+    });
+  } catch (error) {
+    console.error("Change user role error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to change user role.",
     });
   }
 };

@@ -99,7 +99,9 @@ function MyComplaints() {
     try {
       setSubmitting(true);
       await createComplaint(form);
-      setSuccess("Your complaint was submitted. An admin will review it soon.");
+      setSuccess(
+        "Your complaint was submitted with a 24-hour resolution target."
+      );
       setForm(emptyForm);
       await loadComplaints();
     } catch (err) {
@@ -120,7 +122,7 @@ function MyComplaints() {
           <h1>Complaints</h1>
           <p>
             Had a problem with a service, a cancellation or someone's behaviour?
-            Tell us and track what happens next.
+            Tell us and track the case timeline and 24-hour resolution target.
           </p>
         </div>
         <div className="cp-hero-stats">
@@ -201,7 +203,7 @@ function MyComplaints() {
         <section className="cp-list-section">
           <div className="cp-card-title">
             <LifeBuoy size={20} />
-            <h2>My complaints</h2>
+            <h2>Complaint cases</h2>
           </div>
 
           {loading && <div className="cp-empty">Loading...</div>}
@@ -259,12 +261,39 @@ function ComplaintCard({ complaint }) {
         {complaint.againstUser && (
           <span>About: {complaint.againstUser.name}</span>
         )}
+          {complaint.sla?.status && (
+            <span>
+              Resolution SLA: {complaint.sla.status.replace("_", " ")}
+              {complaint.sla.dueAt
+                ? ` · due ${new Date(complaint.sla.dueAt).toLocaleString()}`
+                : ""}
+            </span>
+          )}
       </div>
 
       {complaint.adminNote && (
         <div className="cp-admin-note">
           <strong>Admin response:</strong> {complaint.adminNote}
         </div>
+      )}
+      {complaint.resolutionOutcome && (
+        <div className="cp-admin-note">
+          <strong>Resolution outcome:</strong> {complaint.resolutionOutcome}
+        </div>
+      )}
+      {complaint.timeline?.length > 0 && (
+        <ol className="cp-timeline" aria-label="Complaint timeline">
+          {complaint.timeline.map((entry, index) => (
+            <li key={`${entry.createdAt}-${index}`}>
+              <strong>{statusLabels[entry.status] || entry.status}</strong>
+              <span>
+                {entry.actorId?.name || entry.actorRole} ·{" "}
+                {formatDate(entry.createdAt)}
+              </span>
+              {entry.note && <p>{entry.note}</p>}
+            </li>
+          ))}
+        </ol>
       )}
     </article>
   );

@@ -1,9 +1,29 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { getAdminBookings, getAdminUsers } from "../../services/adminService";
+import {
+  changeAdminUserRole,
+  getAdminBookings,
+  getAdminUsers,
+  setProviderSuspension,
+} from "../../services/adminService";
+import ReasonDialog from "../../components/admin/ReasonDialog";
 import "./queues.css";
 
 const PAGE_SIZE = 20;
+const SUSPENSION_REASONS = [
+  "policy_violation",
+  "safety_concern",
+  "fraud_or_misrepresentation",
+  "repeated_complaints",
+  "other",
+];
+const SUSPENSION_REASON_LABELS = {
+  policy_violation: "Policy violation",
+  safety_concern: "Safety concern",
+  fraud_or_misrepresentation: "Fraud or misrepresentation",
+  repeated_complaints: "Repeated complaints",
+  other: "Other",
+};
 
 function AdminQueues() {
   const { pathname } = useLocation();
@@ -14,6 +34,8 @@ function AdminQueues() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const [actionTarget, setActionTarget] = useState(null);
+  const [savingAction, setSavingAction] = useState(false);
 
   const loadPage = useCallback(async (page = 1, append = false) => {
     try {
@@ -42,6 +64,49 @@ function AdminQueues() {
       setLoadingMore(false);
     }
   }, [filter, isBookings]);
+
+  const openAction = (type, user) => setActionTarget({ type, user });
+
+  const handleUserAction = async ({ reasonCode, reason, role }) => {
+    if (!actionTarget) return;
+    const { type, user } = actionTarget;
+    try {
+      setSavingAction(true);
+      setError("");
+      if (type === "role") {
+        await changeAdminUserRole(user._id, { role, reason });
+      } else {
+        await setProviderSuspension(user._id, {
+          suspended: true,
+          reasonCode,
+          reason,
+        });
+      }
+      setActionTarget(null);
+      await loadPage(1);
+    } catch (actionError) {
+      setError(
+        actionError.response?.data?.message || "Unable to complete admin action."
+      );
+    } finally {
+      setSavingAction(false);
+    }
+  };
+
+  const reactivateProvider = async (user) => {
+    if (!window.confirm(`Reactivate provider account for ${user.name}?`)) return;
+    try {
+      setSavingAction(true);
+      await setProviderSuspension(user._id, { suspended: false });
+      await loadPage(1);
+    } catch (actionError) {
+      setError(
+        actionError.response?.data?.message || "Unable to reactivate provider."
+      );
+    } finally {
+      setSavingAction(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -112,6 +177,7 @@ function AdminQueues() {
                   <th>Role</th>
                   <th>Account status</th>
                   <th>Joined</th>
+                  <th>Admin actions</th>
                 </tr>
               )}
             </thead>
@@ -137,6 +203,33 @@ function AdminQueues() {
                         : ""}
                     </td>
                     <td>{new Date(item.createdAt).toLocaleDateString()}</td>
+                    <td className="admin-queues-actions">
+                      <button
+                        type="button"
+                        onClick={() => openAction("role", item)}
+                        disabled={savingAction}
+                      >
+                        Change role
+                      </button>
+                      {item.role === "provider" &&
+                        (item.isActive ? (
+                          <button
+                            type="button"
+                            onClick={() => openAction("suspend", item)}
+                            disabled={savingAction}
+                          >
+                            Suspend
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => reactivateProvider(item)}
+                            disabled={savingAction}
+                          >
+                            Reactivate
+                          </button>
+                        ))}
+                    </td>
                   </tr>
                 )
               )}
@@ -153,6 +246,41 @@ function AdminQueues() {
         >
           {loadingMore ? "Loading…" : "Load more"}
         </button>
+      )}
+      {actionTarget && (
+        <ReasonDialog
+          key={`${actionTarget.type}-${actionTarget.user._id}`}
+          title={
+            actionTarget.type === "role"
+              ? `Change ${actionTarget.user.name}'s role`
+              : `Suspend ${actionTarget.user.name}`
+          }
+          description={
+            actionTarget.type === "role"
+              ? "Role changes revoke the user's existing sessions and are recorded in the audit log."
+              : "Select a suspension category and add the reason. The provider will receive a saved notification."
+          }
+          reasonCodes={
+            actionTarget.type === "suspend" ? SUSPENSION_REASONS : []
+          }
+          reasonLabels={SUSPENSION_REASON_LABELS}
+          roleOptions={
+            actionTarget.type === "role"
+              ? [
+                  { value: "customer", label: "Customer" },
+                  { value: "provider", label: "Provider" },
+                  { value: "admin", label: "Administrator" },
+                ]
+              : []
+          }
+          initialRole={actionTarget.user.role}
+          submitLabel={
+            actionTarget.type === "role" ? "Change role" : "Suspend provider"
+          }
+          saving={savingAction}
+          onCancel={() => setActionTarget(null)}
+          onSubmit={handleUserAction}
+        />
       )}
     </section>
   );

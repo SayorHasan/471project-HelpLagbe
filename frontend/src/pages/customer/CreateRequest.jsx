@@ -460,6 +460,11 @@ function CreateRequest() {
                 <span>02</span>
                 <div><h3>Location &amp; schedule</h3><p>Where and when should the service happen?</p></div>
               </div>
+              <p className="request-field-hint" role="note">
+                Bookings must start and finish within the provider&apos;s working
+                hours on the same calendar day. Each quotation shows that
+                provider&apos;s working window for your selected day.
+              </p>
               <LocationPicker
                 address={formData.address}
                 coordinates={formData.coordinates}

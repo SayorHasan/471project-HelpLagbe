@@ -19,7 +19,23 @@ import {
   getPendingProviders,
   updateProviderStatus,
 } from "../../services/adminService";
+import ReasonDialog from "../../components/admin/ReasonDialog";
 import "./providers.css";
+
+const rejectionReasons = [
+  "incomplete_documents",
+  "verification_failed",
+  "policy_violation",
+  "fraud_risk",
+  "other",
+];
+const rejectionReasonLabels = {
+  incomplete_documents: "Incomplete documents",
+  verification_failed: "Verification failed",
+  policy_violation: "Policy violation",
+  fraud_risk: "Fraud risk",
+  other: "Other",
+};
 
 function Providers() {
   const [providers, setProviders] = useState([]);
@@ -31,6 +47,7 @@ function Providers() {
   const [downloadingId, setDownloadingId] = useState(null);
   const [previewingId, setPreviewingId] = useState(null);
   const [previewedDocument, setPreviewedDocument] = useState(null);
+  const [rejectionTarget, setRejectionTarget] = useState(null);
 
   useEffect(
     () => () => {
@@ -99,12 +116,14 @@ function Providers() {
   }, []);
 
   const handleDecision = async (providerId, status) => {
-    const action = status === "approved" ? "approve" : "reject";
+    if (status === "rejected") {
+      setRejectionTarget(
+        providers.find((provider) => provider._id === providerId) || null
+      );
+      return;
+    }
 
-    const confirmed = window.confirm(
-      `Are you sure you want to ${action} this provider?`
-    );
-
+    const confirmed = window.confirm("Are you sure you want to approve this provider?");
     if (!confirmed) return;
 
     try {
@@ -126,15 +145,39 @@ function Providers() {
         current?.providerId === providerId ? null : current
       );
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          `Failed to ${action} provider.`
-      );
+      setError(err.response?.data?.message || "Failed to approve provider.");
     } finally {
       setProcessingId(null);
     }
   };
 
+  const submitRejection = async ({ reasonCode, reason }) => {
+    if (!rejectionTarget) return;
+    const providerId = rejectionTarget._id;
+
+    try {
+      setProcessingId(providerId);
+      setError("");
+      await updateProviderStatus(providerId, "rejected", { reasonCode, reason });
+      setProviders((current) =>
+        current.filter((provider) => provider._id !== providerId)
+      );
+      setPagination((current) => ({
+        ...current,
+        total: Math.max(0, current.total - 1),
+      }));
+      setPreviewedDocument((current) =>
+        current?.providerId === providerId ? null : current
+      );
+      setRejectionTarget(null);
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Failed to reject provider."
+      );
+    } finally {
+      setProcessingId(null);
+    }
+  };
   const handleDocumentDownload = async (provider) => {
     try {
       setDownloadingId(provider._id);
@@ -441,6 +484,18 @@ function Providers() {
             </article>
           ))}
         </div>
+      )}
+      {rejectionTarget && (
+        <ReasonDialog
+          title={`Reject ${rejectionTarget.name}'s application`}
+          description="Select a reason category and provide details. The provider will receive a saved notification."
+          reasonCodes={rejectionReasons}
+          reasonLabels={rejectionReasonLabels}
+          submitLabel="Reject application"
+          saving={processingId === rejectionTarget._id}
+          onCancel={() => setRejectionTarget(null)}
+          onSubmit={submitRejection}
+        />
       )}
     </div>
   );
