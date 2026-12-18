@@ -9,6 +9,9 @@ import User from "../models/User.js";
 import Review from "../models/Review.js";
 import CustomerReview from "../models/CustomerReview.js";
 import { removeUploadedFiles } from "../middleware/uploadMiddleware.js";
+import { canProviderAccessRequest } from "../utils/directRequests.js";
+import { emitRequestToProviders } from "../utils/requestRealtime.js";
+import { buildPaymentUpdate, paymentDueAction } from "../utils/paymentNotifications.js";
 
 import checkProviderAvailability from "../utils/checkProviderAvailability.js";
 import {
@@ -25,7 +28,6 @@ import {
   getCancellationReasonError,
 } from "../utils/bookingCancellation.js";
 import {
-  emitToApprovedProviders,
   emitToUsers,
 } from "../realtime.js";
 import {
@@ -173,6 +175,7 @@ export const acceptQuotation = async (req, res) => {
     }
 
     let booking;
+    let targetProvider = null;
     let quotationProviderIds = [];
 
     await session.withTransaction(async () => {
@@ -207,6 +210,13 @@ export const acceptQuotation = async (req, res) => {
         error.statusCode = 404;
         throw error;
       }
+
+      if (!canProviderAccessRequest(serviceRequest, quotation.provider)) {
+        const error = new Error("This quotation does not belong to the selected professional.");
+        error.statusCode = 403;
+        throw error;
+      }
+      targetProvider = serviceRequest.targetProvider;
 
       const requestQuotations = await Quotation.find({
         request: serviceRequest._id,
@@ -477,7 +487,7 @@ export const acceptQuotation = async (req, res) => {
         quotationId: booking.quotation.toString(),
       }
     );
-    emitToApprovedProviders("request:updated", {
+    emitRequestToProviders(targetProvider, {
       requestId: booking.request.toString(),
       status: "hired",
     });
@@ -1004,6 +1014,7 @@ export const updateBookingStatus = async (req, res) => {
       );
     }
 
+    const paymentAction = paymentDueAction(updatedBooking);
     emitToUsers(
       [updatedBooking.customer, updatedBooking.provider],
       "booking:updated",
@@ -1011,6 +1022,7 @@ export const updateBookingStatus = async (req, res) => {
         bookingId: updatedBooking._id.toString(),
         requestId: updatedBooking.request.toString(),
         status: updatedBooking.status,
+        ...(paymentAction ? buildPaymentUpdate(updatedBooking, paymentAction) : {}),
       }
     );
 

@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Search,
   RefreshCw,
@@ -28,6 +29,8 @@ import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 
 function FindRequests() {
   const socket = useRealtimeSocket();
+  const [searchParams] = useSearchParams();
+  const highlightedRequest = searchParams.get("request");
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -104,6 +107,12 @@ function FindRequests() {
       socket.off("request:updated", refresh);
     };
   }, [fetchRequests, socket]);
+
+  useEffect(() => {
+    if (highlightedRequest && requests.some((request) => request._id === highlightedRequest)) {
+      document.getElementById(`marketplace-request-${highlightedRequest}`)?.scrollIntoView({ block: "center" });
+    }
+  }, [highlightedRequest, requests]);
 
   const formatDate = (date) =>
     new Date(date).toLocaleDateString("en-GB", {
@@ -377,6 +386,7 @@ function FindRequests() {
                     isFormOpen ? "find-request-card-active" : ""
                   }`}
                   key={request._id}
+                  id={`marketplace-request-${request._id}`}
                 >
                   {/* Card heading */}
 
@@ -388,7 +398,7 @@ function FindRequests() {
                         </span>
 
                         <span className="find-request-number">
-                          REQUEST #{index + 1}
+                          {request.targetProvider ? "DIRECT REQUEST" : `REQUEST #${index + 1}`}
                         </span>
                       </div>
 

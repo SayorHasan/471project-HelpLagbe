@@ -18,6 +18,14 @@ const serviceRequestSchema = new mongoose.Schema(
       required: true,
     },
 
+    // Null denotes a public marketplace request. A selected professional
+    // can receive a private request without bypassing the quotation process.
+    targetProvider: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
     title: {
       type: String,
       trim: true,
@@ -164,6 +172,8 @@ serviceRequestSchema.index({
   status: 1,
   preferredStart: 1,
 });
+
+serviceRequestSchema.index({ targetProvider: 1, status: 1, preferredStart: 1 });
 
 // Helps customers find their own requests.
 serviceRequestSchema.index({
