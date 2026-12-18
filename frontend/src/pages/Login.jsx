@@ -5,7 +5,7 @@ import { useAuth } from "../context/useAuth";
 import "./auth.css";
 
 function Login() {
-  const { login, getAuthErrorMessage } = useAuth();
+  const { login, resendVerification, getAuthErrorMessage } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -13,11 +13,14 @@ function Login() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [unverifiedEmail, setUnverifiedEmail] = useState("");
+  const [resendingVerification, setResendingVerification] = useState(false);
+  const [resendMessage, setResendMessage] = useState("");
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
     setUnverifiedEmail("");
+    setResendMessage("");
     setSubmitting(true);
 
     try {
@@ -35,6 +38,20 @@ function Login() {
       setError(getAuthErrorMessage(loginError));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setError("");
+    setResendMessage("");
+    setResendingVerification(true);
+    try {
+      const response = await resendVerification(unverifiedEmail);
+      setResendMessage(response.message);
+    } catch (requestError) {
+      setError(getAuthErrorMessage(requestError));
+    } finally {
+      setResendingVerification(false);
     }
   };
 
@@ -91,7 +108,11 @@ function Login() {
                     autoComplete="email"
                     placeholder="you@example.com"
                     value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      setUnverifiedEmail("");
+                      setResendMessage("");
+                    }}
                     required
                   />
                 </div>
@@ -115,12 +136,25 @@ function Login() {
 
               {error && <p className="auth-error" role="alert">{error}</p>}
               {unverifiedEmail && (
-                <Link
-                  className="auth-switch"
-                  to={`/verify-email?email=${encodeURIComponent(unverifiedEmail)}`}
-                >
-                  Resend verification email
-                </Link>
+                <>
+                  <p className="auth-switch">
+                    <button
+                      type="button"
+                      className="auth-resend-button"
+                      onClick={handleResendVerification}
+                      disabled={resendingVerification}
+                    >
+                      {resendingVerification
+                        ? "Sending verification email..."
+                        : "Resend verification email"}
+                    </button>
+                  </p>
+                  {resendMessage && (
+                    <p className="auth-success" role="status">
+                      {resendMessage}
+                    </p>
+                  )}
+                </>
               )}
 
               <button type="submit" className="auth-submit" disabled={submitting}>

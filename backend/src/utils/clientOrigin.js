@@ -1,5 +1,6 @@
 export const getClientOrigin = () => {
-  const clientUrl = process.env.CLIENT_URL?.trim();
+  const clientUrl =
+    process.env.FRONTEND_URL?.trim() || process.env.CLIENT_URL?.trim();
   if (!clientUrl) {
     return process.env.NODE_ENV === "production"
       ? false
@@ -9,6 +10,6 @@ export const getClientOrigin = () => {
   try {
     return new URL(clientUrl).origin;
   } catch {
-    throw new Error("CLIENT_URL must be a valid absolute URL.");
+    throw new Error("FRONTEND_URL or CLIENT_URL must be a valid absolute URL.");
   }
 };

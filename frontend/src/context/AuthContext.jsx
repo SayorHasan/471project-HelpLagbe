@@ -7,6 +7,7 @@ import {
   getCurrentUser,
   getCsrfToken as requestCsrfToken,
   logoutUser,
+  resendVerification as resendVerificationEmail,
 } from "../services/authService";
 import AuthContext from "./authContextInstance";
 
@@ -129,6 +130,8 @@ export const AuthProvider = ({ children }) => {
     return data;
   };
 
+  const resendVerification = (email) => resendVerificationEmail(email);
+
   const logout = async () => {
     try {
       if (user) await logoutUser();
@@ -144,6 +147,7 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated: Boolean(user),
     register,
     login,
+    resendVerification,
     getAuthErrorMessage,
     updateUser,
     clearAuthentication,

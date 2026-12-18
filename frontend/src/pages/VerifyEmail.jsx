@@ -1,18 +1,22 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { resendVerification, verifyEmail } from "../services/authService";
 import "./auth.css";
 
 export default function VerifyEmail() {
   const [searchParams] = useSearchParams();
-  const [token] = useState(searchParams.get("token") || "");
+  const token = searchParams.get("token") || "";
   const [email, setEmail] = useState(searchParams.get("email") || "");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [verified, setVerified] = useState(false);
+  const attemptedToken = useRef("");
+  const verificationInFlight = useRef(false);
 
-  const handleVerify = async () => {
+  const handleVerify = useCallback(async () => {
+    if (!token || verificationInFlight.current) return;
+    verificationInFlight.current = true;
     setSubmitting(true);
     setError("");
     setMessage("");
@@ -22,12 +26,21 @@ export default function VerifyEmail() {
       setVerified(true);
     } catch (requestError) {
       setError(
-        requestError.response?.data?.message || "Email verification failed."
+        requestError.response?.data?.message ||
+          requestError.message ||
+          "Email verification failed."
       );
     } finally {
       setSubmitting(false);
+      verificationInFlight.current = false;
     }
-  };
+  }, [token]);
+
+  useEffect(() => {
+    if (!token || attemptedToken.current === token) return;
+    attemptedToken.current = token;
+    void handleVerify();
+  }, [handleVerify, token]);
 
   const handleResend = async (event) => {
     event.preventDefault();
@@ -40,6 +53,7 @@ export default function VerifyEmail() {
     } catch (requestError) {
       setError(
         requestError.response?.data?.message ||
+          requestError.message ||
           "Unable to request a verification email."
       );
     } finally {
