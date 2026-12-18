@@ -36,7 +36,12 @@ app.use(
 
 app.use(express.json({ limit: "8mb" }));
 
-app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
+for (const folder of ["profile", "requests", "evidence"]) {
+  app.use(
+    `/uploads/${folder}`,
+    express.static(path.resolve(process.cwd(), "uploads", folder))
+  );
+}
 
 app.get("/", (req, res) => {
   res.status(200).json({

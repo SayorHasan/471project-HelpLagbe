@@ -1,8 +1,20 @@
 import mongoose from "mongoose";
+import path from "node:path";
 import Booking from "../models/Booking.js";
 import Message from "../models/Message.js";
+import { removeUploadedFiles } from "../middleware/uploadMiddleware.js";
 
 const OPEN_STATUSES = ["confirmed", "in-progress"];
+const workspaceUploadDirectory = path.resolve(
+  process.cwd(),
+  "uploads",
+  "workspace"
+);
+const workspaceMimeTypes = {
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+};
 
 // Shared check: booking exists, user is its customer or provider, and it is active
 const loadWorkspaceBooking = async (req, res) => {
@@ -24,7 +36,9 @@ const loadWorkspaceBooking = async (req, res) => {
 
   const userId = req.user._id.toString();
   const isParticipant =
-    booking.customer._id.toString() === userId || booking.provider._id.toString() === userId;
+    req.user.role === "admin" ||
+    booking.customer?._id.toString() === userId ||
+    booking.provider?._id.toString() === userId;
 
   if (!isParticipant) {
     res.status(403).json({ success: false, message: "You are not part of this booking." });
@@ -37,6 +51,21 @@ const loadWorkspaceBooking = async (req, res) => {
   }
 
   return booking;
+};
+
+export const authorizeWorkspaceBooking = async (req, res, next) => {
+  try {
+    const booking = await loadWorkspaceBooking(req, res);
+    if (!booking) return;
+    req.workspaceBooking = booking;
+    return next();
+  } catch (error) {
+    console.error("Authorize workspace booking error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to authorize this workspace.",
+    });
+  }
 };
 
 // GET /api/workspaces/:bookingId
@@ -91,9 +120,14 @@ export const sendMessage = async (req, res) => {
 
 // POST /api/workspaces/:bookingId/images   form-data field: image
 export const shareImage = async (req, res) => {
+  let messageSaved = false;
   try {
-    const booking = await loadWorkspaceBooking(req, res);
-    if (!booking) return;
+    const booking =
+      req.workspaceBooking || (await loadWorkspaceBooking(req, res));
+    if (!booking) {
+      if (req.file) await removeUploadedFiles([req.file]);
+      return;
+    }
 
     if (!req.file) {
       return res.status(400).json({ success: false, message: "Please choose an image." });
@@ -103,13 +137,69 @@ export const shareImage = async (req, res) => {
       booking: booking._id,
       sender: req.user._id,
       text: (req.body.caption || "").trim(),
-      imageUrl: `/uploads/workspace/${req.file.filename}`,
+      imageUrl:
+        `/api/workspaces/bookings/${booking._id}/files/${req.file.filename}`,
     });
+    messageSaved = true;
     await message.populate("sender", "name role");
 
     return res.status(201).json({ success: true, message });
   } catch (error) {
+    if (req.file && !messageSaved) {
+      await removeUploadedFiles([req.file]);
+    }
     console.error("Share image error:", error);
     return res.status(500).json({ success: false, message: "Failed to share image." });
   }
+};
+
+export const getWorkspaceImage = async (req, res) => {
+  const { filename } = req.params;
+  const extension = path.extname(filename).toLowerCase();
+  if (
+    path.basename(filename) !== filename ||
+    !/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}\.(jpg|png|webp)$/i.test(
+      filename
+    )
+  ) {
+    return res.status(400).json({ success: false, message: "Invalid file name." });
+  }
+
+  const filePath = path.resolve(workspaceUploadDirectory, filename);
+  if (!filePath.startsWith(`${workspaceUploadDirectory}${path.sep}`)) {
+    return res.status(400).json({ success: false, message: "Invalid file path." });
+  }
+
+  const bookingId = req.workspaceBooking._id.toString();
+  const message = await Message.exists({
+    booking: req.workspaceBooking._id,
+    imageUrl: {
+      $in: [
+        `/api/workspaces/bookings/${bookingId}/files/${filename}`,
+        `/uploads/workspace/${filename}`,
+      ],
+    },
+  });
+  if (!message) {
+    return res.status(404).json({
+      success: false,
+      message: "Workspace image not found.",
+    });
+  }
+
+  res.set({
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+  });
+  return res.type(workspaceMimeTypes[extension]).sendFile(filePath, (error) => {
+    if (!error) return;
+    if (!res.headersSent && error.code === "ENOENT") {
+      res.status(404).json({ success: false, message: "Workspace image not found." });
+      return;
+    }
+    if (!res.headersSent) {
+      console.error("Serve workspace image error:", error);
+      res.status(500).json({ success: false, message: "Unable to load workspace image." });
+    }
+  });
 };

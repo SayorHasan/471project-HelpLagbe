@@ -14,7 +14,6 @@ import {
   Eye,
 } from "lucide-react";
 
-import { useAuth } from "../../context/useAuth";
 import {
   downloadProviderVerificationDocument,
   getPendingProviders,
@@ -23,8 +22,6 @@ import {
 import "./providers.css";
 
 function Providers() {
-  const { token } = useAuth();
-
   const [providers, setProviders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -47,7 +44,7 @@ function Providers() {
       setLoading(true);
       setError("");
 
-      const data = await getPendingProviders(token);
+      const data = await getPendingProviders();
       setProviders(data.providers);
     } catch (err) {
       setError(
@@ -62,7 +59,7 @@ function Providers() {
   useEffect(() => {
     let active = true;
 
-    getPendingProviders(token)
+    getPendingProviders()
       .then((data) => {
         if (active) setProviders(data.providers);
       })
@@ -81,7 +78,7 @@ function Providers() {
     return () => {
       active = false;
     };
-  }, [token]);
+  }, []);
 
   const handleDecision = async (providerId, status) => {
     const action = status === "approved" ? "approve" : "reject";
@@ -96,7 +93,7 @@ function Providers() {
       setProcessingId(providerId);
       setError("");
 
-      await updateProviderStatus(providerId, status, token);
+      await updateProviderStatus(providerId, status);
 
       setProviders((currentProviders) =>
         currentProviders.filter(
@@ -122,8 +119,7 @@ function Providers() {
       setError("");
 
       const document = await downloadProviderVerificationDocument(
-        provider._id,
-        token
+        provider._id
       );
       const url = window.URL.createObjectURL(document);
       const link = window.document.createElement("a");
@@ -155,8 +151,7 @@ function Providers() {
       setError("");
 
       const document = await downloadProviderVerificationDocument(
-        provider._id,
-        token
+        provider._id
       );
       setPreviewedDocument({
         providerId: provider._id,

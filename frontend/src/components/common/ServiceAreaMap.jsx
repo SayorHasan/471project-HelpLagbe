@@ -62,8 +62,7 @@ function ServiceAreaMap({ area, professionals }) {
         <div>
           <h2>Professionals serving {area}</h2>
           <p>
-            Pins show approximate public service hubs, not professionals’
-            private addresses.
+            Profiles show service areas rather than private map coordinates.
           </p>
         </div>
         <span>

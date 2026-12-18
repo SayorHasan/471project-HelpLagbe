@@ -15,6 +15,7 @@ import {
 } from "../middleware/authMiddleware.js";
 
 import { uploadSingleImage } from "../middleware/uploadMiddleware.js";
+import { uploadLimiter } from "../middleware/rateLimiters.js";
 
 const router = express.Router();
 
@@ -22,11 +23,12 @@ router.use(protect);
 
 router.get("/me", getMyProfile);
 router.put("/me", updateMyProfile);
-router.post("/me/photo", uploadSingleImage, uploadProfilePhoto);
+router.post("/me/photo", uploadLimiter, uploadSingleImage, uploadProfilePhoto);
 
 router.post(
   "/me/portfolio",
   authorizeRoles("provider"),
+  uploadLimiter,
   uploadSingleImage,
   addPortfolioImage
 );

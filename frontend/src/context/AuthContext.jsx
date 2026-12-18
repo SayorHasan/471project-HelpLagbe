@@ -1,67 +1,80 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { setCsrfToken } from "../services/api";
 
 import {
   registerUser,
   loginUser,
   getCurrentUser,
+  getCsrfToken as requestCsrfToken,
+  logoutUser,
 } from "../services/authService";
 import AuthContext from "./authContextInstance";
 
-const getStoredUser = () => {
-  const storedUser = localStorage.getItem("user");
-
-  if (!storedUser) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(storedUser);
-  } catch (error) {
-    console.error("Unable to read the saved user profile:", error);
-    localStorage.removeItem("user");
-    return null;
-  }
-};
-
 export const AuthProvider = ({ children }) => {
-  const [token, setToken] = useState(() => localStorage.getItem("token"));
-  const [user, setUser] = useState(() =>
-    localStorage.getItem("token") ? getStoredUser() : null
-  );
+  const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const clearAuthentication = useCallback(() => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    setUser(null);
+  }, []);
+
+  useEffect(() => {
+    const handleSessionExpired = () => clearAuthentication();
+    const handleStorageChange = (event) => {
+      if (event.key !== "user") return;
+      if (!event.newValue) {
+        setUser(null);
+        return;
+      }
+      try {
+        setUser(JSON.parse(event.newValue));
+      } catch (error) {
+        console.error("Unable to read the updated user profile:", error);
+        setUser(null);
+      }
+    };
+
+    window.addEventListener("auth:session-expired", handleSessionExpired);
+    window.addEventListener("storage", handleStorageChange);
+    return () => {
+      window.removeEventListener("auth:session-expired", handleSessionExpired);
+      window.removeEventListener("storage", handleStorageChange);
+    };
+  }, [clearAuthentication]);
 
   useEffect(() => {
     let cancelled = false;
 
-    const checkUser = async () => {
-      if (!token) {
-        if (!cancelled) {
-          setLoading(false);
-        }
-        return;
-      }
-
+    const initializeSession = async () => {
       try {
-        const response = await getCurrentUser(token);
+        localStorage.removeItem("token");
+        const csrf = await requestCsrfToken();
         if (cancelled) {
           return;
         }
+        setCsrfToken(csrf.csrfToken);
 
-        setUser(response.user);
-        localStorage.setItem("user", JSON.stringify(response.user));
+        try {
+          const response = await getCurrentUser();
+          if (cancelled) return;
+          setUser(response.user);
+          localStorage.setItem("user", JSON.stringify(response.user));
+        } catch (error) {
+          if (cancelled) return;
+          if (error.response?.status === 401 || error.response?.status === 403) {
+            clearAuthentication();
+          } else {
+            console.error("Unable to verify the saved session:", error);
+          }
+        }
       } catch (error) {
         if (cancelled) {
           return;
         }
-
-        if (error.response?.status === 401 || error.response?.status === 403) {
-          localStorage.removeItem("token");
-          localStorage.removeItem("user");
-          setToken(null);
-          setUser(null);
-        } else {
-          console.error("Unable to verify the saved session:", error);
-        }
+        console.error("Unable to initialize the secure session:", error);
+        clearAuthentication();
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -69,33 +82,30 @@ export const AuthProvider = ({ children }) => {
       }
     };
 
-    checkUser();
+    initializeSession();
 
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [clearAuthentication]);
 
   const saveAuthentication = (data) => {
-    localStorage.setItem("token", data.token);
+    setCsrfToken(data.csrfToken);
     localStorage.setItem("user", JSON.stringify(data.user));
-    setToken(data.token);
     setUser(data.user);
   };
 
-  const updateUser = (updatedUser, updatedToken) => {
+  const updateUser = (updatedUser) => {
     const nextUser = { ...user, ...updatedUser };
-    if (updatedToken) {
-      localStorage.setItem("token", updatedToken);
-      setToken(updatedToken);
-    }
     localStorage.setItem("user", JSON.stringify(nextUser));
     setUser(nextUser);
   };
 
   const register = async (userData) => {
     const data = await registerUser(userData);
-    saveAuthentication(data);
+    if (!data.requiresEmailVerification) {
+      saveAuthentication(data);
+    }
     return data;
   };
 
@@ -105,21 +115,23 @@ export const AuthProvider = ({ children }) => {
     return data;
   };
 
-  const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    setToken(null);
-    setUser(null);
+  const logout = async () => {
+    try {
+      if (user) await logoutUser();
+    } catch (error) {
+      console.error("Server-side session revocation failed during logout:", error);
+    }
+    clearAuthentication();
   };
 
   const value = {
     user,
-    token,
     loading,
-    isAuthenticated: Boolean(user && token),
+    isAuthenticated: Boolean(user),
     register,
     login,
     updateUser,
+    clearAuthentication,
     logout,
   };
 

@@ -331,6 +331,9 @@ export default function ProfessionalProfile() {
             ) : (
               <p className="pp-empty-copy">Contact the professional for a quote.</p>
             )}
+            <p className="pp-empty-copy">
+              {pro.phone || "Contact shared after booking."}
+            </p>
             {isCustomer && <ProfessionalContactActions provider={pro} activeBookings={activeBookings} />}
             <Link className="pp-primary-link" to="/professionals">
               Explore more professionals

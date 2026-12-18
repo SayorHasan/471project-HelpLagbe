@@ -283,7 +283,7 @@ export const getProviderPublicProfile = async (req, res) => {
       providerVerification: "approved",
       isActive: true,
     }).select(
-      "name profileImage skills experienceYears serviceCategories serviceAreas serviceLocation serviceCharges portfolioImages createdAt"
+      "name profileImage skills experienceYears serviceCategories serviceAreas serviceCharges portfolioImages createdAt"
     );
 
     if (!provider) {

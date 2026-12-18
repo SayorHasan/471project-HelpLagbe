@@ -12,10 +12,12 @@ function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState("");
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
+    setUnverifiedEmail("");
     setSubmitting(true);
 
     try {
@@ -27,6 +29,9 @@ function Login() {
       };
       navigate(dashboardPaths[data.user.role] || "/");
     } catch (loginError) {
+      if (loginError.response?.data?.code === "EMAIL_NOT_VERIFIED") {
+        setUnverifiedEmail(email.trim());
+      }
       setError(
         loginError.response?.data?.message || "Login failed. Please try again."
       );
@@ -111,6 +116,14 @@ function Login() {
               </div>
 
               {error && <p className="auth-error" role="alert">{error}</p>}
+              {unverifiedEmail && (
+                <Link
+                  className="auth-switch"
+                  to={`/verify-email?email=${encodeURIComponent(unverifiedEmail)}`}
+                >
+                  Resend verification email
+                </Link>
+              )}
 
               <button type="submit" className="auth-submit" disabled={submitting}>
                 {submitting ? "Logging in..." : "Log in"}
@@ -118,6 +131,9 @@ function Login() {
               </button>
             </form>
 
+            <p className="auth-switch">
+              <Link to="/forgot-password">Forgot your password?</Link>
+            </p>
             <p className="auth-switch">
               Don&apos;t have an account? <Link to="/register">Create account</Link>
             </p>

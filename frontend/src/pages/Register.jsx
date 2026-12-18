@@ -165,6 +165,10 @@ function Register() {
       }
 
       const data = await register(registrationData);
+      if (data.requiresEmailVerification) {
+        navigate(`/verify-email?email=${encodeURIComponent(data.email || email)}`);
+        return;
+      }
       if (data.user.role === "customer") {
         navigate("/customer/dashboard");
       } else if (data.user.role === "provider") {

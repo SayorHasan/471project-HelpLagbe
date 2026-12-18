@@ -5,21 +5,30 @@ import RealtimeContext from "./RealtimeContext";
 import api from "../services/api";
 
 function RealtimeProvider({ children }) {
-  const { token } = useAuth();
+  const { isAuthenticated } = useAuth();
   const socket = useMemo(() => {
-    if (!token) return null;
+    if (!isAuthenticated) return null;
 
     return io(new URL(api.defaults.baseURL).origin, {
-      auth: { token },
+      withCredentials: true,
       autoConnect: false,
     });
-  }, [token]);
+  }, [isAuthenticated]);
 
   useEffect(() => {
     if (!socket) return undefined;
 
+    const handleDisconnect = (reason) => {
+      if (reason === "io server disconnect") {
+        window.dispatchEvent(new Event("auth:session-expired"));
+      }
+    };
+    socket.on("disconnect", handleDisconnect);
     socket.connect();
-    return () => socket.disconnect();
+    return () => {
+      socket.off("disconnect", handleDisconnect);
+      socket.disconnect();
+    };
   }, [socket]);
 
   return (

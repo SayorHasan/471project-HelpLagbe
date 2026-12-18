@@ -1,50 +1,29 @@
 
 import api from "./api";
 
-export const getAdminDashboardSummary = async (token) => {
-  const response = await api.get("/admin/dashboard-summary", {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
+export const getAdminDashboardSummary = async () => {
+  const response = await api.get("/admin/dashboard-summary");
   return response.data;
 };
 
-export const getPendingProviders = async (token) => {
-  const response = await api.get("/admin/providers/pending", {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
+export const getPendingProviders = async () => {
+  const response = await api.get("/admin/providers/pending");
   return response.data;
 };
 
-export const downloadProviderVerificationDocument = async (
-  providerId,
-  token
-) => {
+export const downloadProviderVerificationDocument = async (providerId) => {
   const response = await api.get(
     `/admin/providers/${providerId}/verification-document`,
-    {
-      headers: { Authorization: `Bearer ${token}` },
-      responseType: "blob",
-    }
+    { responseType: "blob" }
   );
 
   return response.data;
 };
 
-export const updateProviderStatus = async (providerId, status, token) => {
+export const updateProviderStatus = async (providerId, status) => {
   const response = await api.patch(
     `/admin/providers/${providerId}/verification`,
-    { status },
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    }
+    { status }
   );
 
   return response.data;
