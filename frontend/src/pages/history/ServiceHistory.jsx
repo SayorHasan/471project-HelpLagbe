@@ -15,7 +15,7 @@ import {
 
 import { getMyHistory } from "../../services/historyService";
 import { getImageLink } from "../../services/profileService";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import "./serviceHistory.css";
 
 const tabs = [

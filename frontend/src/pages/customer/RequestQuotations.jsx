@@ -24,7 +24,7 @@ import {
 } from "../../services/quotationService";
 
 import { getMyServiceRequests } from "../../services/serviceRequestService";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import QuotationNegotiationPanel from "../../components/common/QuotationNegotiationPanel";
 import { canUserRespondToQuotation } from "../../utils/quotationOffers";

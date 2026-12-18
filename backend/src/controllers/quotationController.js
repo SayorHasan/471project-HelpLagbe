@@ -15,6 +15,8 @@ import {
   emitToApprovedProviders,
   emitToUsers,
 } from "../realtime.js";
+import { sendEmailToUsersSafely } from "../utils/emailNotifications.js";
+import { buildEmailHtml } from "../utils/emailTemplates.js";
 
 // Provider submits a quotation for an open service request
 export const createQuotation = async (req, res) => {
@@ -196,6 +198,29 @@ export const createQuotation = async (req, res) => {
       status: "quotation-received",
     });
 
+    const requestName =
+      serviceRequest.title || serviceRequest.category;
+    const quotationText =
+      `A provider placed a bid for ${requestName} at BDT ${price}.`;
+    await sendEmailToUsersSafely({
+      userIds: [serviceRequest.customer],
+      subject: "New bid received on HelpLagbe",
+      text: `${quotationText} Open HelpLagbe to review it.`,
+      html: buildEmailHtml({
+        heading: "New bid received",
+        message: quotationText,
+        details: [
+          { label: "Request", value: requestName },
+          { label: "Bid price", value: `BDT ${price}` },
+        ],
+      }),
+      event: "quotation.created",
+      referenceIds: {
+        requestId: serviceRequest._id.toString(),
+        quotationId: quotation._id.toString(),
+      },
+    });
+
     return res.status(201).json({
       success: true,
       message: "Quotation submitted successfully.",
@@ -318,6 +343,29 @@ export const createCounterOffer = async (req, res) => {
         quotationId: updatedQuotation._id.toString(),
       }
     );
+
+    const counterOfferText =
+      `The customer submitted a reverse bid of BDT ${updatedQuotation.price}.`;
+    await sendEmailToUsersSafely({
+      userIds: [providerId],
+      subject: "New reverse bid received on HelpLagbe",
+      text: `${counterOfferText} Open HelpLagbe to respond.`,
+      html: buildEmailHtml({
+        heading: "New reverse bid received",
+        message: counterOfferText,
+        details: [
+          {
+            label: "Proposed price",
+            value: `BDT ${updatedQuotation.price}`,
+          },
+        ],
+      }),
+      event: "quotation.counteroffer",
+      referenceIds: {
+        requestId: requestId.toString(),
+        quotationId: updatedQuotation._id.toString(),
+      },
+    });
 
     return res.status(200).json({
       success: true,

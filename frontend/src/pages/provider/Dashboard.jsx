@@ -14,7 +14,7 @@ import {
   MapPin,
 } from "lucide-react";
 
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import { getProviderBookings } from "../../services/bookingService";
 import { getMyReviews } from "../../services/reviewService";
 import { getMarketplaceRequests } from "../../services/marketplaceService";

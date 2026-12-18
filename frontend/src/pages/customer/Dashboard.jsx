@@ -15,7 +15,7 @@ import {
   Search,
 } from "lucide-react";
 
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import "./dashboard.css";
 import { getMyServiceRequests } from "../../services/serviceRequestService";
 import { customerServices } from "../../services/serviceCatalog";
