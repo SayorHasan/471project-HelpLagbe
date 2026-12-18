@@ -35,6 +35,7 @@ const getMinDateTime = () => {
  
 const toLocalDateTime = (date) => {
   const value = new Date(date);
+  if (!date || Number.isNaN(value.getTime())) return "";
   value.setMinutes(value.getMinutes() - value.getTimezoneOffset());
   return value.toISOString().slice(0, 16);
 };
@@ -65,9 +66,17 @@ function CreateRequest() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [imageError, setImageError] = useState("");
+  const [hasOffers, setHasOffers] = useState(false);
   const [referenceFiles, setReferenceFiles] = useState([]);
   const [draggingImages, setDraggingImages] = useState(false);
   const imageInputRef = useRef(null);
+  const errorRef = useRef(null);
+
+  useEffect(() => {
+    if (error && errorRef.current) {
+      errorRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [error]);
  
   useEffect(() => {
     if (!requestId) return undefined;
@@ -82,6 +91,7 @@ function CreateRequest() {
           throw new Error("Only active service requests can be edited.");
         }
         if (!active) return;
+        const savedDateHasPassed = new Date(request.preferredStart) <= new Date();
         setFormData({
           title: request.title || "",
           category: request.category || "",
@@ -89,7 +99,9 @@ function CreateRequest() {
           address: request.address || "",
           coordinates: request.coordinates || null,
           area: request.area || "",
-          preferredStart: toLocalDateTime(request.preferredStart),
+          preferredStart: savedDateHasPassed
+            ? ""
+            : toLocalDateTime(request.preferredStart),
           estimatedDurationMinutes: String(
             request.estimatedDurationMinutes || 60
           ),
@@ -97,6 +109,12 @@ function CreateRequest() {
           referenceImages: request.referenceImages || [],
         });
         setReferenceFiles([]);
+        setHasOffers(request.quotationCount > 0);
+        if (savedDateHasPassed) {
+          setError(
+            "The preferred date of this request has already passed. Please choose a new date and time before saving."
+          );
+        }
       })
       .catch((requestError) => {
         if (active) {
@@ -178,6 +196,11 @@ function CreateRequest() {
       setError(
         "Service category, a selected map location and service area, preferred date and time, and job description are required."
       );
+      return;
+    }
+
+    if (new Date(formData.preferredStart) <= new Date()) {
+      setError("The preferred date and time must be in the future.");
       return;
     }
  
@@ -271,7 +294,31 @@ function CreateRequest() {
           </div>
  
           <form className="create-request-form" onSubmit={handleSubmit}>
-            {error && <div className="request-form-error" role="alert">{error}</div>}
+            {error && (
+              <div className="request-form-error" role="alert" ref={errorRef}>
+                {error}
+              </div>
+            )}
+            {isEditing && hasOffers && (
+              <div
+                className="request-form-notice"
+                style={{
+                  marginBottom: "16px",
+                  padding: "12px 14px",
+                  border: "1px solid #fcd34d",
+                  borderRadius: "10px",
+                  background: "#fffbeb",
+                  color: "#92400e",
+                  fontSize: "13px",
+                }}
+              >
+                Professionals have already sent offers for this request. If you
+                change the date, duration, location, category, description or
+                budget, those offers will be removed, the professionals will be
+                notified, and they can send new offers. Changing only the title or
+                photos keeps the offers.
+              </div>
+            )}
  
             <section className="request-form-section">
               <div className="request-form-section-title">
