@@ -5,6 +5,10 @@ const pendingProfessionalRequests = new Map();
 export const searchProfessionals = (filters) =>
   api.get("/professionals", { params: filters }).then((res) => res.data);
 
+export const getProfessionalSuggestions = (keyword, signal) =>
+  api.get("/professionals/suggestions", { params: { keyword }, signal })
+    .then((res) => res.data.suggestions || []);
+
 export const getProfessional = (id) => {
   const pendingRequest = pendingProfessionalRequests.get(id);
   if (pendingRequest) return pendingRequest;

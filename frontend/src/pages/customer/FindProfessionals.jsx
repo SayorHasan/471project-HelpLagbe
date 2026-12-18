@@ -14,6 +14,7 @@ import { serviceRequestCategories } from "../../services/serviceCatalog";
 import { getImageLink } from "../../services/profileService";
 import ServiceAreaMap from "../../components/common/ServiceAreaMap";
 import DashboardReturnLink from "../../components/common/DashboardReturnLink";
+import ProfessionalKeywordInput from "../../components/common/ProfessionalKeywordInput";
 import "./professional-search.css";
 
 const QUICK_CATEGORIES = [
@@ -169,15 +170,16 @@ export default function FindProfessionals() {
       </header>
 
       <form className="professional-filter-bar" onSubmit={onSubmit}>
-        <label className="professional-search-field">
-          <span>Service or skill</span>
-          <input
+        <div className="professional-search-field">
+          <label htmlFor="professional-service-query">Service or skill</label>
+          <ProfessionalKeywordInput
+            id="professional-service-query"
             placeholder="Try plumbing or appliance repair"
-            maxLength={100}
             value={filters.keyword}
-            onChange={update("keyword")}
+            onChange={(keyword) => setFilters((previous) => ({ ...previous, keyword }))}
+            onSelect={(keyword) => runSearch({ ...filters, keyword })}
           />
-        </label>
+        </div>
 
         <label className="professional-search-field">
           <span>Category</span>
