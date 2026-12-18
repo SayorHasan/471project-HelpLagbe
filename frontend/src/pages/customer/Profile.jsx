@@ -17,6 +17,7 @@ import {
   getCustomerProfile,
   updateCustomerProfile,
 } from "../../services/profileService";
+import { getMyCustomerReviews } from "../../services/reviewService";
 import "./profile.css";
 
 const validatePhone = (phone) => {
@@ -51,6 +52,20 @@ const formatAccountDate = (date) => {
 function Profile() {
   const { updateUser } = useAuth();
   const [profile, setProfile] = useState(null);
+  const [reviewSummary, setReviewSummary] = useState(null);
+  const [reviewsError, setReviewsError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getMyCustomerReviews()
+      .then((data) => {
+        if (active) setReviewSummary(data);
+      })
+      .catch((err) => {
+        if (active) setReviewsError(err.response?.data?.message || "Unable to load reviews.");
+      });
+    return () => { active = false; };
+  }, []);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -299,6 +314,30 @@ function Profile() {
           )}
         </section>
       ) : null}
+
+      <section className="customer-profile-card customer-reviews-card">
+        <h2>Ratings &amp; Reviews</h2>
+        {reviewsError ? (
+          <p role="alert">{reviewsError}</p>
+        ) : !reviewSummary ? (
+          <p>Loading reviews...</p>
+        ) : reviewSummary.reviewCount === 0 ? (
+          <p>No reviews received yet.</p>
+        ) : (
+          <>
+            <p className="customer-review-summary">
+              {Number(reviewSummary.averageRating).toFixed(1)} / 5 · {reviewSummary.reviewCount} reviews
+            </p>
+            {reviewSummary.reviews.map((review) => (
+              <article className="customer-received-review" key={review._id}>
+                <strong>{review.rating} / 5</strong>
+                {review.comment && <p>{review.comment}</p>}
+                <small>{review.provider?.name || "Provider"} · {formatAccountDate(review.createdAt)}</small>
+              </article>
+            ))}
+          </>
+        )}
+      </section>
     </div>
   );
 }

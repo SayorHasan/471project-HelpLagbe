@@ -111,6 +111,7 @@ export default function ProfessionalProfile() {
   const skills = asList(pro.skills);
   const charges = asList(pro.serviceCharges);
   const portfolio = asList(pro.portfolioImages);
+  const reviews = asList(pro.reviews);
   const experienceYears = Number(pro.experienceYears);
   const averageRating = Number(pro.rating?.averageRating) || 0;
   const reviewCount = Number(pro.rating?.reviewCount) || 0;
@@ -274,6 +275,28 @@ export default function ProfessionalProfile() {
                 <ImageIcon size={20} aria-hidden="true" />
                 <span>Portfolio samples will appear here when available.</span>
               </div>
+            )}
+          </section>
+          <section className="pp-card">
+            <div className="pp-section-heading">
+              <span className="pp-section-icon"><Star size={18} /></span>
+              <div>
+                <h2>Customer reviews</h2>
+                <p>{reviewCount ? `${averageRating.toFixed(1)} / 5 · ${reviewCount} reviews` : "No reviews yet"}</p>
+              </div>
+            </div>
+            {reviews.length ? (
+              <div className="pp-public-reviews">
+                {reviews.map((review) => (
+                  <article className="pp-public-review" key={review._id}>
+                    <strong>{review.rating} / 5</strong>
+                    {review.comment && <p>{review.comment}</p>}
+                    <small>{review.customer?.name || "Customer"} · {new Date(review.createdAt).toLocaleDateString("en-GB")}</small>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="pp-empty-copy">Reviews will appear after completed bookings.</p>
             )}
           </section>
         </div>

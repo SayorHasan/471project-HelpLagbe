@@ -121,3 +121,32 @@
     flex-wrap: wrap;
   }
 }
+
+
+.customer-profile-page .customer-reviews-card {
+  margin-top: 20px;
+  padding: 24px;
+}
+
+.customer-reviews-card h2 {
+  font-size: 20px;
+  margin-bottom: 14px;
+}
+
+.customer-review-summary {
+  font-weight: 700;
+}
+
+.customer-received-review {
+  border-top: 1px solid var(--border-hairline);
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+}
+
+.customer-received-review p {
+  margin: 6px 0;
+}
+
+.customer-received-review small {
+  color: var(--ink-secondary);
+}

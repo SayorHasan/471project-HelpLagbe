@@ -173,6 +173,7 @@ export default function FindProfessionals() {
           <span>Service or skill</span>
           <input
             placeholder="Try plumbing or appliance repair"
+            maxLength={100}
             value={filters.keyword}
             onChange={update("keyword")}
           />

@@ -5,8 +5,7 @@ import Review from "../models/Review.js";
 import User from "../models/User.js";
 import checkProviderAvailability from "../utils/checkProviderAvailability.js";
 
-// Escape user text so it is safe inside a regular expression
-const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+import { rankProfessionals } from "../utils/professionalSearch.js";
 
 const getRatingSummaries = async (providerIds) => {
   if (providerIds.length === 0) return new Map();
@@ -81,14 +80,17 @@ export const searchProfessionals = async (req, res) => {
       filter.experienceYears = { $gte: years };
     }
 
-    if (keyword && keyword.trim()) {
-      const pattern = new RegExp(escapeRegex(keyword.trim()), "i");
-      filter.$or = [{ name: pattern }, { skills: pattern }];
+    if (keyword !== undefined && (typeof keyword !== "string" || keyword.length > 100)) {
+      return res.status(400).json({
+        success: false, message: "Search keyword must be text of at most 100 characters.",
+      });
     }
 
-    const providers = await User.find(filter)
+    // Apply the existing database filters first, then rank fuzzy keyword matches.
+    const candidates = await User.find(filter)
       .select("name profileImage skills experienceYears serviceCategories serviceAreas serviceLocation serviceCharges portfolioImages")
       .sort({ experienceYears: -1, name: 1 });
+    const providers = rankProfessionals(candidates, keyword);
 
     const providerIds = providers.map((provider) => provider._id);
     const now = new Date();
@@ -192,10 +194,17 @@ export const getProfessionalById = async (req, res) => {
       return res.status(404).json({ success: false, message: "Professional not found." });
     }
 
+    const reviews = await Review.find({ provider: professionalId })
+      .select("customer rating comment createdAt")
+      .populate("customer", "name")
+      .sort({ createdAt: -1 })
+      .lean();
+
     return res.status(200).json({
       success: true,
       professional: {
         ...professional.toObject(),
+        reviews,
         rating: {
           averageRating: rating?.averageRating || 0,
           reviewCount: rating?.reviewCount || 0,
