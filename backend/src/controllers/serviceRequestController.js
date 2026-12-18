@@ -5,11 +5,11 @@ import ServiceRequest from "../models/ServiceRequest.js";
 import Booking from "../models/Booking.js";
 import Quotation from "../models/Quotation.js";
 import User from "../models/User.js";
-<<<<<<< HEAD
-=======
-import { providerMatchesRequest, providerRequestVisibility } from "../utils/directRequests.js";
+import {
+  providerMatchesRequest,
+  providerRequestVisibility,
+} from "../utils/directRequests.js";
 import { emitRequestToProviders } from "../utils/requestRealtime.js";
->>>>>>> main
 import { removeUploadedFiles } from "../middleware/uploadMiddleware.js";
 import {
   emitToUsers,
@@ -326,7 +326,14 @@ export const createServiceRequest = async (req, res) => {
       });
     }
 
-<<<<<<< HEAD
+    const targetProvider = body.targetProvider == null ? null : body.targetProvider;
+    if (targetProvider !== null) {
+      const directError = await validateDirectProvider(targetProvider, data);
+      if (directError) {
+        return res.status(400).json({ success: false, message: directError });
+      }
+    }
+
     let serviceRequest;
     let providerNotifications = [];
     const session = await mongoose.startSession();
@@ -336,6 +343,7 @@ export const createServiceRequest = async (req, res) => {
           [{
             customer: req.user._id,
             ...data,
+            targetProvider,
             title: typeof data.title === "string" && data.title.trim()
               ? data.title.trim()
               : data.category.trim(),
@@ -357,13 +365,17 @@ export const createServiceRequest = async (req, res) => {
           { session }
         );
 
-        const providerMatchFilter = buildProviderMatchFilter(serviceRequest);
-        if (!providerMatchFilter) return;
-
-        const matchingProviders = await User.find(providerMatchFilter)
-          .select("_id")
-          .session(session)
-          .lean();
+        const providerMatchFilter = targetProvider
+          ? null
+          : buildProviderMatchFilter(serviceRequest);
+        const matchingProviders = targetProvider
+          ? [{ _id: targetProvider }]
+          : providerMatchFilter
+            ? await User.find(providerMatchFilter)
+              .select("_id")
+              .session(session)
+              .lean()
+            : [];
         const area = serviceRequest.area || serviceRequest.address;
         providerNotifications = await createProviderNotifications({
           entries: matchingProviders.map((provider) => ({
@@ -381,30 +393,6 @@ export const createServiceRequest = async (req, res) => {
     } finally {
       await session.endSession();
     }
-=======
-    const targetProvider = body.targetProvider == null ? null : body.targetProvider;
-    if (targetProvider !== null) {
-      const directError = await validateDirectProvider(targetProvider, data);
-      if (directError) return res.status(400).json({ success: false, message: directError });
-    }
-
-    const serviceRequest = await ServiceRequest.create({
-      customer: req.user._id,
-      ...data,
-      targetProvider,
-      title: typeof data.title === "string" && data.title.trim()
-        ? data.title.trim()
-        : data.category.trim(),
-      category: data.category.trim(),
-      description: data.description.trim(),
-      address: data.address.trim(),
-      preferredStart: new Date(data.preferredStart),
-      estimatedDurationMinutes: duration,
-      status: "active",
-      progressStatus: "requested",
-      statusHistory: [{ status: "requested", changedAt: new Date(), changedBy: req.user._id }],
-    });
->>>>>>> main
 
     keepUploadedFiles = true;
     emitProviderNotifications(providerNotifications);
