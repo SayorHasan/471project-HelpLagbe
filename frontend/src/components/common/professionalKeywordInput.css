@@ -1,0 +1,68 @@
+.professional-keyword-input {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.professional-keyword-suggestions {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  max-height: min(320px, 45vh);
+  overflow-y: auto;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.13);
+}
+
+.professional-keyword-suggestions li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px;
+  border-radius: 8px;
+  color: #202837;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.professional-keyword-suggestions li svg {
+  flex-shrink: 0;
+  color: #6b7280;
+}
+
+.professional-keyword-suggestions li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.professional-keyword-suggestions li:hover,
+.professional-keyword-suggestions li.is-active {
+  background: #fdf0f3;
+  color: #be123c;
+}
+
+.home-page .hero-search-dock:focus-within,
+.professional-filter-bar:focus-within {
+  position: relative;
+  z-index: 25;
+}
+
+.professional-filter-bar:focus-within {
+  position: sticky;
+}
+@media (max-width: 680px) {
+  .professional-filter-bar:focus-within {
+    position: static;
+  }
+  .professional-keyword-input:focus-within {
+    z-index: 25;
+  }
+}
