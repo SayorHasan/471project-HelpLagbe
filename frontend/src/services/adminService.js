@@ -6,10 +6,16 @@ export const getAdminDashboardSummary = async () => {
   return response.data;
 };
 
-export const getPendingProviders = async () => {
-  const response = await api.get("/admin/providers/pending");
+export const getPendingProviders = async (params = {}) => {
+  const response = await api.get("/admin/providers/pending", { params });
   return response.data;
 };
+
+export const getAdminUsers = async (params = {}) =>
+  (await api.get("/admin/users", { params })).data;
+
+export const getAdminBookings = async (params = {}) =>
+  (await api.get("/admin/bookings", { params })).data;
 
 export const downloadProviderVerificationDocument = async (providerId) => {
   const response = await api.get(

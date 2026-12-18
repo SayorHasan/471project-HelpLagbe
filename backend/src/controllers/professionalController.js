@@ -5,7 +5,12 @@ import Review from "../models/Review.js";
 import User from "../models/User.js";
 import checkProviderAvailability from "../utils/checkProviderAvailability.js";
 
-import { rankProfessionals } from "../utils/professionalSearch.js";
+import {
+  professionalSearchScore,
+  searchWords,
+} from "../utils/professionalSearch.js";
+import { paginationMetadata, parsePagination } from "../utils/pagination.js";
+import { collectPaginatedCandidates } from "../utils/paginatedCandidateScan.js";
 
 const getRatingSummaries = async (providerIds) => {
   if (providerIds.length === 0) return new Map();
@@ -26,9 +31,87 @@ const getRatingSummaries = async (providerIds) => {
   );
 };
 
+const enrichProfessionals = async (
+  candidates,
+  { minimumRating, availableNow, now, availabilityWindowEnd }
+) => {
+  if (candidates.length === 0) return [];
+
+  const providerIds = candidates.map((provider) => provider._id);
+  const [availabilityRecords, ratingsByProvider, activeBookings] =
+    await Promise.all([
+      Availability.find({ provider: { $in: providerIds } }).lean(),
+      getRatingSummaries(providerIds),
+      Booking.find({
+        provider: { $in: providerIds },
+        status: { $in: ["confirmed", "in-progress"] },
+        startTime: { $lt: availabilityWindowEnd },
+        endTime: { $gt: now },
+      })
+        .select("provider startTime endTime")
+        .lean(),
+    ]);
+
+  const availabilityByProvider = new Map(
+    availabilityRecords.map((record) => [record.provider.toString(), record])
+  );
+  const bookingsByProvider = new Map();
+  for (const booking of activeBookings) {
+    const providerId = booking.provider.toString();
+    const providerBookings = bookingsByProvider.get(providerId) || [];
+    providerBookings.push(booking);
+    bookingsByProvider.set(providerId, providerBookings);
+  }
+
+  return candidates
+    .map((provider) => {
+      const providerId = provider._id.toString();
+      const rating = ratingsByProvider.get(providerId);
+      const scheduleCheck = checkProviderAvailability(
+        availabilityByProvider.get(providerId),
+        now,
+        availabilityWindowEnd
+      );
+      const hasBookingConflict = (
+        bookingsByProvider.get(providerId) || []
+      ).some(
+        (booking) =>
+          booking.startTime < availabilityWindowEnd &&
+          booking.endTime > now
+      );
+
+      return {
+        ...provider.toObject(),
+        rating: {
+          averageRating: rating?.averageRating || 0,
+          reviewCount: rating?.reviewCount || 0,
+        },
+        availability: {
+          available: scheduleCheck.available && !hasBookingConflict,
+          message: hasBookingConflict
+            ? "Provider already has a booking during this time."
+            : scheduleCheck.message,
+        },
+      };
+    })
+    .filter(
+      (provider) =>
+        provider.rating.averageRating >= minimumRating &&
+        (availableNow !== "true" || provider.availability.available)
+    );
+};
+
 // MODULE 1: GET /api/professionals?keyword=&category=&area=&minExperience=
 export const searchProfessionals = async (req, res) => {
   try {
+    const pagination = parsePagination(req.query);
+    if (pagination.error) {
+      return res.status(400).json({
+        success: false,
+        message: pagination.error,
+      });
+    }
+
     const {
       keyword,
       category,
@@ -86,80 +169,72 @@ export const searchProfessionals = async (req, res) => {
       });
     }
 
-    // Apply the existing database filters first, then rank fuzzy keyword matches.
-    const candidates = await User.find(filter)
-      .select("name profileImage skills experienceYears serviceCategories serviceAreas serviceCharges portfolioImages")
-      .sort({ experienceYears: -1, name: 1 });
-    const providers = rankProfessionals(candidates, keyword);
-
-    const providerIds = providers.map((provider) => provider._id);
     const now = new Date();
     const availabilityWindowEnd = new Date(now.getTime() + 30 * 60 * 1000);
-    const [availabilityRecords, ratingsByProvider, activeBookings] =
-      providerIds.length
-        ? await Promise.all([
-            Availability.find({ provider: { $in: providerIds } }).lean(),
-            getRatingSummaries(providerIds),
-            Booking.find({
-              provider: { $in: providerIds },
-              status: { $in: ["confirmed", "in-progress"] },
-              startTime: { $lt: availabilityWindowEnd },
-              endTime: { $gt: now },
-            })
-              .select("provider startTime endTime")
-              .lean(),
-          ])
-        : [[], new Map(), []];
+    const queryCandidates = () =>
+      User.find(filter)
+        .select("name profileImage skills experienceYears serviceCategories serviceAreas serviceCharges portfolioImages")
+        .sort({ experienceYears: -1, name: 1, _id: 1 });
+    const shouldRank = Boolean(keyword?.trim());
+    const canPaginateInDatabase =
+      !shouldRank && minimumRating === 0 && availableNow !== "true";
 
-    const availabilityByProvider = new Map(
-      availabilityRecords.map((record) => [record.provider.toString(), record])
-    );
-    const bookingsByProvider = new Map();
-    for (const booking of activeBookings) {
-      const providerId = booking.provider.toString();
-      const providerBookings = bookingsByProvider.get(providerId) || [];
-      providerBookings.push(booking);
-      bookingsByProvider.set(providerId, providerBookings);
+    let paginatedProfessionals;
+    let total;
+    if (canPaginateInDatabase) {
+      const [candidates, candidateTotal] = await Promise.all([
+        queryCandidates()
+          .skip(pagination.skip)
+          .limit(pagination.limit),
+        User.countDocuments(filter),
+      ]);
+      paginatedProfessionals = await enrichProfessionals(candidates, {
+        minimumRating,
+        availableNow,
+        now,
+        availabilityWindowEnd,
+      });
+      total = candidateTotal;
+    } else {
+      const terms = searchWords(keyword);
+      const result = await collectPaginatedCandidates({
+        createCursor: () => queryCandidates().cursor({ batchSize: 100 }),
+        filterBatch: (batch) => {
+          const rankingCandidates = shouldRank
+            ? batch.filter(
+                (provider) => professionalSearchScore(provider, terms) > 0
+              )
+            : batch;
+          return enrichProfessionals(rankingCandidates, {
+            minimumRating,
+            availableNow,
+            now,
+            availabilityWindowEnd,
+          });
+        },
+        score: shouldRank
+          ? (provider) => professionalSearchScore(provider, terms)
+          : undefined,
+        skip: pagination.skip,
+        limit: pagination.limit,
+      });
+      paginatedProfessionals = result.items;
+      total = result.total;
     }
 
-    const professionals = providers
-      .map((provider) => {
-        const providerId = provider._id.toString();
-        const rating = ratingsByProvider.get(providerId);
-        const scheduleCheck = checkProviderAvailability(
-          availabilityByProvider.get(providerId),
-          now,
-          availabilityWindowEnd
-        );
-        const hasBookingConflict = (
-          bookingsByProvider.get(providerId) || []
-        ).some(
-          (booking) =>
-            booking.startTime < availabilityWindowEnd &&
-            booking.endTime > now
-        );
+    const metadata = paginationMetadata(
+      pagination.page,
+      pagination.limit,
+      total
+    );
 
-        return {
-          ...provider.toObject(),
-          rating: {
-            averageRating: rating?.averageRating || 0,
-            reviewCount: rating?.reviewCount || 0,
-          },
-          availability: {
-            available: scheduleCheck.available && !hasBookingConflict,
-            message: hasBookingConflict
-              ? "Provider already has a booking during this time."
-              : scheduleCheck.message,
-          },
-        };
-      })
-      .filter(
-        (provider) =>
-          provider.rating.averageRating >= minimumRating &&
-          (availableNow !== "true" || provider.availability.available)
-      );
-
-    return res.status(200).json({ success: true, count: professionals.length, professionals });
+    return res.status(200).json({
+      success: true,
+      count: total,
+      professionals: paginatedProfessionals,
+      items: paginatedProfessionals,
+      ...metadata,
+    });
   } catch (error) {
     console.error("Search professionals error:", error);
     return res.status(500).json({ success: false, message: "Failed to search professionals." });

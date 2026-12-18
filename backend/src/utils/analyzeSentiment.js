@@ -14,6 +14,7 @@ const labelFromRating = (rating) => {
 };
 
 const API_NAME = "analyze";
+const REQUEST_TIMEOUT_MS = 5000;
 
 const getHeaders = () => {
   const headers = { "Content-Type": "application/json" };
@@ -25,11 +26,12 @@ const getHeaders = () => {
   return headers;
 };
 
-const callSpace = async (baseUrl, text) => {
+const callSpace = async (baseUrl, text, signal) => {
   const startResponse = await fetch(`${baseUrl}/call/${API_NAME}`, {
     method: "POST",
     headers: getHeaders(),
     body: JSON.stringify({ data: [text] }),
+    signal,
   });
 
   if (!startResponse.ok) {
@@ -40,7 +42,12 @@ const callSpace = async (baseUrl, text) => {
 
   const resultResponse = await fetch(`${baseUrl}/call/${API_NAME}/${eventId}`, {
     headers: getHeaders(),
+    signal,
   });
+  if (!resultResponse.ok) {
+    return { status: resultResponse.status };
+  }
+
   const resultText = await resultResponse.text();
 
   if (resultText.includes("event: error")) {
@@ -65,29 +72,50 @@ const analyzeSentiment = async (text, rating) => {
     return { label: labelFromRating(rating), score: null, source: "rating" };
   }
 
+  const fallback = () => ({
+    label: labelFromRating(rating),
+    score: null,
+    source: "rating",
+  });
   const spaceUrl = process.env.HF_SPACE_URL?.replace(/\/+$/, "");
+  if (!spaceUrl) return fallback();
 
-  if (!spaceUrl) {
-    throw new Error("HF_SPACE_URL is missing in backend/.env");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    let response = await callSpace(
+      `${spaceUrl}/gradio_api`,
+      text.trim(),
+      controller.signal
+    );
+
+    if (response.status === 404) {
+      response = await callSpace(spaceUrl, text.trim(), controller.signal);
+    }
+
+    if (response.status !== 200) return fallback();
+
+    const rawLabel = response.result?.label;
+    const label = LABELS[String(rawLabel).toLowerCase()];
+    const score = response.result?.score;
+
+    if (
+      !label ||
+      typeof score !== "number" ||
+      !Number.isFinite(score) ||
+      score < 0 ||
+      score > 1
+    ) {
+      return fallback();
+    }
+
+    return { label, score, source: "huggingface" };
+  } catch {
+    return fallback();
+  } finally {
+    clearTimeout(timeout);
   }
-
-  let response = await callSpace(`${spaceUrl}/gradio_api`, text.trim());
-
-  if (response.status === 404) {
-    response = await callSpace(spaceUrl, text.trim());
-  }
-
-  if (response.status !== 200) {
-    throw new Error(`Hugging Face Space error ${response.status}`);
-  }
-
-  const label = LABELS[String(response.result.label).toLowerCase()];
-
-  if (!label) {
-    throw new Error(`Unknown sentiment label: ${response.result.label}`);
-  }
-
-  return { label, score: response.result.score, source: "huggingface" };
 };
 
 export default analyzeSentiment;

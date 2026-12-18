@@ -33,6 +33,7 @@ import Workspace from "./pages/booking/Workspace";
 import ServiceHistory from "./pages/history/ServiceHistory";
 import MyComplaints from "./pages/complaints/MyComplaints";
 import AdminComplaints from "./pages/admin/Complaints";
+import AdminQueues from "./pages/admin/Queues";
 import ReviewInsights from "./pages/provider/ReviewInsights";
 import MessageCenter from "./pages/messages/MessageCenter";
 import EarlyStartPrompt from "./components/common/EarlyStartPrompt";
@@ -203,6 +204,8 @@ function App() {
               element={<AdminDashboard />}
             />
             <Route path="/admin/providers" element={<Providers />} />
+            <Route path="/admin/users" element={<AdminQueues />} />
+            <Route path="/admin/bookings" element={<AdminQueues />} />
             <Route path="/admin/complaints" element={<AdminComplaints />} />
           </Route>
         </Route>

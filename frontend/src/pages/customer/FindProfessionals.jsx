@@ -54,25 +54,38 @@ export default function FindProfessionals() {
   const { isCustomer, activeBookings } = useActiveProfessionalBookings();
   const [filters, setFilters] = useState(createInitialFilters);
   const [results, setResults] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [selectedProvider, setSelectedProvider] = useState(null);
   const searchRequestId = useRef(0);
   const initialSearchFilters = useRef(filters);
 
-  const runSearch = async (activeFilters = filters) => {
+  const runSearch = async (activeFilters = filters, page = 1, append = false) => {
     const requestId = searchRequestId.current + 1;
     searchRequestId.current = requestId;
-    setLoading(true);
+    if (append) setLoadingMore(true);
+    else setLoading(true);
     setError("");
 
     try {
       const params = Object.fromEntries(
         Object.entries(activeFilters).filter(([, value]) => value !== "")
       );
+      params.page = page;
+      params.limit = 20;
       const data = await searchProfessionals(params);
       if (searchRequestId.current === requestId) {
-        setResults(data.professionals || []);
+        const professionals = data.professionals || [];
+        setResults((current) =>
+          append ? [...current, ...professionals] : professionals
+        );
+        setPagination({
+          page: data.page || page,
+          total: data.total ?? professionals.length,
+          totalPages: data.totalPages ?? 1,
+        });
       }
     } catch (searchError) {
       if (searchRequestId.current === requestId) {
@@ -82,7 +95,10 @@ export default function FindProfessionals() {
         );
       }
     } finally {
-      if (searchRequestId.current === requestId) setLoading(false);
+      if (searchRequestId.current === requestId) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   };
 
@@ -95,11 +111,18 @@ export default function FindProfessionals() {
         ([, value]) => value !== ""
       )
     );
+    params.page = 1;
+    params.limit = 20;
 
     searchProfessionals(params)
       .then((data) => {
         if (active && searchRequestId.current === requestId) {
           setResults(data.professionals || []);
+          setPagination({
+            page: data.page || 1,
+            total: data.total ?? data.professionals?.length ?? 0,
+            totalPages: data.totalPages ?? 1,
+          });
         }
       })
       .catch((searchError) => {
@@ -303,7 +326,7 @@ export default function FindProfessionals() {
             <div>
               <span className="professional-search-eyebrow">YOUR SHORTLIST</span>
               <h2>
-                {results.length} professional{results.length === 1 ? "" : "s"}
+                {pagination.total} professional{pagination.total === 1 ? "" : "s"}
               </h2>
             </div>
             {filters.area && (
@@ -438,6 +461,18 @@ export default function FindProfessionals() {
               );
             })}
           </div>
+          {pagination.page < pagination.totalPages && (
+            <div className="professional-search-message">
+              Showing {results.length} of {pagination.total} professionals
+              <button
+                type="button"
+                onClick={() => runSearch(filters, pagination.page + 1, true)}
+                disabled={loadingMore}
+              >
+                {loadingMore ? "Loading…" : "Load more"}
+              </button>
+            </div>
+          )}
         </>
       )}
 

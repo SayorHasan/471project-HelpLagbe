@@ -1,6 +1,8 @@
 import express from "express";
 import cors from "cors";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
+import mongoose from "mongoose";
 import authRoutes from "./routes/authRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import availabilityRoutes from "./routes/availabilityRoutes.js";
@@ -27,10 +29,35 @@ import { notFoundHandler, errorHandler } from "./middleware/errorMiddleware.js";
 
 const app = express();
 
+app.use((req, res, next) => {
+  const requestedId = req.get("x-request-id");
+  const requestId =
+    typeof requestedId === "string" &&
+    /^[\da-zA-Z._:-]{1,128}$/.test(requestedId)
+      ? requestedId
+      : randomUUID();
+  const startedAt = Date.now();
+
+  req.requestId = requestId;
+  res.setHeader("X-Request-Id", requestId);
+  res.once("finish", () => {
+    console.log(JSON.stringify({
+      type: "http.request",
+      requestId,
+      method: req.method,
+      path: req.path,
+      statusCode: res.statusCode,
+      durationMs: Date.now() - startedAt,
+    }));
+  });
+  next();
+});
+
 app.use(
   cors({
     origin: getClientOrigin(),
     credentials: true,
+    exposedHeaders: ["X-Request-Id"],
   })
 );
 
@@ -57,10 +84,26 @@ app.get("/", (req, res) => {
   });
 });
 
-app.get("/api/health", (req, res) => {
-  res.status(200).json({
+const livenessHandler = (req, res) => {
+  return res.status(200).json({
     success: true,
-    message: "HelpLagbe server is running",
+    status: "alive",
+  });
+};
+
+app.get("/api/health", livenessHandler);
+app.get("/api/health/live", livenessHandler);
+app.get("/api/health/ready", (req, res) => {
+  const dependencies = {
+    database: mongoose.connection.readyState === 1,
+    authentication: Boolean(process.env.JWT_SECRET?.trim()),
+  };
+  const ready = Object.values(dependencies).every(Boolean);
+
+  return res.status(ready ? 200 : 503).json({
+    success: ready,
+    status: ready ? "ready" : "not-ready",
+    dependencies,
   });
 });
 

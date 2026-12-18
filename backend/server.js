@@ -1,52 +1,113 @@
 import "dotenv/config";
 
 import { createServer } from "node:http";
-import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import app from "./src/app.js";
-import { initializeRealtime } from "./src/realtime.js";
-import ServiceRequest from "./src/models/ServiceRequest.js";
+import { closeRealtime, initializeRealtime } from "./src/realtime.js";
 
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
+const log = (type, details = {}) =>
+  console.log(JSON.stringify({ type, ...details }));
+
+let httpServer;
+let realtimeServer;
+let shuttingDown = false;
+
+const closeHttpServer = () =>
+  new Promise((resolve, reject) => {
+    if (!httpServer?.listening) {
+      resolve();
+      return;
+    }
+
+    httpServer.close((error) => {
+      if (error) reject(error);
+      else resolve();
+    });
+  });
+
+const shutdown = async (signal) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  log("server.shutdown.started", { signal });
+
+  let failed = false;
+  try {
+    if (realtimeServer) {
+      await closeRealtime();
+    } else {
+      await closeHttpServer();
+    }
+  } catch (error) {
+    failed = true;
+    console.error(JSON.stringify({
+      type: "server.shutdown.failed",
+      signal,
+      errorName: error.name || "Error",
+      message: error.message,
+    }));
+  }
+
+  try {
+    await mongoose.disconnect();
+  } catch (error) {
+    failed = true;
+    console.error(JSON.stringify({
+      type: "database.disconnect.failed",
+      signal,
+      errorName: error.name || "Error",
+      message: error.message,
+    }));
+  }
+
+  if (failed) process.exitCode = 1;
+  else log("server.shutdown.complete", { signal });
+};
+
+process.once("SIGINT", () => void shutdown("SIGINT"));
+process.once("SIGTERM", () => void shutdown("SIGTERM"));
 
 const startServer = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
-    console.log("MongoDB connected successfully");
-
-    await ServiceRequest.updateMany(
-      { status: "open" },
-      { $set: { status: "active" } }
-    );
-    await ServiceRequest.updateMany(
-      { status: "completed" },
-      { $set: { status: "hired" } }
-    );
-    const requestsWithoutId = await ServiceRequest.find({
-      $or: [
-        { requestId: { $exists: false } },
-        { requestId: null },
-        { requestId: "" },
-      ],
-    })
-      .select("_id")
-      .lean();
-    for (const request of requestsWithoutId) {
-      await ServiceRequest.updateOne(
-        { _id: request._id, $or: [{ requestId: { $exists: false } }, { requestId: null }, { requestId: "" }] },
-        { $set: { requestId: `HL-${randomUUID().toUpperCase()}` } }
-      );
+    if (!process.env.MONGODB_URI) {
+      throw new Error("MONGODB_URI must be configured before starting the server.");
     }
 
-    const httpServer = createServer(app);
-    initializeRealtime(httpServer);
-    httpServer.listen(PORT, () => {
-      console.log(`HelpLagbe server running on port ${PORT}`);
+    await mongoose.connect(process.env.MONGODB_URI);
+    log("database.connected");
+
+    httpServer = createServer(app);
+    realtimeServer = await initializeRealtime(httpServer);
+    await new Promise((resolve, reject) => {
+      httpServer.once("error", reject);
+      httpServer.listen(PORT, () => {
+        httpServer.off("error", reject);
+        resolve();
+      });
     });
+    log("server.started", { port: httpServer.address().port });
   } catch (error) {
-    console.error("Server startup failed:", error.message);
-    process.exit(1);
+    process.exitCode = 1;
+    console.error(JSON.stringify({
+      type: "server.startup.failed",
+      errorName: error.name || "Error",
+      message: error.message,
+    }));
+    try {
+      if (realtimeServer) {
+        await closeRealtime();
+      } else {
+        await closeHttpServer();
+      }
+    } catch (closeError) {
+      console.error(JSON.stringify({
+        type: "server.startup.cleanup.failed",
+        errorName: closeError.name || "Error",
+        message: closeError.message,
+      }));
+    }
+    await mongoose.disconnect();
   }
 };
 
-startServer();
+await startServer();

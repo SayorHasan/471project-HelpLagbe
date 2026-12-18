@@ -67,7 +67,7 @@ function ReviewInsights() {
         </div>
       </section>
 
-      {loading && <div className="ri-empty">Analysing your reviews...</div>}
+      {loading && <div className="ri-empty">Loading review insights...</div>}
 
       {!loading && error && <div className="ri-empty ri-error">{error}</div>}
 
@@ -108,8 +108,8 @@ function ReviewInsights() {
 
           {summary.notAnalyzed > 0 && (
             <p className="ri-warning">
-              {summary.notAnalyzed} review(s) could not be analysed right now.
-              Refresh the page to try again.
+              Sentiment analysis is pending for {summary.notAnalyzed} review(s).
+              Ratings are still included.
             </p>
           )}
 

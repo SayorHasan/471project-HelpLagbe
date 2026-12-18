@@ -179,6 +179,14 @@ serviceRequestSchema.index({
   preferredStart: 1,
 });
 
+serviceRequestSchema.index({
+  status: 1,
+  category: 1,
+  area: 1,
+  preferredStart: 1,
+  createdAt: -1,
+});
+
 serviceRequestSchema.index({ targetProvider: 1, status: 1, preferredStart: 1 });
 
 // Helps customers find their own requests.

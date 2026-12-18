@@ -16,6 +16,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Users,
   UserRound,
   X,
 } from "lucide-react";
@@ -57,6 +58,8 @@ const navigation = {
   admin: [
     { label: "Overview", path: "/admin/dashboard", icon: LayoutDashboard },
     { label: "Provider Verification", path: "/admin/providers", icon: ShieldCheck },
+    { label: "User Queue", path: "/admin/users", icon: Users },
+    { label: "Booking Queue", path: "/admin/bookings", icon: BriefcaseBusiness },
     { label: "Complaints", path: "/admin/complaints", icon: MessageSquareWarning },
   ],
 };
@@ -112,6 +115,12 @@ function DashboardLayout() {
   const notificationPanelRef = useRef(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [notificationPagination, setNotificationPagination] = useState({
+    page: 1,
+    total: 0,
+    totalPages: 0,
+  });
+  const [loadingMoreNotifications, setLoadingMoreNotifications] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationError, setNotificationError] = useState("");
   const [quotationToast, setQuotationToast] = useState(null);
@@ -285,11 +294,17 @@ function DashboardLayout() {
   }, [isViewingCustomerRequests, socket, user.role]);
 
   const loadSavedNotifications = useCallback(
-    async (isActive = () => true) => {
+    async (isActive = () => true, page = 1, append = false) => {
       try {
-        const data = await getNotifications();
+        if (append) setLoadingMoreNotifications(true);
+        const data = await getNotifications({ page, limit: 20 });
         if (!isActive()) return;
 
+        setNotificationPagination({
+          page: data.page || page,
+          total: data.total ?? data.notifications?.length ?? 0,
+          totalPages: data.totalPages ?? 1,
+        });
         const persistentNotifications = (data.notifications || []).map(
           (notification) =>
             normalizeNotification(notification, "Saved notification")
@@ -321,6 +336,8 @@ function DashboardLayout() {
               "Unable to load your saved notifications."
           );
         }
+      } finally {
+        setLoadingMoreNotifications(false);
       }
     },
     []
@@ -446,6 +463,7 @@ function DashboardLayout() {
 
     markPaymentNoticesRead(noticeStorageKey, notifications);
     setNotifications([]);
+    setNotificationPagination({ page: 1, total: 0, totalPages: 0 });
     setNotificationError("");
   };
 
@@ -608,6 +626,25 @@ function DashboardLayout() {
                       >
                         Clear notifications
                       </button>
+                      {notificationPagination.page <
+                        notificationPagination.totalPages && (
+                        <button
+                          type="button"
+                          className="notification-clear"
+                          onClick={() =>
+                            loadSavedNotifications(
+                              () => true,
+                              notificationPagination.page + 1,
+                              true
+                            )
+                          }
+                          disabled={loadingMoreNotifications}
+                        >
+                          {loadingMoreNotifications
+                            ? "Loading…"
+                            : "Load more notifications"}
+                        </button>
+                      )}
                     </>
                   ) : (
                     <p className="notification-empty">

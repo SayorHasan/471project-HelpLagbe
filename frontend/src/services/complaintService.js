@@ -5,14 +5,14 @@ export const createComplaint = async (complaintData) => {
   return response.data;
 };
 
-export const getMyComplaints = async () => {
-  const response = await api.get("/complaints/me");
+export const getMyComplaints = async (params = {}) => {
+  const response = await api.get("/complaints/me", { params });
   return response.data;
 };
 
-export const getAllComplaints = async (status = "") => {
+export const getAllComplaints = async (status = "", params = {}) => {
   const response = await api.get("/complaints", {
-    params: status ? { status } : {},
+    params: { ...params, ...(status ? { status } : {}) },
   });
   return response.data;
 };

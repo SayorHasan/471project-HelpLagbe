@@ -3,6 +3,11 @@ import path from "node:path";
 import Booking from "../models/Booking.js";
 import Message from "../models/Message.js";
 import { removeUploadedFiles } from "../middleware/uploadMiddleware.js";
+import { emitToBookingRoom } from "../realtime.js";
+import {
+  paginationMetadata,
+  parsePagination,
+} from "../utils/pagination.js";
 
 const OPEN_STATUSES = ["confirmed", "in-progress"];
 const workspaceUploadDirectory = path.resolve(
@@ -86,11 +91,29 @@ export const getMessages = async (req, res) => {
     const booking = await loadWorkspaceBooking(req, res);
     if (!booking) return;
 
-    const messages = await Message.find({ booking: booking._id })
-      .populate("sender", "name role")
-      .sort({ createdAt: 1 });
+    const pagination = parsePagination(req.query);
+    if (pagination.error) {
+      return res.status(400).json({
+        success: false,
+        message: pagination.error,
+      });
+    }
 
-    return res.status(200).json({ success: true, count: messages.length, messages });
+    const { page, limit, skip } = pagination;
+    const [total, newestFirst] = await Promise.all([
+      Message.countDocuments({ booking: booking._id }),
+      Message.find({ booking: booking._id })
+        .populate("sender", "name role")
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(limit),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      items: newestFirst.reverse(),
+      ...paginationMetadata(page, limit, total),
+    });
   } catch (error) {
     console.error("Get messages error:", error);
     return res.status(500).json({ success: false, message: "Failed to load messages." });
@@ -103,13 +126,18 @@ export const sendMessage = async (req, res) => {
     const booking = await loadWorkspaceBooking(req, res);
     if (!booking) return;
 
-    const text = (req.body.text || "").trim();
+    if (typeof req.body?.text !== "string") {
+      return res.status(400).json({ success: false, message: "Message must be a string." });
+    }
+
+    const text = req.body.text.trim();
     if (!text) {
       return res.status(400).json({ success: false, message: "Message cannot be empty." });
     }
 
     const message = await Message.create({ booking: booking._id, sender: req.user._id, text });
     await message.populate("sender", "name role");
+    emitToBookingRoom(booking._id, "workspace:message", message.toObject());
 
     return res.status(201).json({ success: true, message });
   } catch (error) {
@@ -142,6 +170,7 @@ export const shareImage = async (req, res) => {
     });
     messageSaved = true;
     await message.populate("sender", "name role");
+    emitToBookingRoom(booking._id, "workspace:message", message.toObject());
 
     return res.status(201).json({ success: true, message });
   } catch (error) {

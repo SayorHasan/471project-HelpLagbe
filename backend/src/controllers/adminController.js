@@ -5,6 +5,7 @@ import path from "node:path";
 import Booking from "../models/Booking.js";
 import ServiceRequest from "../models/ServiceRequest.js";
 import User from "../models/User.js";
+import { paginationMetadata, parsePagination } from "../utils/pagination.js";
 
 const verificationDocumentDirectory = path.resolve(
   process.cwd(),
@@ -58,23 +59,127 @@ export const getDashboardSummary = async (req, res) => {
 // Get all pending provider applications
 export const getPendingProviders = async (req, res) => {
   try {
-    const providers = await User.find({
+    const pagination = parsePagination(req.query);
+    if (pagination.error) {
+      return res.status(400).json({ success: false, message: pagination.error });
+    }
+
+    const filter = {
       role: "provider",
       providerVerification: "pending",
-    })
-      .select("name email phone address profileImage createdAt")
-      .select("experienceYears serviceCategories skills serviceAreas +verificationDocument")
-      .sort({ createdAt: -1 });
+    };
+    const [providers, total] = await Promise.all([
+      User.find(filter)
+        .select("name email phone address profileImage createdAt")
+        .select("experienceYears serviceCategories skills serviceAreas +verificationDocument")
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit),
+      User.countDocuments(filter),
+    ]);
 
     return res.status(200).json({
       success: true,
-      count: providers.length,
+      count: total,
       providers,
+      items: providers,
+      ...paginationMetadata(pagination.page, pagination.limit, total),
     });
   } catch (error) {
+    console.error("Get pending providers error:", error);
     return res.status(500).json({
       success: false,
       message: "Failed to retrieve pending providers.",
+    });
+  }
+};
+
+export const getAdminUsers = async (req, res) => {
+  try {
+    const pagination = parsePagination(req.query);
+    if (pagination.error) {
+      return res.status(400).json({ success: false, message: pagination.error });
+    }
+
+    const filter = {};
+    if (req.query.role !== undefined) {
+      if (!["customer", "provider", "admin"].includes(req.query.role)) {
+        return res.status(400).json({
+          success: false,
+          message: "Role must be customer, provider, or admin.",
+        });
+      }
+      filter.role = req.query.role;
+    }
+
+    const [users, total] = await Promise.all([
+      User.find(filter)
+        .select("name email phone role isActive providerVerification createdAt")
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit)
+        .lean(),
+      User.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      count: total,
+      users,
+      items: users,
+      ...paginationMetadata(pagination.page, pagination.limit, total),
+    });
+  } catch (error) {
+    console.error("Get admin users error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve users.",
+    });
+  }
+};
+
+export const getAdminBookings = async (req, res) => {
+  try {
+    const pagination = parsePagination(req.query);
+    if (pagination.error) {
+      return res.status(400).json({ success: false, message: pagination.error });
+    }
+
+    const filter = {};
+    if (req.query.status !== undefined) {
+      if (!["confirmed", "in-progress", "completed", "cancelled"].includes(req.query.status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid booking status.",
+        });
+      }
+      filter.status = req.query.status;
+    }
+
+    const [bookings, total] = await Promise.all([
+      Booking.find(filter)
+        .select("jobTitle jobCategory startTime endTime agreedPrice status createdAt customer provider")
+        .populate("customer", "name email")
+        .populate("provider", "name email")
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit)
+        .lean(),
+      Booking.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      count: total,
+      bookings,
+      items: bookings,
+      ...paginationMetadata(pagination.page, pagination.limit, total),
+    });
+  } catch (error) {
+    console.error("Get admin bookings error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve bookings.",
     });
   }
 };

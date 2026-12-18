@@ -1,22 +1,36 @@
 import mongoose from "mongoose";
 import Notification from "../models/Notification.js";
+import { paginationMetadata, parsePagination } from "../utils/pagination.js";
 
 export const getNotifications = async (req, res) => {
   try {
-    const notifications = await Notification.find({
+    const pagination = parsePagination(req.query);
+    if (pagination.error) {
+      return res.status(400).json({ success: false, message: pagination.error });
+    }
+
+    const filter = {
       recipient: req.user._id,
       readAt: null,
-    })
-      .select(
-        "_id recipient type title message requestId quotationId targetPath readAt createdAt"
-      )
-      .sort({ createdAt: -1, _id: -1 })
-      .lean();
+    };
+    const [notifications, total] = await Promise.all([
+      Notification.find(filter)
+        .select(
+          "_id recipient type title message requestId quotationId targetPath readAt createdAt"
+        )
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit)
+        .lean(),
+      Notification.countDocuments(filter),
+    ]);
 
     return res.status(200).json({
       success: true,
-      count: notifications.length,
+      count: total,
       notifications,
+      items: notifications,
+      ...paginationMetadata(pagination.page, pagination.limit, total),
     });
   } catch (error) {
     console.error("Get notifications error:", error);

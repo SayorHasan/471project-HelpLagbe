@@ -23,7 +23,9 @@ import "./providers.css";
 
 function Providers() {
   const [providers, setProviders] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [processingId, setProcessingId] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
@@ -39,13 +41,21 @@ function Providers() {
     [previewedDocument]
   );
 
-  const fetchProviders = async () => {
+  const fetchProviders = async (page = 1, append = false) => {
     try {
-      setLoading(true);
+      if (append) setLoadingMore(true);
+      else setLoading(true);
       setError("");
 
-      const data = await getPendingProviders();
-      setProviders(data.providers);
+      const data = await getPendingProviders({ page, limit: 20 });
+      setProviders((current) =>
+        append ? [...current, ...data.providers] : data.providers
+      );
+      setPagination({
+        page: data.page,
+        total: data.total,
+        totalPages: data.totalPages,
+      });
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -53,15 +63,23 @@ function Providers() {
       );
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
   };
 
   useEffect(() => {
     let active = true;
 
-    getPendingProviders()
+    getPendingProviders({ page: 1, limit: 20 })
       .then((data) => {
-        if (active) setProviders(data.providers);
+        if (active) {
+          setProviders(data.providers);
+          setPagination({
+            page: data.page,
+            total: data.total,
+            totalPages: data.totalPages,
+          });
+        }
       })
       .catch((err) => {
         if (active) {
@@ -100,6 +118,10 @@ function Providers() {
           (provider) => provider._id !== providerId
         )
       );
+      setPagination((current) => ({
+        ...current,
+        total: Math.max(0, current.total - 1),
+      }));
       setPreviewedDocument((current) =>
         current?.providerId === providerId ? null : current
       );
@@ -200,7 +222,7 @@ function Providers() {
         </div>
         <div>
           <span>Pending Applications</span>
-          <h2>{providers.length}</h2>
+          <h2>{pagination.total}</h2>
         </div>
       </section>
 
@@ -404,6 +426,16 @@ function Providers() {
                       Approve
                     </button>
                   </div>
+                )}
+                {!loading && pagination.page < pagination.totalPages && (
+                  <button
+                    type="button"
+                    className="providers-refresh-button"
+                    onClick={() => fetchProviders(pagination.page + 1, true)}
+                    disabled={loadingMore}
+                  >
+                    {loadingMore ? "Loading..." : "Load more applications"}
+                  </button>
                 )}
               </div>
             </article>

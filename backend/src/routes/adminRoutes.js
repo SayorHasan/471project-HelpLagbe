@@ -4,6 +4,8 @@ import express from "express";
 import {
   getDashboardSummary,
   getPendingProviders,
+  getAdminUsers,
+  getAdminBookings,
   updateProviderVerification,
   downloadProviderVerificationDocument,
 } from "../controllers/adminController.js";
@@ -19,6 +21,8 @@ router.use(protect, authorizeRoles("admin"));
 
 router.get("/dashboard-summary", getDashboardSummary);
 router.get("/providers/pending", getPendingProviders);
+router.get("/users", getAdminUsers);
+router.get("/bookings", getAdminBookings);
 router.get(
   "/providers/:providerId/verification-document",
   downloadProviderVerificationDocument

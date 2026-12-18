@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Booking from "../models/Booking.js";
 import Review from "../models/Review.js";
 import CustomerReview from "../models/CustomerReview.js";
+import { analyzeAndCacheReview } from "../utils/getReviewSentiments.js";
 
 export const createReview = async (req, res) => {
   try {
@@ -78,6 +79,10 @@ export const createReview = async (req, res) => {
       rating,
       comment: comment.trim(),
     });
+
+    if (ReviewModel === Review) {
+      void analyzeAndCacheReview(review);
+    }
 
     return res.status(201).json({
       success: true,

@@ -1,6 +1,10 @@
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 import { Server } from "socket.io";
+import { createAdapter } from "@socket.io/redis-adapter";
+import { createClient } from "redis";
 import User from "./models/User.js";
+import Booking from "./models/Booking.js";
 import { getClientOrigin } from "./utils/clientOrigin.js";
 import {
   getRealtimeRooms,
@@ -14,14 +18,56 @@ import {
 import { isCurrentTokenVersion } from "./utils/accessToken.js";
 
 let io;
+let redisClients;
+const OPEN_WORKSPACE_STATUSES = ["confirmed", "in-progress"];
 
-export const initializeRealtime = (httpServer) => {
+const acknowledge = (callback, response) => {
+  if (typeof callback === "function") callback(response);
+};
+
+export const initializeRealtime = async (httpServer) => {
   io = new Server(httpServer, {
     cors: {
       origin: getClientOrigin(),
       credentials: true,
     },
   });
+
+  if (process.env.REDIS_URL) {
+    const pubClient = createClient({ url: process.env.REDIS_URL });
+    const subClient = pubClient.duplicate();
+    pubClient.on("error", () => {
+      console.error("Socket.IO Redis publisher connection error.");
+    });
+    subClient.on("error", () => {
+      console.error("Socket.IO Redis subscriber connection error.");
+    });
+
+    const connections = await Promise.allSettled([
+      pubClient.connect(),
+      subClient.connect(),
+    ]);
+    const connectionError = connections.find(
+      (connection) => connection.status === "rejected"
+    );
+    if (connectionError) {
+      const realtimeServer = io;
+      io = undefined;
+      if (realtimeServer) {
+        await new Promise((resolve) => realtimeServer.close(resolve));
+      }
+      await Promise.allSettled([pubClient.destroy(), subClient.destroy()]);
+      throw new Error("Unable to connect the Socket.IO Redis adapter.", {
+        cause: connectionError.reason,
+      });
+    }
+
+    io.adapter(createAdapter(pubClient, subClient));
+    redisClients = { pubClient, subClient };
+    console.info("Socket.IO Redis adapter enabled.");
+  } else {
+    console.info("REDIS_URL is unset; using the in-memory Socket.IO adapter.");
+  }
 
   io.use(async (socket, next) => {
     const token =
@@ -73,6 +119,54 @@ export const initializeRealtime = (httpServer) => {
       socket.join(room);
     }
 
+    socket.on("workspace:join", async (bookingId, callback) => {
+      if (typeof bookingId !== "string" || !mongoose.isValidObjectId(bookingId)) {
+        acknowledge(callback, { success: false, message: "Invalid booking ID." });
+        return;
+      }
+
+      try {
+        const booking = await Booking.findById(bookingId).select(
+          "customer provider status"
+        );
+        if (!booking || !OPEN_WORKSPACE_STATUSES.includes(booking.status)) {
+          acknowledge(callback, {
+            success: false,
+            message: "Workspace is not available.",
+          });
+          return;
+        }
+
+        const userId = socket.data.userId;
+        const isParticipant =
+          socket.data.role === "admin" ||
+          booking.customer?.toString() === userId ||
+          booking.provider?.toString() === userId;
+        if (!isParticipant) {
+          acknowledge(callback, {
+            success: false,
+            message: "You are not part of this booking.",
+          });
+          return;
+        }
+
+        const room = `booking:${booking._id}`;
+        await socket.join(room);
+        acknowledge(callback, { success: true });
+      } catch {
+        acknowledge(callback, {
+          success: false,
+          message: "Unable to join this workspace.",
+        });
+      }
+    });
+
+    socket.on("workspace:leave", (bookingId) => {
+      if (typeof bookingId === "string" && mongoose.isValidObjectId(bookingId)) {
+        socket.leave(`booking:${bookingId.toLowerCase()}`);
+      }
+    });
+
     if (socket.data.tokenExpiresAt) {
       const expiryTimeout = setTimeout(
         () => socket.disconnect(true),
@@ -100,6 +194,33 @@ export const emitToApprovedProviders = (event, payload) => {
   }
 
   publishToApprovedProviders(io, event, payload);
+};
+
+export const emitToBookingRoom = (bookingId, event, payload) => {
+  if (!io) {
+    throw new Error("Realtime server has not been initialized.");
+  }
+
+  io.to(`booking:${bookingId}`).emit(event, payload);
+};
+
+export const closeRealtime = async () => {
+  const realtimeServer = io;
+  io = undefined;
+  const clients = redisClients;
+  redisClients = undefined;
+  try {
+    if (realtimeServer) {
+      await new Promise((resolve) => realtimeServer.close(resolve));
+    }
+  } finally {
+    if (clients) {
+      await Promise.allSettled([
+        clients.pubClient.quit(),
+        clients.subClient.quit(),
+      ]);
+    }
+  }
 };
 
 export const disconnectUserSockets = (userId) => {
