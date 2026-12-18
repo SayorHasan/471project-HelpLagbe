@@ -75,6 +75,8 @@ function DashboardLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [unreadQuotationCount, setUnreadQuotationCount] = useState(0);
+  const [quotationToast, setQuotationToast] = useState(null);
 
   const menuItems = navigation[user.role] || [];
   const activeMenuItem = menuItems.find(
@@ -83,10 +85,32 @@ function DashboardLayout() {
   const pageTitle = activeMenuItem?.label || "Workspace";
   const userInitial = user.name?.trim().charAt(0).toUpperCase() || "?";
   const unreadCount = notifications.filter((notification) => !notification.read).length;
+  const isViewingCustomerRequests =
+    location.pathname === "/customer/requests" ||
+    /^\/customer\/requests\/[^/]+\/quotations\/?$/.test(location.pathname);
+  const visibleUnreadQuotationCount = isViewingCustomerRequests
+    ? 0
+    : unreadQuotationCount;
 
   useEffect(() => {
     if (!socket) return undefined;
 
+<<<<<<< HEAD
+    const listeners = realtimeNotificationEvents.map(({ event, title }) => {
+      const handler = (payload) => {
+        const isNewCustomerQuotation =
+          event === "quotation:updated" &&
+          payload?.action === "created" &&
+          user.role === "customer";
+        const notificationTitle = isNewCustomerQuotation
+          ? "Someone is interested in your work"
+          : title;
+
+        setNotifications((current) => [
+          {
+            id: `${Date.now()}-${Math.random()}`,
+            title: notificationTitle,
+=======
     const listeners = realtimeNotificationEvents.map(({ event, title, popup }) => {
       const handler = (payload) => {
         if (popup) setNotificationsOpen(true);
@@ -94,11 +118,21 @@ function DashboardLayout() {
           {
             id: `${Date.now()}-${Math.random()}`,
             title: payload?.message || title,
+>>>>>>> main
             createdAt: new Date(),
             read: false,
           },
           ...current,
         ].slice(0, 8));
+
+        if (isNewCustomerQuotation) {
+          if (!isViewingCustomerRequests) {
+            setUnreadQuotationCount((count) => count + 1);
+          }
+          setQuotationToast({
+            id: Date.now(),
+          });
+        }
       };
 
       socket.on(event, handler);
@@ -108,7 +142,14 @@ function DashboardLayout() {
     return () => {
       listeners.forEach(({ event, handler }) => socket.off(event, handler));
     };
-  }, [socket]);
+  }, [isViewingCustomerRequests, socket, user.role]);
+
+  useEffect(() => {
+    if (!quotationToast) return undefined;
+
+    const timeout = setTimeout(() => setQuotationToast(null), 8000);
+    return () => clearTimeout(timeout);
+  }, [quotationToast]);
 
   useEffect(() => {
     if (!notificationsOpen) return undefined;
@@ -184,13 +225,27 @@ function DashboardLayout() {
                 key={item.path}
                 to={item.path}
                 title={sidebarCollapsed ? item.label : undefined}
-                aria-label={item.label}
+                aria-label={
+                  item.path === "/customer/requests" && visibleUnreadQuotationCount
+                    ? `${item.label}, ${visibleUnreadQuotationCount} new quotations`
+                    : item.label
+                }
                 className={({ isActive }) =>
                   `sidebar-link ${isActive ? "active" : ""}`
                 }
+                onClick={() => {
+                  if (item.path === "/customer/requests" || isViewingCustomerRequests) {
+                    setUnreadQuotationCount(0);
+                  }
+                }}
               >
                 <Icon size={19} aria-hidden="true" />
                 <span>{item.label}</span>
+                {item.path === "/customer/requests" && visibleUnreadQuotationCount > 0 && (
+                  <span className="sidebar-link-badge" aria-hidden="true">
+                    {visibleUnreadQuotationCount > 9 ? "9+" : visibleUnreadQuotationCount}
+                  </span>
+                )}
               </NavLink>
             );
           })}
@@ -299,6 +354,37 @@ function DashboardLayout() {
           <Outlet />
         </section>
       </main>
+
+      {quotationToast && user.role === "customer" && (
+        <div className="quotation-live-toast" role="status" aria-live="polite">
+          <span className="quotation-live-toast-icon">
+            <Bell size={18} aria-hidden="true" />
+          </span>
+          <span className="quotation-live-toast-copy">
+            <strong>Someone is interested in your work</strong>
+            <span>A provider sent a new quotation.</span>
+          </span>
+          <button
+            type="button"
+            className="quotation-live-toast-action"
+            onClick={() => {
+              setUnreadQuotationCount(0);
+              setQuotationToast(null);
+              navigate("/customer/requests");
+            }}
+          >
+            View requests
+          </button>
+          <button
+            type="button"
+            className="quotation-live-toast-close"
+            onClick={() => setQuotationToast(null)}
+            aria-label="Dismiss notification"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

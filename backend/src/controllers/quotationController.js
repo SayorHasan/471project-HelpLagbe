@@ -183,6 +183,7 @@ export const createQuotation = async (req, res) => {
       {
         requestId: serviceRequest._id.toString(),
         quotationId: quotation._id.toString(),
+        action: "created",
       }
     );
     emitToUsers(
