@@ -27,26 +27,58 @@ import { createQuotation } from "../../services/quotationService";
 import "./find-requests.css";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 
+const emptyQuotationForm = {
+  price: "",
+  estimatedDurationMinutes: "",
+  proposal: "",
+};
+
 function FindRequests() {
   const socket = useRealtimeSocket();
+<<<<<<< HEAD
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeRequest = searchParams.get("requestId");
+=======
   const [searchParams] = useSearchParams();
   const highlightedRequest = searchParams.get("request");
+>>>>>>> main
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
-  const [activeRequest, setActiveRequest] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [quotationError, setQuotationError] = useState("");
   const [submittedRequests, setSubmittedRequests] = useState([]);
   const [emptyMessage, setEmptyMessage] = useState("");
 
-  const [formData, setFormData] = useState({
-    price: "",
-    estimatedDurationMinutes: "",
-    proposal: "",
+  const [formDataState, setFormDataState] = useState({
+    requestId: null,
+    values: emptyQuotationForm,
   });
+  const formData = formDataState.requestId === activeRequest
+    ? formDataState.values
+    : emptyQuotationForm;
+  const setFormData = (update) => {
+    setFormDataState((current) => {
+      const currentValues = current.requestId === activeRequest
+        ? current.values
+        : emptyQuotationForm;
+      return {
+        requestId: activeRequest,
+        values: typeof update === "function"
+          ? update(currentValues)
+          : update,
+      };
+    });
+  };
+
+  useEffect(() => {
+    if (!activeRequest || loading) return;
+    document
+      .getElementById(`provider-request-${activeRequest}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [activeRequest, loading, requests]);
 
   const fetchRequests = useCallback(async (isRefresh = false) => {
     try {
@@ -131,20 +163,24 @@ function FindRequests() {
     });
 
   const openQuotationForm = (requestId) => {
-    setActiveRequest(requestId);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("requestId", requestId);
+      return next;
+    }, { replace: true });
     setQuotationError("");
 
-    setFormData({
-      price: "",
-      estimatedDurationMinutes: "",
-      proposal: "",
-    });
+    setFormDataState({ requestId, values: emptyQuotationForm });
   };
 
   const closeQuotationForm = () => {
     if (submitting) return;
 
-    setActiveRequest(null);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("requestId");
+      return next;
+    }, { replace: true });
     setQuotationError("");
   };
 
@@ -199,12 +235,12 @@ function FindRequests() {
         prev.includes(requestId) ? prev : [...prev, requestId]
       );
 
-      setActiveRequest(null);
-      setFormData({
-        price: "",
-        estimatedDurationMinutes: "",
-        proposal: "",
-      });
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        next.delete("requestId");
+        return next;
+      }, { replace: true });
+      setFormDataState({ requestId, values: emptyQuotationForm });
     } catch (err) {
       setQuotationError(
         err.response?.data?.message ||
@@ -346,6 +382,13 @@ function FindRequests() {
           </div>
         )}
 
+        {activeRequest &&
+          !requests.some((request) => request._id === activeRequest) && (
+            <div className="find-inline-error" role="status">
+              This request is no longer available for quotations.
+            </div>
+          )}
+
         {requests.length === 0 ? (
           <div className="find-requests-state">
             <div className="find-requests-state-icon">
@@ -382,8 +425,13 @@ function FindRequests() {
 
               return (
                 <article
+                  id={`provider-request-${request._id}`}
                   className={`find-request-card ${
                     isFormOpen ? "find-request-card-active" : ""
+                  } ${
+                    activeRequest === request._id
+                      ? "find-request-card-notified"
+                      : ""
                   }`}
                   key={request._id}
                   id={`marketplace-request-${request._id}`}

@@ -96,6 +96,11 @@
   transform: translateY(-2px);
 }
 
+.provider-quotation-card-notified {
+  outline: 2px solid rgba(225, 29, 72, 0.28);
+  outline-offset: 3px;
+}
+
 .provider-quotation-heading {
   align-items: flex-start;
   padding-bottom: 16px;
@@ -142,6 +147,12 @@
   color: var(--accent-primary);
 }
 
+.provider-quotation-status.status-cancelled {
+  border-color: #fecaca;
+  background: #fff1f2;
+  color: #9f1239;
+}
+
 .provider-quotation-card > p {
   margin: 14px 0 0;
   color: var(--ink-secondary);
@@ -156,6 +167,13 @@
 
 .provider-quotation-description {
   white-space: pre-wrap;
+}
+
+.provider-quotation-cancelled {
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: #9f1239 !important;
+  background: #fff1f2;
 }
 
 .provider-quotation-card > a {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ClipboardList, RefreshCw } from "lucide-react";
 import QuotationNegotiationPanel from "../../components/common/QuotationNegotiationPanel";
 import { useAuth } from "../../context/useAuth";
@@ -17,10 +17,18 @@ function ProviderQuotations() {
   const { user } = useAuth();
   const socket = useRealtimeSocket();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const targetRequestId = searchParams.get("requestId");
+  const targetQuotationId = searchParams.get("quotationId");
   const [quotations, setQuotations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [acceptingId, setAcceptingId] = useState(null);
+  const highlightedQuotationId = quotations.find(
+    (quotation) =>
+      quotation._id === targetQuotationId ||
+      quotation.request?._id === targetRequestId
+  )?._id;
 
   const fetchQuotations = useCallback(async () => {
     try {
@@ -81,6 +89,13 @@ function ProviderQuotations() {
       socket.off("booking:updated", refresh);
     };
   }, [fetchQuotations, socket]);
+
+  useEffect(() => {
+    if (loading || !highlightedQuotationId) return;
+    document
+      .getElementById(`provider-quotation-${highlightedQuotationId}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [highlightedQuotationId, loading]);
 
   const handleCounterOffer = async (quotation, price) => {
     await createCounterOffer(quotation._id, price);
@@ -148,7 +163,12 @@ function ProviderQuotations() {
         <div className="provider-quotations-list">
           {quotations.map((quotation) => (
             <article
-              className="provider-quotation-card"
+              id={`provider-quotation-${quotation._id}`}
+              className={`provider-quotation-card ${
+                quotation._id === highlightedQuotationId
+                  ? "provider-quotation-card-notified"
+                  : ""
+              }`}
               key={quotation._id}
             >
               <div className="provider-quotation-heading">
@@ -171,6 +191,11 @@ function ProviderQuotations() {
               {quotation.request?.description && (
                 <p className="provider-quotation-description">
                   {quotation.request.description}
+                </p>
+              )}
+              {quotation.status === "cancelled" && (
+                <p className="provider-quotation-cancelled">
+                  The customer cancelled this request.
                 </p>
               )}
               {quotation.status === "accepted" && quotation.request?.booking && (
