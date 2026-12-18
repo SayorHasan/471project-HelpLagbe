@@ -21,6 +21,7 @@ import complaintRoutes from "./routes/complaintRoutes.js";
 import geocodingRoutes from "./routes/geocodingRoutes.js";
 import sentimentRoutes from "./routes/sentimentRoutes.js";
 import { getClientOrigin } from "./utils/clientOrigin.js";
+import { notFoundHandler, errorHandler } from "./middleware/errorMiddleware.js";
 
 const app = express();
 
@@ -66,5 +67,8 @@ app.use("/api/history", historyRoutes);
 app.use("/api/complaints", complaintRoutes);
 app.use("/api/geocoding", geocodingRoutes);
 app.use("/api/sentiment", sentimentRoutes);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 export default app;
