@@ -7,7 +7,7 @@ import { getClientOrigin } from "../utils/clientOrigin.js";
 import { getPaymentMethod, isCashPending, cashDecisionFields } from "../utils/paymentState.js";
 import {
   testKey, createCheckoutSession, retrieveCheckoutSession, expireCheckoutSession,
-  assertMatchingSession, isVerifiedPaid,
+  assertMatchingSession, isVerifiedPaid, constructStripeWebhookEvent,
 } from "../services/stripeCheckoutService.js";
 
 const paymentView = (booking) => ({
@@ -48,6 +48,118 @@ function notifyPayment(booking, action) {
       buildPaymentUpdate(booking, action));
   } catch (error) {
     console.error("Payment notification delivery failed:", error.message);
+  }
+}
+
+export async function stripeWebhook(req, res) {
+  if (!process.env.STRIPE_WEBHOOK_SECRET?.trim()) {
+    return res.status(503).json({
+      success: false,
+      message: "Stripe webhook verification is not configured.",
+    });
+  }
+
+  let event;
+  try {
+    if (!Buffer.isBuffer(req.rawBody)) {
+      return res.status(400).json({
+        success: false,
+        message: "A raw Stripe webhook payload is required.",
+      });
+    }
+    const signature = req.get("stripe-signature");
+    if (!signature) {
+      return res.status(400).json({
+        success: false,
+        message: "Stripe signature is required.",
+      });
+    }
+    event = constructStripeWebhookEvent(req.rawBody, signature);
+  } catch (error) {
+    console.warn("Stripe webhook signature verification failed:", error.message);
+    return res.status(400).json({
+      success: false,
+      message: "Invalid Stripe webhook signature.",
+    });
+  }
+
+  if (
+    ![
+      "checkout.session.completed",
+      "checkout.session.async_payment_succeeded",
+    ].includes(event.type)
+  ) {
+    return res.status(200).json({ success: true, received: true });
+  }
+
+  try {
+    const session = event.data.object;
+    const booking = await Booking.findOne({
+      stripeCheckoutSessionId: session.id,
+    });
+    if (!booking) {
+      return res.status(200).json({
+        success: true,
+        received: true,
+        ignored: true,
+      });
+    }
+
+    let verifiedPaid;
+    try {
+      verifiedPaid = isVerifiedPaid(session, booking);
+    } catch (error) {
+      console.warn("Stripe webhook session did not match a booking:", error.message);
+      return res.status(200).json({
+        success: true,
+        received: true,
+        ignored: true,
+      });
+    }
+    if (
+      booking.status !== "completed" ||
+      booking.paymentMethod !== "card" ||
+      !verifiedPaid
+    ) {
+      return res.status(200).json({
+        success: true,
+        received: true,
+        ignored: true,
+      });
+    }
+
+    const paymentIntentId =
+      typeof session.payment_intent === "string"
+        ? session.payment_intent
+        : session.payment_intent?.id || null;
+    const paidBooking = await Booking.findOneAndUpdate(
+      {
+        _id: booking._id,
+        status: "completed",
+        paymentMethod: "card",
+        paymentStatus: { $ne: "paid" },
+        stripeCheckoutSessionId: session.id,
+        stripePaymentAttemptId: booking.stripePaymentAttemptId,
+      },
+      {
+        $set: {
+          paymentStatus: "paid",
+          paymentPaidAt: new Date(),
+          paymentAmount: session.amount_total / 100,
+          stripePaymentIntentId: paymentIntentId,
+        },
+      },
+      { returnDocument: "after" }
+    );
+    if (paidBooking) notifyPayment(paidBooking, "card-paid");
+
+    return res.status(200).json({ success: true, received: true });
+  } catch (error) {
+    console.error("Stripe webhook processing failed:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to process the Stripe webhook.",
+    });
   }
 }
 

@@ -7,7 +7,10 @@ export const getNotifications = async (req, res) => {
       recipient: req.user._id,
       readAt: null,
     })
-      .sort({ createdAt: -1 })
+      .select(
+        "_id recipient type title message requestId quotationId targetPath readAt createdAt"
+      )
+      .sort({ createdAt: -1, _id: -1 })
       .lean();
 
     return res.status(200).json({
