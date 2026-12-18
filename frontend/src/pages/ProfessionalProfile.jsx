@@ -17,6 +17,8 @@ import { getProfessional } from "../services/professionalService";
 import { getImageLink } from "../services/profileService";
 import DashboardReturnLink from "../components/common/DashboardReturnLink";
 import ImageViewer from "../components/common/ImageViewer";
+import ProfessionalContactActions from "../components/common/ProfessionalContactActions";
+import useActiveProfessionalBookings from "../services/useActiveProfessionalBookings";
 import "./professional-profile.css";
 
 const asList = (value) => (Array.isArray(value) ? value : []);
@@ -44,6 +46,7 @@ function ProfileState({ children, isError = false }) {
 
 export default function ProfessionalProfile() {
   const { id } = useParams();
+  const { isCustomer, activeBookings } = useActiveProfessionalBookings();
   const [profileResult, setProfileResult] = useState(null);
   const [openImage, setOpenImage] = useState(null);
 
@@ -328,6 +331,7 @@ export default function ProfessionalProfile() {
             ) : (
               <p className="pp-empty-copy">Contact the professional for a quote.</p>
             )}
+            {isCustomer && <ProfessionalContactActions provider={pro} activeBookings={activeBookings} />}
             <Link className="pp-primary-link" to="/professionals">
               Explore more professionals
             </Link>

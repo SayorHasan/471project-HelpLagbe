@@ -481,6 +481,9 @@ function MyRequests() {
                         <span className="request-id">{request.requestId}</span>
                         <span className="request-detail-separator">•</span>
                         <span>{request.category}</span>
+                        {request.targetProvider?.name && (
+                          <span className="request-direct-label">Direct to {request.targetProvider.name}</span>
+                        )}
                         <span className="request-detail-separator">•</span>
                         <span className="request-date"><CalendarDays size={14} />{formatDate(request.preferredStart)}</span>
                         <span className="request-detail-separator">•</span>

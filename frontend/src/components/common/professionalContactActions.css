@@ -1,0 +1,29 @@
+.professional-contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.professional-contact-request, .professional-contact-chat {
+  display: inline-flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--accent-primary, #e11d48);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.professional-contact-request {
+  color: #fff;
+  background: var(--accent-primary, #e11d48);
+}
+.professional-contact-request:hover { color: #fff; background: var(--accent-primary-hover, #be123c); }
+.professional-contact-chat { color: var(--accent-primary, #e11d48); background: #fff; }
+.professional-contact-actions button:disabled { opacity: .55; cursor: not-allowed; }
+.professional-contact-note { flex: 1 1 100%; color: var(--ink-secondary, #64748b); font-size: 11px; }

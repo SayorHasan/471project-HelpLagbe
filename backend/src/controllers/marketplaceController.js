@@ -1,5 +1,6 @@
 import ServiceRequest from "../models/ServiceRequest.js";
 import Quotation from "../models/Quotation.js";
+import { providerRequestVisibility } from "../utils/directRequests.js";
 
 export const getMarketplaceRequests = async (req, res) => {
   try {
@@ -22,6 +23,7 @@ export const getMarketplaceRequests = async (req, res) => {
       preferredStart: { $gt: new Date() },
       category: { $in: categories },
       area: { $in: areas },
+      ...providerRequestVisibility(provider._id),
     })
       .populate("customer", "name")
       .sort({ preferredStart: 1, createdAt: -1 });

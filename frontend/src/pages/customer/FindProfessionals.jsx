@@ -14,6 +14,9 @@ import { serviceRequestCategories } from "../../services/serviceCatalog";
 import { getImageLink } from "../../services/profileService";
 import ServiceAreaMap from "../../components/common/ServiceAreaMap";
 import DashboardReturnLink from "../../components/common/DashboardReturnLink";
+import ProfessionalKeywordInput from "../../components/common/ProfessionalKeywordInput";
+import ProfessionalContactActions from "../../components/common/ProfessionalContactActions";
+import useActiveProfessionalBookings from "../../services/useActiveProfessionalBookings";
 import "./professional-search.css";
 
 const QUICK_CATEGORIES = [
@@ -48,6 +51,7 @@ const createInitialFilters = () => {
 };
 
 export default function FindProfessionals() {
+  const { isCustomer, activeBookings } = useActiveProfessionalBookings();
   const [filters, setFilters] = useState(createInitialFilters);
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -169,15 +173,16 @@ export default function FindProfessionals() {
       </header>
 
       <form className="professional-filter-bar" onSubmit={onSubmit}>
-        <label className="professional-search-field">
-          <span>Service or skill</span>
-          <input
+        <div className="professional-search-field">
+          <label htmlFor="professional-service-query">Service or skill</label>
+          <ProfessionalKeywordInput
+            id="professional-service-query"
             placeholder="Try plumbing or appliance repair"
-            maxLength={100}
             value={filters.keyword}
-            onChange={update("keyword")}
+            onChange={(keyword) => setFilters((previous) => ({ ...previous, keyword }))}
+            onSelect={(keyword) => runSearch({ ...filters, keyword })}
           />
-        </label>
+        </div>
 
         <label className="professional-search-field">
           <span>Category</span>
@@ -427,6 +432,8 @@ export default function FindProfessionals() {
                       Full profile
                     </Link>
                   </div>
+                  {isCustomer && <ProfessionalContactActions provider={provider} activeBookings={activeBookings}
+                    category={filters.category} area={filters.area} />}
                 </article>
               );
             })}
@@ -511,6 +518,8 @@ export default function FindProfessionals() {
             >
               View full profile
             </Link>
+            {isCustomer && <ProfessionalContactActions provider={selectedProvider} activeBookings={activeBookings}
+              category={filters.category} area={filters.area} />}
           </section>
         </div>
       )}

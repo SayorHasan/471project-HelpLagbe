@@ -39,7 +39,7 @@ async function stripeRequest(path, { method = "GET", form, idempotencyKey } = {}
 
 export async function createCheckoutSession(booking, clientOrigin) {
   const bookingId = booking._id.toString();
-  const returnUrl = `${clientOrigin}/customer/bookings/${bookingId}`;
+  const returnUrl = `${clientOrigin}/customer/bookings/${bookingId}/payment`;
   const form = new URLSearchParams({
     mode: "payment",
     "allowed_payment_method_types[0]": "card",
@@ -76,7 +76,7 @@ export function assertMatchingSession(session, booking) {
     session.amount_total !== toMinorUnits(booking.agreedPrice) ||
     (booking.stripeCheckoutSessionId && session.id !== booking.stripeCheckoutSessionId)
   ) {
-    throw new Error("Stripe session does not match this booking's test payment.");
+    throw new Error("Stripe session does not match this booking's payment.");
   }
 }
 
