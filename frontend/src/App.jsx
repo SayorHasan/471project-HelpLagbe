@@ -23,6 +23,7 @@ import MyRequests from "./pages/customer/MyRequests";
 import CustomerProfile from "./pages/customer/Profile";
 import ProviderProfile from "./pages/provider/Profile";
 import BookingDetails from "./pages/booking/BookingDetails";
+import BookingPayment from "./pages/booking/BookingPayment";
 import FindProfessionals from "./pages/customer/FindProfessionals";
 import ProfessionalProfile from "./pages/ProfessionalProfile";
 import Workspace from "./pages/booking/Workspace";
@@ -32,6 +33,7 @@ import AdminComplaints from "./pages/admin/Complaints";
 import ReviewInsights from "./pages/provider/ReviewInsights";
 import MessageCenter from "./pages/messages/MessageCenter";
 import EarlyStartPrompt from "./components/common/EarlyStartPrompt";
+import PaymentDuePrompt from "./components/common/PaymentDuePrompt";
  
  
 function NotFound() {
@@ -105,6 +107,10 @@ function App() {
                 element={<BookingDetails />}
               />
               <Route
+                path="/customer/bookings/:bookingId/payment"
+                element={<BookingPayment />}
+              />
+              <Route
                 path="/customer/profile"
                 element={<CustomerProfile />}
               />
@@ -146,6 +152,10 @@ function App() {
             <Route
               path="/provider/bookings/:bookingId"
               element={<BookingDetails />}
+            />
+            <Route
+              path="/provider/bookings/:bookingId/payment"
+              element={<BookingPayment />}
             />
             <Route
               path="/provider/requests"
@@ -193,6 +203,7 @@ function App() {
         <Route path="*" element={<NotFound />} />
       </Routes>
       <EarlyStartPrompt />
+      <PaymentDuePrompt />
     </BrowserRouter>
   );
 }

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Receipt, CreditCard, Banknote } from "lucide-react";
+import { Link } from "react-router-dom";
 import { startCheckout, refreshPayment, requestCashPayment, confirmCashPayment } from "../../services/paymentService";
 
 const formatPrice = (amount) => `৳${Number(amount).toLocaleString("en-BD")}`;
 
-export default function PaymentCard({ booking, isCustomer, isProvider, onPaymentChange }) {
+export default function PaymentCard({ booking, isCustomer, isProvider, onPaymentChange, focused = false }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const bookingId = booking._id;
@@ -52,7 +53,7 @@ export default function PaymentCard({ booking, isCustomer, isProvider, onPayment
   );
 
   return (
-    <section className="bd-section bd-payment-card">
+    <section className={`bd-section bd-payment-card${focused ? " bd-payment-card-focused" : ""}`}>
       <div className="bd-card-heading">
         <Receipt size={18} />
         <h2>Payment</h2>
@@ -60,9 +61,14 @@ export default function PaymentCard({ booking, isCustomer, isProvider, onPayment
       <span className={`bd-payment-state bd-payment-${status}`}>
         {status === "paid" ? "Paid" : cashPending ? "Awaiting provider" : status === "pending" ? "Pending" : "Unpaid"}
       </span>
-      <p><strong>{formatPrice(booking.paymentAmount ?? booking.agreedPrice)}</strong>
-        {method === "card" ? " · Card (Stripe Sandbox)" : method === "cash" ? " · Cash" : ""}
-      </p>
+      <div className="bd-payment-amount">
+        <span>{status === "paid" ? "Total paid" : "Total amount due"}</span>
+        <strong>{formatPrice(booking.paymentAmount ?? booking.agreedPrice)}</strong>
+        {method && <span>{method === "card" ? "Card payment" : "Cash payment"}</span>}
+      </div>
+      {!focused && booking.status === "completed" && (isCustomer || isProvider) && (
+        <Link className="bd-payment-refresh" to={`/${isCustomer ? "customer" : "provider"}/bookings/${bookingId}/payment`}>Open payment screen</Link>
+      )}
       {status === "paid" && booking.paymentPaidAt && (
         <p>{method === "cash" ? "Confirmed by provider" : "Verified by Stripe"} on {new Date(booking.paymentPaidAt).toLocaleString("en-GB", { timeZone: "Asia/Dhaka" })}</p>
       )}
@@ -72,11 +78,14 @@ export default function PaymentCard({ booking, isCustomer, isProvider, onPayment
       {status === "unpaid" && booking.cashReceiptStatus === "not-received" && (
         <p>The provider marked the cash as not received. Choose a payment method again.</p>
       )}
+      {status === "unpaid" && booking.status === "completed" && isProvider && (
+        <p>Waiting for the customer to make payment.</p>
+      )}
       {status === "unpaid" && booking.status === "completed" && isCustomer && (
         <>
           <p>Choose how you want to pay.</p>
           <button className="bd-payment-button" type="button" onClick={pay} disabled={loading}>
-            <CreditCard size={16} /> Pay by card (test)
+            <CreditCard size={16} /> Pay by card
           </button>
           <button className="bd-payment-refresh" type="button" onClick={cash} disabled={loading}>
             <Banknote size={16} /> Pay by cash
@@ -86,7 +95,7 @@ export default function PaymentCard({ booking, isCustomer, isProvider, onPayment
       {status === "pending" && !cashPending && isCustomer && (
         <>
           <button className="bd-payment-button" type="button" onClick={pay} disabled={loading}>
-            {loading ? "Please wait..." : "Resume test card payment"}
+            {loading ? "Please wait..." : "Resume card payment"}
           </button>
           <button className="bd-payment-refresh" type="button" onClick={cash} disabled={loading}>
             Switch to cash

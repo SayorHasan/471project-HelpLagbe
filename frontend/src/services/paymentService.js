@@ -1,5 +1,8 @@
 import api from "./api";
 
+export const getPaymentNotices = () =>
+  api.get("/payments/notices").then((response) => response.data.notices || []);
+
 export const startCheckout = (bookingId) =>
   api.post(`/payments/bookings/${bookingId}/checkout`).then((response) => response.data);
 

@@ -233,7 +233,7 @@ function ServiceHistory() {
                 </ul>
 
                 <div className="sh-note">
-                  <strong>{booking.paymentMethod === "cash" ? "Cash payment: " : booking.paymentMethod === "card" || booking.stripeCheckoutSessionId || booking.stripePaymentAttemptId ? "Card payment (test): " : "Payment: "}</strong>
+                  <strong>{booking.paymentMethod === "cash" ? "Cash payment: " : booking.paymentMethod === "card" || booking.stripeCheckoutSessionId || booking.stripePaymentAttemptId ? "Card payment: " : "Payment: "}</strong>
                   {booking.paymentStatus === "paid" ? "Paid" : booking.paymentStatus === "pending" ? "Pending" : "Unpaid"}
                   {booking.cashReceiptStatus === "not-received" && <p>Cash not received</p>}
                   {booking.paymentStatus === "paid" && (

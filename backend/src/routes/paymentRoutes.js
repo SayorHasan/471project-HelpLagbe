@@ -1,10 +1,11 @@
 import express from "express";
 import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
-import { createPaymentCheckout, refreshPayment, requestCashPayment, confirmCashPayment } from "../controllers/paymentController.js";
+import { createPaymentCheckout, refreshPayment, requestCashPayment, confirmCashPayment, getPaymentNotices } from "../controllers/paymentController.js";
 
 const router = express.Router();
 router.use(protect);
 
+router.get("/notices", authorizeRoles("customer", "provider"), getPaymentNotices);
 router.post("/bookings/:bookingId/checkout", authorizeRoles("customer"), createPaymentCheckout);
 router.post("/bookings/:bookingId/refresh", authorizeRoles("customer", "provider"), refreshPayment);
 router.post("/bookings/:bookingId/cash", authorizeRoles("customer"), requestCashPayment);

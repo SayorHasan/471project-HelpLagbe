@@ -300,3 +300,15 @@
     min-height: 170px;
   }
 }
+
+.request-target-note {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid #fbcfe8;
+  background: #fff1f2;
+  border-radius: 10px;
+  color: #9f1239;
+  font-size: 13px;
+}
