@@ -202,6 +202,7 @@ export const createQuotation = async (req, res) => {
         requestId: serviceRequest._id.toString(),
         quotationId: quotation._id.toString(),
         action: "created",
+        eventAt: quotation.createdAt?.getTime() || Date.now(),
       }
     );
     emitToUsers(
@@ -479,6 +480,10 @@ export const createCounterOffer = async (req, res) => {
       {
         requestId: requestId.toString(),
         quotationId: updatedQuotation._id.toString(),
+        action: isRevision ? "revised" : "counteroffer",
+        senderRole: req.user.role,
+        price: updatedQuotation.price,
+        eventAt: getLatestQuotationOffer(updatedQuotation)?.createdAt?.getTime(),
       }
     );
 
