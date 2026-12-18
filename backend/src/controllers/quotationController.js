@@ -549,7 +549,7 @@ export const getProviderQuotations = async (req, res) => {
   try {
     const quotations = await Quotation.find({
       provider: req.user._id,
-      status: { $in: ["pending", "accepted", "closed"] },
+      status: { $in: ["pending", "accepted", "closed", "cancelled"] },
     })
       .populate({
         path: "request",

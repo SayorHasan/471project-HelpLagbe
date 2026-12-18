@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -22,6 +22,11 @@ import {
 
 import { useAuth } from "../context/useAuth";
 import RealtimeContext from "../context/RealtimeContext";
+import {
+  getProviderNotifications,
+  markAllProviderNotificationsRead,
+  markProviderNotificationRead,
+} from "../services/notificationService";
 import "./dashboard.css";
 
 const navigation = {
@@ -59,12 +64,19 @@ const realtimeNotificationEvents = [
   { event: "booking:updated", title: "A booking was updated" },
   { event: "quotation:updated", title: "A quotation was updated" },
   { event: "request:updated", title: "A service request was updated" },
-  {
-    event: "quotation:outdated",
-    title: "A customer changed a request. Your old offer was removed, so you can send a new one.",
-    popup: true,
-  },
+  { event: "notification:new", title: "New provider notification", popup: true },
+  { event: "new_job_available", title: "New job available", popup: true },
 ];
+
+const normalizeNotification = (notification, fallbackTitle) => ({
+  ...notification,
+  id: notification?._id?.toString() || `${Date.now()}-${Math.random()}`,
+  persistent: Boolean(notification?._id),
+  title: notification?.title || notification?.message || fallbackTitle,
+  message: notification?.message || "",
+  read: Boolean(notification?.readAt || notification?.read),
+  createdAt: new Date(notification?.createdAt || Date.now()),
+});
 
 function DashboardLayout() {
   const { user, logout } = useAuth();
@@ -75,6 +87,7 @@ function DashboardLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationError, setNotificationError] = useState("");
   const [unreadQuotationCount, setUnreadQuotationCount] = useState(0);
   const [quotationToast, setQuotationToast] = useState(null);
 
@@ -97,26 +110,34 @@ function DashboardLayout() {
 
     const listeners = realtimeNotificationEvents.map(({ event, title, popup }) => {
       const handler = (payload) => {
+        if (event === "request:updated" && user.role === "provider") return;
+
         const isNewCustomerQuotation =
           event === "quotation:updated" &&
           payload?.action === "created" &&
           user.role === "customer";
 
-        const notificationTitle = isNewCustomerQuotation
-          ? "Someone is interested in your work"
-          : payload?.message || title;
-
         if (popup) setNotificationsOpen(true);
 
-        setNotifications((current) => [
-          {
-            id: `${Date.now()}-${Math.random()}`,
-            title: notificationTitle,
-            createdAt: new Date(),
-            read: false,
-          },
-          ...current,
-        ].slice(0, 8));
+        const notification = normalizeNotification(
+          payload,
+          isNewCustomerQuotation
+            ? "Someone is interested in your work"
+            : title
+        );
+        if (isNewCustomerQuotation) {
+          notification.title = "Someone is interested in your work";
+        }
+
+        setNotifications((current) =>
+          [
+            notification,
+            ...current.filter((item) => item.id !== notification.id),
+          ].sort(
+            (first, second) =>
+              second.createdAt.getTime() - first.createdAt.getTime()
+          )
+        );
 
         if (isNewCustomerQuotation) {
           if (!isViewingCustomerRequests) {
@@ -136,6 +157,62 @@ function DashboardLayout() {
       listeners.forEach(({ event, handler }) => socket.off(event, handler));
     };
   }, [isViewingCustomerRequests, socket, user.role]);
+
+  const loadProviderNotifications = useCallback(
+    async (isActive = () => true) => {
+      try {
+        const data = await getProviderNotifications();
+        if (!isActive()) return;
+
+        const persistentNotifications = (data.notifications || []).map(
+          (notification) =>
+            normalizeNotification(notification, "Provider notification")
+        );
+        setNotifications((current) => {
+          const byId = new Map(
+            current
+              .filter((notification) => notification.persistent)
+              .map((notification) => [notification.id, notification])
+          );
+          for (const notification of persistentNotifications) {
+            const existing = byId.get(notification.id);
+            if (!existing?.read) byId.set(notification.id, notification);
+          }
+
+          return [
+            ...byId.values(),
+            ...current.filter((notification) => !notification.persistent),
+          ].sort(
+            (first, second) =>
+              second.createdAt.getTime() - first.createdAt.getTime()
+          );
+        });
+        setNotificationError("");
+      } catch (error) {
+        if (isActive()) {
+          setNotificationError(
+            error.response?.data?.message ||
+              "Unable to load your saved notifications."
+          );
+        }
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (user.role !== "provider") return undefined;
+
+    let active = true;
+    const refresh = () => loadProviderNotifications(() => active);
+    refresh();
+    socket?.on("connect", refresh);
+
+    return () => {
+      active = false;
+      socket?.off("connect", refresh);
+    };
+  }, [loadProviderNotifications, socket, user.role]);
 
   useEffect(() => {
     if (!quotationToast) return undefined;
@@ -171,13 +248,55 @@ function DashboardLayout() {
 
   const toggleNotifications = () => {
     setNotificationsOpen((isOpen) => !isOpen);
-    setNotifications((current) => current.map((notification) => ({
-      ...notification,
-      read: true,
-    })));
   };
 
-  const clearNotifications = () => setNotifications([]);
+  const handleNotificationClick = async (notification) => {
+    let readAt = notification.readAt;
+    if (notification.persistent && !notification.read) {
+      try {
+        const result = await markProviderNotificationRead(notification.id);
+        readAt = result.notification.readAt;
+        setNotificationError("");
+      } catch (error) {
+        setNotificationError(
+          error.response?.data?.message ||
+            "Unable to mark this notification as read."
+        );
+        return;
+      }
+    }
+
+    setNotifications((current) =>
+      current.map((item) =>
+        item.id === notification.id
+          ? {
+              ...item,
+              read: true,
+              readAt: readAt || item.readAt || new Date().toISOString(),
+            }
+          : item
+      )
+    );
+    setNotificationsOpen(false);
+    if (notification.targetPath) navigate(notification.targetPath);
+  };
+
+  const clearNotifications = async () => {
+    if (user.role === "provider") {
+      try {
+        await markAllProviderNotificationsRead();
+      } catch (error) {
+        setNotificationError(
+          error.response?.data?.message ||
+            "Unable to clear your saved notifications."
+        );
+        return;
+      }
+    }
+
+    setNotifications([]);
+    setNotificationError("");
+  };
 
   return (
     <div className={`dashboard-layout ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
@@ -301,19 +420,33 @@ function DashboardLayout() {
                     <>
                       <ul className="notification-list">
                         {notifications.map((notification) => (
-                          <li key={notification.id} className="notification-item">
-                            <span className="notification-item-icon">
-                              <Bell size={16} aria-hidden="true" />
-                            </span>
-                            <span className="notification-item-copy">
-                              <strong>{notification.title}</strong>
-                              <time>
-                                {notification.createdAt.toLocaleTimeString([], {
-                                  hour: "numeric",
-                                  minute: "2-digit",
-                                })}
-                              </time>
-                            </span>
+                          <li
+                            key={notification.id}
+                            className={`notification-item ${notification.read ? "is-read" : ""}`}
+                          >
+                            <button
+                              type="button"
+                              className="notification-item-button"
+                              onClick={() =>
+                                handleNotificationClick(notification)
+                              }
+                            >
+                              <span className="notification-item-icon">
+                                <Bell size={16} aria-hidden="true" />
+                              </span>
+                              <span className="notification-item-copy">
+                                <strong>{notification.title}</strong>
+                                {notification.message && (
+                                  <span>{notification.message}</span>
+                                )}
+                                <time>
+                                  {notification.createdAt.toLocaleTimeString([], {
+                                    hour: "numeric",
+                                    minute: "2-digit",
+                                  })}
+                                </time>
+                              </span>
+                            </button>
                           </li>
                         ))}
                       </ul>
@@ -327,11 +460,18 @@ function DashboardLayout() {
                     </>
                   ) : (
                     <p className="notification-empty">
-                      Booking, quotation, and request updates will appear here.
+                      No unread notifications.
+                    </p>
+                  )}
+                  {notificationError && (
+                    <p className="notification-error" role="alert">
+                      {notificationError}
                     </p>
                   )}
                   <p className="notification-channel-note">
-                    This workspace currently displays in-app updates only.
+                    {user.role === "provider"
+                      ? "Saved provider alerts remain available when you return."
+                      : "Booking, quotation, and request updates appear here."}
                   </p>
                 </section>
               )}
