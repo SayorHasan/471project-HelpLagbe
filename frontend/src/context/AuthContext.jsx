@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { setCsrfToken } from "../services/api";
 
 import {
@@ -10,11 +10,18 @@ import {
 } from "../services/authService";
 import AuthContext from "./authContextInstance";
 
+const getAuthErrorMessage = (error) =>
+  error?.response?.data?.message ||
+  error?.message ||
+  "Authentication request failed.";
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const authActionVersion = useRef(0);
 
   const clearAuthentication = useCallback(() => {
+    authActionVersion.current += 1;
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     setUser(null);
@@ -48,21 +55,26 @@ export const AuthProvider = ({ children }) => {
     let cancelled = false;
 
     const initializeSession = async () => {
+      const initializationVersion = authActionVersion.current;
       try {
         localStorage.removeItem("token");
         const csrf = await requestCsrfToken();
-        if (cancelled) {
+        if (cancelled || initializationVersion !== authActionVersion.current) {
           return;
         }
         setCsrfToken(csrf.csrfToken);
 
         try {
           const response = await getCurrentUser();
-          if (cancelled) return;
+          if (cancelled || initializationVersion !== authActionVersion.current) {
+            return;
+          }
           setUser(response.user);
           localStorage.setItem("user", JSON.stringify(response.user));
         } catch (error) {
-          if (cancelled) return;
+          if (cancelled || initializationVersion !== authActionVersion.current) {
+            return;
+          }
           if (error.response?.status === 401 || error.response?.status === 403) {
             clearAuthentication();
           } else {
@@ -102,6 +114,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const register = async (userData) => {
+    authActionVersion.current += 1;
     const data = await registerUser(userData);
     if (!data.requiresEmailVerification) {
       saveAuthentication(data);
@@ -110,6 +123,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const login = async (credentials) => {
+    authActionVersion.current += 1;
     const data = await loginUser(credentials);
     saveAuthentication(data);
     return data;
@@ -130,6 +144,7 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated: Boolean(user),
     register,
     login,
+    getAuthErrorMessage,
     updateUser,
     clearAuthentication,
     logout,

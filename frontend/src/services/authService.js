@@ -1,18 +1,7 @@
-import api from "./api";
-
-let csrfRequest;
+import api, { getCsrfToken as fetchCsrfToken } from "./api";
 
 export const getCsrfToken = () => {
-  if (!csrfRequest) {
-    csrfRequest = api
-      .get("/auth/csrf")
-      .then((response) => response.data)
-      .catch((error) => {
-        csrfRequest = null;
-        throw error;
-      });
-  }
-  return csrfRequest;
+  return fetchCsrfToken().then((csrfToken) => ({ csrfToken }));
 };
 
 export const registerUser = async (userData) => {

@@ -37,7 +37,7 @@ function AuthField({ label, id, icon: Icon, children }) {
 }
 
 function Register() {
-  const { register } = useAuth();
+  const { register, getAuthErrorMessage } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const formRef = useRef(null);
@@ -175,10 +175,7 @@ function Register() {
         navigate("/provider/dashboard");
       }
     } catch (submitError) {
-      setError(
-        submitError.response?.data?.message ||
-          "Registration failed. Please try again."
-      );
+      setError(getAuthErrorMessage(submitError));
     } finally {
       setSubmitting(false);
     }

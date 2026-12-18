@@ -237,10 +237,15 @@ export const register = async (req, res) => {
       }),
     });
 
-    const emailSent = await sendVerificationEmail(
-      createdUser,
-      verificationToken
-    );
+    let emailSent = false;
+    try {
+      emailSent = await sendVerificationEmail(createdUser, verificationToken);
+    } catch (error) {
+      console.error(
+        "Verification email dispatch failed:",
+        error?.message || "Unknown email delivery error."
+      );
+    }
 
     return res.status(201).json({
       success: true,
@@ -318,7 +323,7 @@ export const login = async (req, res) => {
       });
     }
 
-    if (!user.emailVerified) {
+    if (user.emailVerified === false) {
       return res.status(403).json({
         success: false,
         code: "EMAIL_NOT_VERIFIED",
@@ -326,9 +331,19 @@ export const login = async (req, res) => {
       });
     }
 
+    if (!process.env.JWT_SECRET?.trim()) {
+      return res.status(503).json({
+        success: false,
+        message: "Login is unavailable because JWT_SECRET is not configured.",
+      });
+    }
+
     if (!Number.isInteger(user.tokenVersion) || user.tokenVersion < 0) {
+      await User.updateOne(
+        { _id: user._id },
+        { $set: { tokenVersion: 1 } }
+      );
       user.tokenVersion = 1;
-      await user.save();
     }
 
     const token = generateAccessToken(user);
@@ -351,7 +366,7 @@ export const login = async (req, res) => {
         email: user.email,
         role: user.role,
         providerVerification: user.providerVerification,
-        emailVerified: user.emailVerified,
+        emailVerified: user.emailVerified ?? true,
       },
     });
   } catch (error) {
@@ -542,7 +557,7 @@ export const resendVerification = async (req, res) => {
     }
 
     const user = await User.findOne({ email });
-    if (!user || user.emailVerified) {
+    if (!user || user.emailVerified !== false) {
       return res.status(200).json(genericResponse);
     }
 

@@ -1,6 +1,10 @@
 export const getClientOrigin = () => {
-  const clientUrl = process.env.CLIENT_URL;
-  if (!clientUrl) return undefined;
+  const clientUrl = process.env.CLIENT_URL?.trim();
+  if (!clientUrl) {
+    return process.env.NODE_ENV === "production"
+      ? false
+      : "http://localhost:5173";
+  }
 
   try {
     return new URL(clientUrl).origin;
