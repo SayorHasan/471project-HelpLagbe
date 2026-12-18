@@ -34,6 +34,7 @@ import ReviewInsights from "./pages/provider/ReviewInsights";
 import MessageCenter from "./pages/messages/MessageCenter";
 import EarlyStartPrompt from "./components/common/EarlyStartPrompt";
 import PaymentDuePrompt from "./components/common/PaymentDuePrompt";
+import LiveBidPopup from "./components/common/LiveBidPopup";
  
  
 function NotFound() {
@@ -204,6 +205,7 @@ function App() {
       </Routes>
       <EarlyStartPrompt />
       <PaymentDuePrompt />
+      <LiveBidPopup />
     </BrowserRouter>
   );
 }
