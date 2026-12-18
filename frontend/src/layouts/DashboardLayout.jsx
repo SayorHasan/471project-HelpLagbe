@@ -23,9 +23,9 @@ import {
 import { useAuth } from "../context/useAuth";
 import RealtimeContext from "../context/RealtimeContext";
 import {
-  getProviderNotifications,
-  markAllProviderNotificationsRead,
-  markProviderNotificationRead,
+  getNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
 } from "../services/notificationService";
 import { getNotificationAction } from "../utils/notificationActions";
 import { getPaymentNotices } from "../services/paymentService";
@@ -236,15 +236,15 @@ function DashboardLayout() {
     };
   }, [isViewingCustomerRequests, noticeStorageKey, socket, user.role]);
 
-  const loadProviderNotifications = useCallback(
+  const loadSavedNotifications = useCallback(
     async (isActive = () => true) => {
       try {
-        const data = await getProviderNotifications();
+        const data = await getNotifications();
         if (!isActive()) return;
 
         const persistentNotifications = (data.notifications || []).map(
           (notification) =>
-            normalizeNotification(notification, "Provider notification")
+            normalizeNotification(notification, "Saved notification")
         );
         setNotifications((current) => {
           const byId = new Map(
@@ -279,10 +279,10 @@ function DashboardLayout() {
   );
 
   useEffect(() => {
-    if (user.role !== "provider") return undefined;
+    if (!["provider", "customer"].includes(user.role)) return undefined;
 
     let active = true;
-    const refresh = () => loadProviderNotifications(() => active);
+    const refresh = () => loadSavedNotifications(() => active);
     refresh();
     socket?.on("connect", refresh);
 
@@ -290,7 +290,7 @@ function DashboardLayout() {
       active = false;
       socket?.off("connect", refresh);
     };
-  }, [loadProviderNotifications, socket, user.role]);
+  }, [loadSavedNotifications, socket, user.role]);
 
   useEffect(() => {
     if (!quotationToast) return undefined;
@@ -340,7 +340,7 @@ function DashboardLayout() {
     let readAt = notification.readAt;
     if (notification.persistent && !notification.read) {
       try {
-        const result = await markProviderNotificationRead(notification.id);
+        const result = await markNotificationRead(notification.id);
         readAt = result.notification.readAt;
         setNotificationError("");
       } catch (error) {
@@ -372,9 +372,9 @@ function DashboardLayout() {
   };
 
   const clearNotifications = async () => {
-    if (user.role === "provider") {
+    if (["provider", "customer"].includes(user.role)) {
       try {
-        await markAllProviderNotificationsRead();
+        await markAllNotificationsRead();
       } catch (error) {
         setNotificationError(
           error.response?.data?.message ||
@@ -565,9 +565,7 @@ function DashboardLayout() {
                     </p>
                   )}
                   <p className="notification-channel-note">
-                    {user.role === "provider"
-                      ? "Saved provider alerts remain available when you return."
-                      : "Booking, quotation, and request updates appear here."}
+                    "Saved notifications remain available when you return."
                   </p>
                 </section>
               )}

@@ -21,6 +21,7 @@ import {
   getRequestQuotations,
   acceptQuotation,
   createCounterOffer,
+  declineQuotation,
 } from "../../services/quotationService";
 
 import { getMyServiceRequests } from "../../services/serviceRequestService";
@@ -41,6 +42,7 @@ function RequestQuotations() {
   const [serviceRequest, setServiceRequest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [acceptingId, setAcceptingId] = useState(null);
+  const [decliningId, setDecliningId] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [liveUpdate, setLiveUpdate] = useState("");
@@ -115,9 +117,20 @@ function RequestQuotations() {
     };
   }, [fetchData, requestId, socket]);
 
-  const handleCounterOffer = async (quotation, price) => {
-    await createCounterOffer(quotation._id, price);
+  const handleCounterOffer = async (quotation, price, message) => {
+    await createCounterOffer(quotation._id, price, message);
     await fetchData();
+  };
+
+  const handleDecline = async (quotation, reason) => {
+    try {
+      setDecliningId(quotation._id);
+      setError("");
+      await declineQuotation(quotation._id, reason);
+      await fetchData();
+    } finally {
+      setDecliningId(null);
+    }
   };
 
   const handleAccept = async (quotation) => {
@@ -197,6 +210,8 @@ function RequestQuotations() {
   const getStatusLabel = (status) => {
     const labels = {
       pending: "Awaiting decision",
+      counter_declined: "Counter-offer declined",
+      terms_updated: "Request terms changed",
       accepted: "Professional hired",
       closed: "Closed",
       withdrawn: "Withdrawn",
@@ -549,7 +564,11 @@ function RequestQuotations() {
                         type="button"
                         className="quotation-comparison-hire"
                         onClick={() => handleAccept(quotation)}
-                        disabled={acceptingId !== null || !canRespond}
+                        disabled={
+                          acceptingId !== null ||
+                          decliningId !== null ||
+                          !canRespond
+                        }
                       >
                         Hire professional
                       </button>
@@ -757,11 +776,13 @@ function RequestQuotations() {
                   <QuotationNegotiationPanel
                     quotation={quotation}
                     user={user}
-                    onCounterOffer={(price) =>
-                      handleCounterOffer(quotation, price)
+                    onCounterOffer={(price, message) =>
+                      handleCounterOffer(quotation, price, message)
                     }
                     onAccept={() => handleAccept(quotation)}
+                    onDecline={(reason) => handleDecline(quotation, reason)}
                     accepting={isHiring}
+                    declining={decliningId === quotation._id}
                     acceptDisabled={!isAvailable}
                   />
                 </article>

@@ -45,6 +45,7 @@ const quotationSchema = new mongoose.Schema(
             required: true,
           },
           createdAt: { type: Date, required: true, default: Date.now },
+          message: { type: String, trim: true, maxlength: 1500, default: "" },
         },
       ],
       default: [],
@@ -52,8 +53,51 @@ const quotationSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["pending", "accepted", "closed", "cancelled", "withdrawn"],
+      enum: [
+        "pending",
+        "counter_declined",
+        "terms_updated",
+        "accepted",
+        "closed",
+        "cancelled",
+        "withdrawn",
+      ],
       default: "pending",
+    },
+
+    declineReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: null,
+    },
+
+    declinedAt: {
+      type: Date,
+      default: null,
+    },
+
+    declineHistory: {
+      type: [
+        {
+          reason: { type: String, required: true, trim: true, maxlength: 500 },
+          price: { type: Number, required: true, min: 1 },
+          declinedAt: { type: Date, required: true, default: Date.now },
+        },
+      ],
+      default: [],
+    },
+
+    declinedPrice: {
+      type: Number,
+      min: 1,
+      default: null,
+    },
+
+    revisionCount: {
+      type: Number,
+      min: 0,
+      default: 0,
     },
 
     progressStatus: {

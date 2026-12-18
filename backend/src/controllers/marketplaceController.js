@@ -1,6 +1,11 @@
 import ServiceRequest from "../models/ServiceRequest.js";
 import Quotation from "../models/Quotation.js";
+import Availability from "../models/Availability.js";
 import { providerRequestVisibility } from "../utils/directRequests.js";
+import {
+  getProviderBusyBookings,
+  isProviderFreeForRequest,
+} from "../utils/providerAvailability.js";
 
 export const getMarketplaceRequests = async (req, res) => {
   try {
@@ -28,6 +33,11 @@ export const getMarketplaceRequests = async (req, res) => {
       .populate("customer", "name")
       .sort({ preferredStart: 1, createdAt: -1 });
 
+    const [availability, busyBookings] = await Promise.all([
+      Availability.findOne({ provider: provider._id }).lean(),
+      getProviderBusyBookings([provider._id]),
+    ]);
+
     const requestIds = serviceRequests.map((request) => request._id);
 
     const myQuotations = await Quotation.find({
@@ -35,22 +45,36 @@ export const getMarketplaceRequests = async (req, res) => {
       request: { $in: requestIds },
     });
 
-    const results = serviceRequests.map((request) => {
-      const myQuotation = myQuotations.find(
-        (quotation) => quotation.request.toString() === request._id.toString()
-      );
+    const results = serviceRequests
+      .filter((request) => {
+        const alreadyQuoted = myQuotations.some(
+          (quotation) => quotation.request.toString() === request._id.toString()
+        );
+        return (
+          alreadyQuoted ||
+          request.targetProvider ||
+          isProviderFreeForRequest(availability, busyBookings, request)
+        );
+      })
+      .map((request) => {
+        const myQuotation = myQuotations.find(
+          (quotation) => quotation.request.toString() === request._id.toString()
+        );
 
-      return {
-        ...request.toObject(),
-        alreadyQuoted: Boolean(myQuotation),
-        myQuotation: myQuotation || null,
-      };
-    });
+        return {
+          ...request.toObject(),
+          alreadyQuoted: Boolean(myQuotation),
+          myQuotation: myQuotation || null,
+        };
+      });
 
     return res.status(200).json({
       success: true,
       count: results.length,
       serviceRequests: results,
+      message: availability
+        ? ""
+        : "Set your working days and hours in My Schedule to see matching requests.",
     });
   } catch (error) {
     console.error("Get marketplace requests error:", error);

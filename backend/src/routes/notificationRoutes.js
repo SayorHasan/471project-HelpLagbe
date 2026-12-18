@@ -1,21 +1,20 @@
 import express from "express";
 import {
-  getProviderNotifications,
-  markAllProviderNotificationsRead,
-  markProviderNotificationRead,
+  getNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
 } from "../controllers/notificationController.js";
 import {
   authorizeRoles,
   protect,
-  requireApprovedProvider,
 } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-router.use(protect, authorizeRoles("provider"), requireApprovedProvider);
+router.use(protect, authorizeRoles("provider", "customer"));
 
-router.get("/", getProviderNotifications);
-router.patch("/read-all", markAllProviderNotificationsRead);
-router.patch("/:notificationId/read", markProviderNotificationRead);
+router.get("/", getNotifications);
+router.patch("/read-all", markAllNotificationsRead);
+router.patch("/:notificationId/read", markNotificationRead);
 
 export default router;

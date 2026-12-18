@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, Send } from "lucide-react";
 import { canUserRespondToQuotation } from "../../utils/quotationOffers";
+import QuotationDeclineForm from "./QuotationDeclineForm";
 import "./quotationNegotiation.css";
 
 const idOf = (value) => String(value?._id || value || "");
@@ -12,12 +13,28 @@ function QuotationNegotiationPanel({
   user,
   onCounterOffer,
   onAccept,
+  onDecline,
   accepting = false,
   acceptDisabled = false,
+  declining = false,
+  autoFocusRevision = false,
 }) {
   const [price, setPrice] = useState("");
+  const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [showDeclineForm, setShowDeclineForm] = useState(false);
+  const [currentTime, setCurrentTime] = useState(Number.POSITIVE_INFINITY);
+
+  useEffect(() => {
+    const updateTime = () => setCurrentTime(Date.now());
+    const initialTimer = setTimeout(updateTime, 0);
+    const interval = setInterval(updateTime, 60_000);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
+  }, []);
   const offers = quotation.offers?.length
     ? quotation.offers
     : [
@@ -29,6 +46,25 @@ function QuotationNegotiationPanel({
       ];
   const canRespond = canUserRespondToQuotation(quotation, user);
   const latestOffer = offers.at(-1);
+  const isRevisionStatus = ["counter_declined", "terms_updated"].includes(
+    quotation.status
+  );
+  const requestOpen =
+    quotation.request?.status === "active" &&
+    !["completed", "cancelled"].includes(quotation.request?.progressStatus) &&
+    new Date(quotation.request?.preferredStart).getTime() > currentTime;
+  const maxRevisions = 3;
+  const remainingRevisions = Math.max(
+    0,
+    maxRevisions - Number(quotation.revisionCount || 0)
+  );
+  const canRevise =
+    user?.role === "provider" &&
+    isRevisionStatus &&
+    requestOpen &&
+    remainingRevisions > 0;
+  const canMakeOffer =
+    (quotation.status === "pending" && canRespond) || canRevise;
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -41,8 +77,9 @@ function QuotationNegotiationPanel({
     try {
       setSubmitting(true);
       setError("");
-      await onCounterOffer(proposedPrice);
+      await onCounterOffer(proposedPrice, message.trim());
       setPrice("");
+      setMessage("");
     } catch (submitError) {
       setError(
         submitError.response?.data?.message ||
@@ -81,17 +118,32 @@ function QuotationNegotiationPanel({
                   </time>
                 )}
               </span>
-              <strong>{formatPrice(offer.price)}</strong>
+              <span className="quotation-offer-history-details">
+                <strong>{formatPrice(offer.price)}</strong>
+                {offer.message && <small>{offer.message}</small>}
+              </span>
             </li>
           );
         })}
       </ol>
 
-      {quotation.status === "pending" && canRespond ? (
+      {quotation.declineReason && (
+        <p className="quotation-decline-reason">
+          Latest decline reason: {quotation.declineReason}
+        </p>
+      )}
+
+      {quotation.status === "terms_updated" && (
+        <p className="quotation-waiting-response">
+          The customer changed request details. Review them before submitting an updated offer.
+        </p>
+      )}
+
+      {canMakeOffer ? (
         <div className="quotation-negotiation-actions">
           <form onSubmit={handleSubmit}>
             <label htmlFor={`counteroffer-${quotation._id}`}>
-              Your counteroffer
+              {canRevise ? "Revised counter-offer" : "Your counteroffer"}
             </label>
             <div className="quotation-counteroffer-controls">
               <input
@@ -103,35 +155,88 @@ function QuotationNegotiationPanel({
                 onChange={(event) => setPrice(event.target.value)}
                 placeholder="Amount in ৳"
                 required
+                autoFocus={autoFocusRevision && canRevise}
               />
               <button type="submit" disabled={submitting || accepting}>
                 <Send size={15} />
-                {submitting ? "Sending..." : "Counter"}
+                {submitting
+                  ? "Sending..."
+                  : canRevise
+                    ? "Submit revision"
+                    : "Counter"}
               </button>
             </div>
+            <label htmlFor={`offer-message-${quotation._id}`}>
+              Message or updated terms (optional)
+            </label>
+            <textarea
+              id={`offer-message-${quotation._id}`}
+              value={message}
+              onChange={(event) => setMessage(event.target.value)}
+              maxLength={1500}
+              rows={2}
+              disabled={submitting || accepting}
+            />
+            {canRevise && (
+              <small>
+                {remainingRevisions} of {maxRevisions} revised offers remaining.
+              </small>
+            )}
           </form>
 
-          <button
-            type="button"
-            className="quotation-accept-offer"
-            onClick={onAccept}
-            disabled={accepting || acceptDisabled}
-          >
-            <CheckCircle2 size={16} />
-            {accepting
-              ? "Hiring..."
-              : `Hire for ${formatPrice(latestOffer.price)}`}
-          </button>
+          {quotation.status === "pending" && (
+            <button
+              type="button"
+              className="quotation-accept-offer"
+              onClick={onAccept}
+              disabled={accepting || acceptDisabled || showDeclineForm}
+            >
+              <CheckCircle2 size={16} />
+              {accepting
+                ? "Hiring..."
+                : `Hire for ${formatPrice(latestOffer.price)}`}
+            </button>
+          )}
         </div>
       ) : quotation.status === "pending" ? (
         <p className="quotation-waiting-response">
           Waiting for the other participant to respond to your offer.
+        </p>
+      ) : isRevisionStatus && user?.role === "provider" ? (
+        <p className="quotation-waiting-response">
+          {!requestOpen
+            ? "This request is no longer open for revised offers."
+            : "No revised offer attempts remain."}
         </p>
       ) : (
         <p className="quotation-waiting-response">
           This quotation is no longer open for negotiation.
         </p>
       )}
+
+      {user?.role === "customer" &&
+        typeof onDecline === "function" &&
+        quotation.status === "pending" &&
+        canRespond &&
+        (showDeclineForm ? (
+          <QuotationDeclineForm
+            submitting={declining}
+            onCancel={() => setShowDeclineForm(false)}
+            onSubmit={async (reason) => {
+              await onDecline(reason);
+              setShowDeclineForm(false);
+            }}
+          />
+        ) : (
+          <button
+            type="button"
+            className="quotation-decline-trigger"
+            onClick={() => setShowDeclineForm(true)}
+            disabled={declining || accepting}
+          >
+            Decline offer
+          </button>
+        ))}
 
       {error && <p className="quotation-negotiation-error">{error}</p>}
     </section>

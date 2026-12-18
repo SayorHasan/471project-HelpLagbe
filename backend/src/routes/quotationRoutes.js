@@ -7,6 +7,7 @@ import {
   getRequestQuotations,
   getProviderQuotations,
 } from "../controllers/quotationController.js";
+import { declineQuotation } from "../controllers/quotationDeclineController.js";
 
 import {
   protect,
@@ -37,6 +38,12 @@ router.post(
   "/:quotationId/offers",
   authorizeRoles("customer", "provider"),
   createCounterOffer
+);
+
+router.patch(
+  "/:quotationId/decline",
+  authorizeRoles("customer"),
+  declineQuotation
 );
 
 // Customers view quotations for their own requests

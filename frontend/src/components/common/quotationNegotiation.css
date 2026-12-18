@@ -39,6 +39,18 @@
   font-size: 0.8rem;
 }
 
+.quotation-offer-history-details {
+  justify-items: end;
+  text-align: right;
+}
+
+.quotation-offer-history-details small {
+  max-width: 420px;
+  color: #647084;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+}
+
 .quotation-negotiation-actions {
   display: flex;
   flex-wrap: wrap;
@@ -57,6 +69,22 @@
   color: #485368;
   font-size: 0.85rem;
   font-weight: 600;
+}
+
+.quotation-negotiation-actions textarea,
+.quotation-decline-form textarea,
+.quotation-decline-form select {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #cfd6e2;
+  border-radius: 8px;
+  background: #fff;
+  color: #172033;
+  font: inherit;
+}
+
+.quotation-negotiation-actions small {
+  color: #647084;
 }
 
 .quotation-counteroffer-controls {
@@ -89,6 +117,74 @@
 
 .quotation-accept-offer {
   background: #1d4ed8;
+}
+
+.quotation-decline-trigger {
+  margin-top: 12px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: #b42318;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.quotation-decline-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid #f1c7c3;
+  border-radius: 10px;
+  background: #fffafa;
+}
+
+.quotation-decline-form > label {
+  display: grid;
+  gap: 6px;
+  color: #485368;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.quotation-decline-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.quotation-decline-actions button {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid #cfd6e2;
+  border-radius: 8px;
+  background: #fff;
+  color: #485368;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.quotation-decline-actions button:last-child {
+  border-color: #b42318;
+  background: #b42318;
+  color: #fff;
+}
+
+.quotation-decline-actions button:disabled,
+.quotation-decline-trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.quotation-decline-reason {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff6ed;
+  color: #9a3412;
+  font-size: 0.9rem;
 }
 
 .quotation-counteroffer-controls button:disabled,

@@ -147,6 +147,13 @@
   color: var(--accent-primary);
 }
 
+.provider-quotation-status.status-counter_declined,
+.provider-quotation-status.status-terms_updated {
+  border-color: rgba(217, 119, 6, 0.2);
+  background: rgba(217, 119, 6, 0.08);
+  color: #92400e;
+}
+
 .provider-quotation-status.status-cancelled {
   border-color: #fecaca;
   background: #fff1f2;
