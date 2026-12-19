@@ -9,11 +9,14 @@ const createLimiter = (windowMs, limit, message) =>
     message: { success: false, message },
   });
 
-export const loginLimiter = createLimiter(
-  15 * 60 * 1000,
-  8,
-  "Too many login attempts. Please try again later."
-);
+export const createLoginLimiter = () =>
+  createLimiter(
+    15 * 60 * 1000,
+    8,
+    "Too many login attempts. Please try again later."
+  );
+
+export const loginLimiter = createLoginLimiter();
 
 export const registrationLimiter = createLimiter(
   60 * 60 * 1000,
