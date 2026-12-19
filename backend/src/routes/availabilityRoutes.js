@@ -2,6 +2,7 @@
 import express from "express";
 
 import {
+  getAvailabilityStatus,
   getMyAvailability,
   updateMyAvailability,
 } from "../controllers/availabilityController.js";
@@ -14,6 +15,8 @@ import {
 const router = express.Router();
 
 router.use(protect, authorizeRoles("provider"));
+
+router.get("/status", getAvailabilityStatus);
 
 router.get("/me", getMyAvailability);
 
