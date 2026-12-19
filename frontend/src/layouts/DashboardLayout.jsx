@@ -501,7 +501,7 @@ function DashboardLayout() {
   );
 
   useEffect(() => {
-    if (!["provider", "customer"].includes(user.role)) return undefined;
+    if (!["provider", "customer", "admin"].includes(user.role)) return undefined;
 
     let active = true;
     const refresh = () => loadSavedNotifications(() => active);
@@ -633,7 +633,7 @@ function DashboardLayout() {
   };
 
   const clearNotifications = async () => {
-    if (["provider", "customer"].includes(user.role)) {
+    if (["provider", "customer", "admin"].includes(user.role)) {
       try {
         await markAllNotificationsRead();
       } catch (error) {

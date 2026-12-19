@@ -97,6 +97,10 @@ const complaintSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    lastAdminReminderAt: {
+      type: Date,
+      default: null,
+    },
     slaCompletedAt: {
       type: Date,
       default: null,

@@ -26,6 +26,7 @@ import {
   SERVICE_AREAS,
 } from "../utils/serviceOptions.js";
 import { removeUploadedFiles } from "../middleware/uploadMiddleware.js";
+import { notifyAllAdmins } from "../utils/adminAlerts.js";
 
 const normalizeList = (value) => {
   let items = value;
@@ -286,6 +287,19 @@ export const register = async (req, res) => {
         },
       }),
     });
+
+    if (userRole === "provider") {
+      try {
+        await notifyAllAdmins({
+          type: "admin-new-provider",
+          title: "New provider waiting for verification",
+          message: `New provider ${createdUser.name} is waiting for verification. Complete within 48 hours.`,
+          targetPath: "/admin/providers",
+        });
+      } catch (error) {
+        console.error("Could not notify admins about a new provider.", error);
+      }
+    }
 
     if (skipVerification) {
       // No verification email is needed, so nothing can fail on Mailtrap.

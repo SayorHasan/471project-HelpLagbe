@@ -6,6 +6,7 @@ import { paginationMetadata, parsePagination } from "../utils/pagination.js";
 import { getComplaintSla, createComplaintSlaDueAt } from "../utils/complaintSla.js";
 import { writeAdminAuditLog } from "../utils/adminAudit.js";
 import { createAdministrativeNotifications } from "../utils/administrativeNotifications.js";
+import { notifyAllAdmins } from "../utils/adminAlerts.js";
 import { emitToUsers } from "../realtime.js";
 
 // Lets the sidebar complaint badge refresh for both people on the case.
@@ -100,6 +101,16 @@ export const createComplaint = async (req, res) => {
     });
 
     emitComplaintChanged(complaint);
+    try {
+      await notifyAllAdmins({
+        type: "admin-new-complaint",
+        title: "New complaint",
+        message: `Complaint "${complaint.subject}" was submitted. Review within 24 hours.`,
+        targetPath: "/admin/complaints",
+      });
+    } catch (error) {
+      console.error("Could not notify admins about a new complaint.", error);
+    }
 
     return res.status(201).json({
       success: true,
