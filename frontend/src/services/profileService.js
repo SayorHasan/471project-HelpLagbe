@@ -34,6 +34,11 @@ export const uploadProfilePhoto = async (imageFile) => {
   return response.data;
 };
 
+export const removeProfilePhoto = async () => {
+  const response = await api.delete("/profile/me/photo");
+  return response.data;
+};
+
 export const addPortfolioImage = async (imageFile, caption) => {
   const formData = new FormData();
   formData.append("image", imageFile);

@@ -1,0 +1,21 @@
+.user-avatar-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+/* Small round avatar shown beside "Dashboard" in the public navbar. */
+.nav-user-avatar {
+  display: inline-grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #159a91;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
