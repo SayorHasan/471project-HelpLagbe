@@ -6,9 +6,37 @@ const paymentTitles = {
   "cash-rejected": { customer: "Cash not received — please choose a payment method", provider: "Cash marked as not received" },
 };
 
+const adminNotificationActions = {
+  "admin-new-complaint": {
+    path: "/admin/complaints",
+    actionLabel: "Review complaint",
+  },
+  "admin-complaint-reminder": {
+    path: "/admin/complaints",
+    actionLabel: "Review complaint",
+  },
+  "admin-new-provider": {
+    path: "/admin/providers",
+    actionLabel: "Review provider",
+  },
+  "admin-verification-reminder": {
+    path: "/admin/providers",
+    actionLabel: "Review provider",
+  },
+};
+
 const isObjectId = (id) => typeof id === "string" && /^[a-f0-9]{24}$/i.test(id);
 
 export function getNotificationAction(event, payload, role) {
+  if (role === "admin" && event === "notification:new") {
+    const action = adminNotificationActions[payload?.type];
+    if (!action) return null;
+    return {
+      title: payload.title,
+      ...action,
+      popup: true,
+    };
+  }
   if (!["customer", "provider"].includes(role)) return null;
   const paymentTitle = Object.hasOwn(paymentTitles, payload?.paymentAction)
     ? paymentTitles[payload.paymentAction][role] : null;

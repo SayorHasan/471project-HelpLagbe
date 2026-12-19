@@ -5,6 +5,10 @@ import mongoose from "mongoose";
 import app from "./src/app.js";
 import { closeRealtime, initializeRealtime } from "./src/realtime.js";
 import { isEmailVerificationSkipped } from "./src/utils/emailVerificationPolicy.js";
+import {
+  startAdminReminders,
+  stopAdminReminders,
+} from "./src/utils/adminReminders.js";
 
 const PORT = Number(process.env.PORT) || 3000;
 const log = (type, details = {}) =>
@@ -30,6 +34,7 @@ const closeHttpServer = () =>
 const shutdown = async (signal) => {
   if (shuttingDown) return;
   shuttingDown = true;
+  stopAdminReminders();
   log("server.shutdown.started", { signal });
 
   let failed = false;
@@ -92,6 +97,7 @@ const startServer = async () => {
       });
     });
     log("server.started", { port: httpServer.address().port });
+    startAdminReminders();
   } catch (error) {
     process.exitCode = 1;
     console.error(JSON.stringify({

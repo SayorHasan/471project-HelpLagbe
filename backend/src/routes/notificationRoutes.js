@@ -11,7 +11,7 @@ import {
 
 const router = express.Router();
 
-router.use(protect, authorizeRoles("provider", "customer"));
+router.use(protect, authorizeRoles("provider", "customer", "admin"));
 
 router.get("/", getNotifications);
 router.patch("/read-all", markAllNotificationsRead);

@@ -119,6 +119,10 @@ const userSchema = new mongoose.Schema(
       enum: ["not-applicable", "pending", "approved", "rejected"],
       default: "not-applicable",
     },
+    lastAdminReminderAt: {
+      type: Date,
+      default: null,
+    },
 
     verificationDocument: {
       type: new mongoose.Schema(
