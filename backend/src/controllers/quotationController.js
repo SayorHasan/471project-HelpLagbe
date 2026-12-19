@@ -27,6 +27,8 @@ import {
 import { writeActiveRequestWithQuotationLock } from "../utils/requestWriteLock.js";
 import { sendEmailToUsersSafely } from "../utils/emailNotifications.js";
 import { buildEmailHtml } from "../utils/emailTemplates.js";
+import { buildCounterOfferAlert } from "../utils/counterOfferAlerts.js";
+import { getClientOrigin } from "../utils/clientOrigin.js";
 
 // Provider submits a quotation for an open service request
 export const createQuotation = async (req, res) => {
@@ -337,7 +339,7 @@ export const createCounterOffer = async (req, res) => {
   let customerId;
   let providerId;
   let updatedQuotation;
-  let revisionNotifications = [];
+  let offerNotifications = [];
   let isRevision = false;
 
   try {
@@ -441,7 +443,7 @@ export const createCounterOffer = async (req, res) => {
           `/customer/requests/${serviceRequest._id}/quotations`;
         const providerPath =
           `/provider/quotations?requestId=${serviceRequest._id}&quotationId=${quotation._id}`;
-        revisionNotifications = await createNotifications({
+        offerNotifications = await createNotifications({
           entries: [
             {
               recipientId: serviceRequest.customer,
@@ -507,6 +509,32 @@ export const createCounterOffer = async (req, res) => {
         quotation.offers = offers;
         quotation.price = price;
         await quotation.save({ session });
+
+        // In-app alert for the other participant (same content as the email).
+        const alert = buildCounterOfferAlert({
+          senderRole: req.user.role,
+          senderName: req.user.name,
+          price,
+          requestId: serviceRequest._id,
+          quotationId: quotation._id,
+          customerId: serviceRequest.customer,
+          providerId: quotation.provider,
+        });
+        offerNotifications = await createNotifications({
+          entries: [
+            {
+              recipientId: alert.recipientId,
+              quotationId: quotation._id,
+              targetPath: alert.targetPath,
+            },
+          ],
+          type: "quotation-counteroffer",
+          title: alert.title,
+          message: alert.message,
+          requestId: serviceRequest._id,
+          session,
+          emit: false,
+        });
       }
       requestId = serviceRequest._id;
       customerId = serviceRequest.customer;
@@ -527,34 +555,42 @@ export const createCounterOffer = async (req, res) => {
       }
     );
 
-    if (revisionNotifications.length) {
-      emitProviderNotifications(revisionNotifications);
+    if (offerNotifications.length) {
+      emitProviderNotifications(offerNotifications);
     }
 
-    if (!isRevision) {
-      const counterOfferText =
-        `The customer submitted a reverse bid of BDT ${updatedQuotation.price}.`;
-      await sendEmailToUsersSafely({
-        userIds: [providerId],
-        subject: "New reverse bid received on HelpLagbe",
-        text: `${counterOfferText} Open HelpLagbe to respond.`,
-        html: buildEmailHtml({
-          heading: "New reverse bid received",
-          message: counterOfferText,
-          details: [
-            {
-              label: "Proposed price",
-              value: `BDT ${updatedQuotation.price}`,
-            },
-          ],
-        }),
-        event: "quotation.counteroffer",
-        referenceIds: {
-          requestId: requestId.toString(),
-          quotationId: updatedQuotation._id.toString(),
-        },
-      });
+    // Email the OTHER participant: the customer when the provider countered,
+    // the provider when the customer countered.
+    let clientOrigin = "";
+    try {
+      clientOrigin = getClientOrigin() || "";
+    } catch {
+      clientOrigin = "";
     }
+    const alert = buildCounterOfferAlert({
+      senderRole: req.user.role,
+      senderName: req.user.name,
+      price: updatedQuotation.price,
+      isRevision,
+      requestId,
+      quotationId: updatedQuotation._id,
+      customerId,
+      providerId,
+      clientOrigin,
+    });
+    await sendEmailToUsersSafely({
+      userIds: [alert.recipientId],
+      subject: alert.email.subject,
+      text: `${alert.message}${
+        alert.email.actionUrl ? ` Open it here: ${alert.email.actionUrl}` : " Open HelpLagbe to respond."
+      }`,
+      html: buildEmailHtml(alert.email),
+      event: "quotation.counteroffer",
+      referenceIds: {
+        requestId: requestId.toString(),
+        quotationId: updatedQuotation._id.toString(),
+      },
+    });
 
     return res.status(200).json({
       success: true,
