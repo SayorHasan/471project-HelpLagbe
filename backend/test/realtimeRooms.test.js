@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   getRealtimeRooms,
+  publishToRooms,
   publishToUsers,
 } from "../src/utils/realtimeRooms.js";
 
@@ -62,6 +63,37 @@ test("private notifications reach both participants without duplicate emits", ()
     { room: "user:customer-1", event: "quotation:updated", payload },
     { room: "user:provider-1", event: "quotation:updated", payload },
   ]);
+});
+
+test("message events target the user and booking rooms as one deduplicated broadcast", () => {
+  const emitted = [];
+  const socketServer = {
+    to: (room) => {
+      const rooms = [room];
+      const operator = {
+        to: (nextRoom) => {
+          rooms.push(nextRoom);
+          return operator;
+        },
+        emit: (event, payload) => emitted.push({ rooms: [...rooms], event, payload }),
+      };
+      return operator;
+    },
+  };
+  const payload = { _id: "message-1" };
+
+  publishToRooms(
+    socketServer,
+    ["user:customer-1", "booking:booking-1", "booking:booking-1"],
+    "new_message",
+    payload
+  );
+
+  assert.deepEqual(emitted, [{
+    rooms: ["user:customer-1", "booking:booking-1"],
+    event: "new_message",
+    payload,
+  }]);
 });
 
 test("socket users cannot join a client-selected room", () => {

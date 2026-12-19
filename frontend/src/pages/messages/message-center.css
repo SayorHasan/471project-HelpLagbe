@@ -50,7 +50,7 @@
 .message-conversation-card {
   display: grid;
   min-width: 0;
-  grid-template-columns: 44px minmax(0, 1fr) 22px;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
   padding: 18px;
@@ -133,6 +133,72 @@
 
 .message-conversation-meta > span {
   gap: 6px;
+}
+
+.message-conversation-preview {
+  display: flex;
+  min-width: 0;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.message-conversation-preview strong,
+.message-conversation-preview > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.message-conversation-preview strong {
+  flex: 0 0 auto;
+  max-width: 42%;
+  font-weight: 600;
+}
+
+.message-conversation-trailing {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.message-unread-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--accent-primary);
+}
+
+.message-unread-count {
+  display: grid;
+  min-width: 21px;
+  height: 21px;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent-primary);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.message-conversation-card.has-unread .message-conversation-meta > span:first-child {
+  color: var(--ink-primary);
+  font-weight: 700;
+}
+
+.message-conversation-card.has-unread .message-conversation-preview {
+  color: var(--ink-primary);
+  font-weight: 700;
+}
+
+.message-conversation-card.has-unread .message-conversation-preview strong {
+  font-weight: 800;
 }
 
 .message-conversation-meta svg,

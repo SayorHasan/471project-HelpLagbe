@@ -3,7 +3,7 @@ import path from "node:path";
 import Booking from "../models/Booking.js";
 import Message from "../models/Message.js";
 import { removeUploadedFiles } from "../middleware/uploadMiddleware.js";
-import { emitToBookingRoom } from "../realtime.js";
+import { emitToBookingRoom, emitToRooms } from "../realtime.js";
 import {
   paginationMetadata,
   parsePagination,
@@ -19,6 +19,26 @@ const workspaceMimeTypes = {
   ".jpg": "image/jpeg",
   ".png": "image/png",
   ".webp": "image/webp",
+};
+
+const emitWorkspaceMessage = (booking, senderId, message) => {
+  const sender = String(senderId);
+  const recipientId =
+    booking.customer?._id.toString() === sender
+      ? booking.provider?._id
+      : booking.customer?._id;
+  const payload = message.toObject();
+
+  emitToRooms(
+    [
+      `user:${recipientId}`,
+      `user:${sender}`,
+      `booking:${booking._id}`,
+    ],
+    "new_message",
+    payload
+  );
+  emitToBookingRoom(booking._id, "workspace:message", payload);
 };
 
 // Shared check: booking exists, user is its customer or provider, and it is active
@@ -120,6 +140,145 @@ export const getMessages = async (req, res) => {
   }
 };
 
+// GET /api/messages/unread-count
+export const getUnreadMessageCount = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const bookings = await Booking.find({
+      status: { $in: OPEN_STATUSES },
+      $or: [{ customer: userId }, { provider: userId }],
+    })
+      .select("_id")
+      .lean();
+    const bookingIds = bookings.map((booking) => booking._id);
+
+    const messageGroups = await Message.aggregate([
+      { $match: { booking: { $in: bookingIds } } },
+      { $sort: { booking: 1, createdAt: -1, _id: -1 } },
+      {
+        $group: {
+          _id: "$booking",
+          latestMessage: { $first: "$$ROOT" },
+          unreadCount: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $ne: ["$sender", userId] },
+                    {
+                      $not: [
+                        {
+                          $in: [
+                            userId,
+                            { $ifNull: ["$readBy", []] },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ]);
+
+    const populatedLatestMessages = await Message.populate(
+      messageGroups.map((group) => group.latestMessage),
+      { path: "sender", select: "name role" }
+    );
+    const messagesByBooking = new Map(
+      messageGroups.map((group, index) => [
+        String(group._id),
+        {
+          unreadCount: group.unreadCount,
+          latestMessage: populatedLatestMessages[index],
+        },
+      ])
+    );
+    const conversations = bookings.map(({ _id }) => {
+      const conversation = messagesByBooking.get(String(_id));
+      return {
+        bookingId: String(_id),
+        unreadCount: conversation?.unreadCount || 0,
+        latestMessage: conversation?.latestMessage || null,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      totalUnread: conversations.reduce(
+        (total, conversation) => total + conversation.unreadCount,
+        0
+      ),
+      conversations,
+    });
+  } catch (error) {
+    console.error("Get unread message count error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve unread message counts.",
+    });
+  }
+};
+
+// PATCH /api/messages/:bookingId/read
+export const markMessagesRead = async (req, res) => {
+  try {
+    const booking = req.workspaceBooking;
+    const userId = req.user._id;
+    const filter = {
+      booking: booking._id,
+      sender: { $ne: userId },
+      readBy: { $ne: userId },
+    };
+    const unreadMessages = await Message.find(filter)
+      .select("_id sender")
+      .lean();
+    if (!unreadMessages.length) {
+      return res.status(200).json({ success: true, readCount: 0 });
+    }
+
+    const readAt = new Date();
+    const result = await Message.updateMany(filter, {
+      $addToSet: { readBy: userId },
+    });
+    const readCount = result.modifiedCount || 0;
+    if (readCount) {
+      const senderIds = unreadMessages.map((message) =>
+        message.sender.toString()
+      );
+      emitToRooms(
+        [
+          `user:${userId}`,
+          ...senderIds.map((senderId) => `user:${senderId}`),
+          `booking:${booking._id}`,
+        ],
+        "messages_read",
+        {
+          bookingId: String(booking._id),
+          readerId: String(userId),
+          messageIds: unreadMessages.map((message) =>
+            String(message._id)
+          ),
+          readAt,
+        }
+      );
+    }
+
+    return res.status(200).json({ success: true, readCount, readAt });
+  } catch (error) {
+    console.error("Mark messages as read error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to mark messages as read.",
+    });
+  }
+};
+
 // POST /api/workspaces/:bookingId/messages   body: { text }
 export const sendMessage = async (req, res) => {
   try {
@@ -135,9 +294,14 @@ export const sendMessage = async (req, res) => {
       return res.status(400).json({ success: false, message: "Message cannot be empty." });
     }
 
-    const message = await Message.create({ booking: booking._id, sender: req.user._id, text });
+    const message = await Message.create({
+      booking: booking._id,
+      sender: req.user._id,
+      text,
+      readBy: [req.user._id],
+    });
     await message.populate("sender", "name role");
-    emitToBookingRoom(booking._id, "workspace:message", message.toObject());
+    emitWorkspaceMessage(booking, req.user._id, message);
 
     return res.status(201).json({ success: true, message });
   } catch (error) {
@@ -165,12 +329,13 @@ export const shareImage = async (req, res) => {
       booking: booking._id,
       sender: req.user._id,
       text: (req.body.caption || "").trim(),
+      readBy: [req.user._id],
       imageUrl:
         `/api/workspaces/bookings/${booking._id}/files/${req.file.filename}`,
     });
     messageSaved = true;
     await message.populate("sender", "name role");
-    emitToBookingRoom(booking._id, "workspace:message", message.toObject());
+    emitWorkspaceMessage(booking, req.user._id, message);
 
     return res.status(201).json({ success: true, message });
   } catch (error) {

@@ -31,6 +31,21 @@ export const publishToUsers = (socketServer, userIds, event, payload) => {
   }
 };
 
+export const publishToRooms = (socketServer, rooms, event, payload) => {
+  const uniqueRooms = [
+    ...new Set(
+      rooms.filter((room) => typeof room === "string" && room.trim())
+    ),
+  ];
+  if (!uniqueRooms.length) return;
+
+  let destination = socketServer.to(uniqueRooms[0]);
+  for (const room of uniqueRooms.slice(1)) {
+    destination = destination.to(room);
+  }
+  destination.emit(event, payload);
+};
+
 export const publishToApprovedProviders = (socketServer, event, payload) => {
   socketServer.to("providers:approved").emit(event, payload);
 };
