@@ -1,3 +1,4 @@
+import { validateSearchFilters } from "../utils/searchFilterValidation.js";
 import mongoose from "mongoose";
 import Availability from "../models/Availability.js";
 import Booking from "../models/Booking.js";
@@ -146,6 +147,11 @@ export const searchProfessionals = async (req, res) => {
       });
     }
 
+    const filterError = validateSearchFilters({ category, area });
+    if (filterError) {
+      return res.status(400).json({ success: false, message: filterError });
+    }
+
     // Only show verified, active providers
     const filter = {
       role: "provider",
@@ -153,7 +159,7 @@ export const searchProfessionals = async (req, res) => {
       isActive: true,
     };
 
-    if (category) filter.serviceCategories = category;
+    if (category?.trim()) filter.serviceCategories = category.trim();
     if (area) filter.serviceAreas = buildAreaMatchCondition(area);
 
     if (minExperience !== undefined && minExperience !== "") {

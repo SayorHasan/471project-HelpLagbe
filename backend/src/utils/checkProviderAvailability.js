@@ -4,6 +4,9 @@ import { DateTime } from "luxon";
 export const BOOKING_SCHEDULE_POLICY =
   "Bookings must start and finish within the provider's working hours on the same calendar day.";
 
+export const NO_SCHEDULE_MESSAGE =
+  "This professional has not set their working hours yet, so they cannot be hired right now.";
+
 const makeResult = (available, message, workingWindow = null) => ({
   available,
   message,
@@ -21,10 +24,7 @@ const checkProviderAvailability = (
   endTime
 ) => {
   if (!availability) {
-    return makeResult(
-      false,
-      "Provider availability schedule was not found."
-    );
+    return makeResult(false, NO_SCHEDULE_MESSAGE);
   }
 
   const timezone = availability.timezone || "Asia/Dhaka";

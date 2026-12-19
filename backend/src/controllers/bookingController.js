@@ -13,7 +13,9 @@ import { canProviderAccessRequest } from "../utils/directRequests.js";
 import { emitRequestToProviders } from "../utils/requestRealtime.js";
 import { buildPaymentUpdate, paymentDueAction } from "../utils/paymentNotifications.js";
 
-import checkProviderAvailability from "../utils/checkProviderAvailability.js";
+import checkProviderAvailability, {
+  NO_SCHEDULE_MESSAGE,
+} from "../utils/checkProviderAvailability.js";
 import {
   canRespondToQuotation,
   getLatestQuotationOffer,
@@ -24,9 +26,11 @@ import {
   resolveEarlyStartRequest,
 } from "../utils/earlyStart.js";
 import {
+  buildCancellationNotification,
   canCancelBooking,
   getCancellationReasonError,
 } from "../utils/bookingCancellation.js";
+import { createAdministrativeNotifications } from "../utils/administrativeNotifications.js";
 import {
   emitToUsers,
 } from "../realtime.js";
@@ -312,9 +316,7 @@ export const acceptQuotation = async (req, res) => {
       // Concurrent booking transactions for this provider
       // will conflict and be retried by MongoDB.
       if (!availability) {
-        const error = new Error(
-          "Provider availability schedule was not found."
-        );
+        const error = new Error(NO_SCHEDULE_MESSAGE);
         error.statusCode = 409;
         throw error;
       }
@@ -1025,6 +1027,22 @@ export const updateBookingStatus = async (req, res) => {
         ...(paymentAction ? buildPaymentUpdate(updatedBooking, paymentAction) : {}),
       }
     );
+
+    // Tell the other person about the cancellation. The booking is already
+    // cancelled at this point, so a notification problem must not fail the request.
+    if (status === "cancelled") {
+      try {
+        await createAdministrativeNotifications([
+          buildCancellationNotification({
+            booking: updatedBooking,
+            cancelledByRole: req.user.role,
+            cancelledByName: req.user.name,
+          }),
+        ]);
+      } catch (notificationError) {
+        console.error("Booking cancellation notification failed:", notificationError);
+      }
+    }
 
     if (req.user.role === "provider") {
       const progressEmailAlert = getProviderProgressEmailAlert({

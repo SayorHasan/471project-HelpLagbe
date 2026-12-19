@@ -1,3 +1,4 @@
+import { getMessageLengthError } from "../utils/messageValidation.js";
 import mongoose from "mongoose";
 import path from "node:path";
 import Booking from "../models/Booking.js";
@@ -140,80 +141,92 @@ export const getMessages = async (req, res) => {
   }
 };
 
-// GET /api/messages/unread-count
-export const getUnreadMessageCount = async (req, res) => {
-  try {
-    const userId = req.user._id;
-    const bookings = await Booking.find({
-      status: { $in: OPEN_STATUSES },
-      $or: [{ customer: userId }, { provider: userId }],
-    })
-      .select("_id")
-      .lean();
-    const bookingIds = bookings.map((booking) => booking._id);
+// Shared by GET /api/messages/unread-count and the sidebar counts endpoint,
+// so both always agree on what "unread" means.
+export const getUnreadConversationSummary = async (userId) => {
+  const bookings = await Booking.find({
+    status: { $in: OPEN_STATUSES },
+    $or: [{ customer: userId }, { provider: userId }],
+  })
+    .select("_id")
+    .lean();
+  const bookingIds = bookings.map((booking) => booking._id);
 
-    const messageGroups = await Message.aggregate([
-      { $match: { booking: { $in: bookingIds } } },
-      { $sort: { booking: 1, createdAt: -1, _id: -1 } },
-      {
-        $group: {
-          _id: "$booking",
-          latestMessage: { $first: "$$ROOT" },
-          unreadCount: {
-            $sum: {
-              $cond: [
-                {
-                  $and: [
-                    { $ne: ["$sender", userId] },
-                    {
-                      $not: [
-                        {
-                          $in: [
-                            userId,
-                            { $ifNull: ["$readBy", []] },
-                          ],
-                        },
-                      ],
-                    },
-                  ],
-                },
-                1,
-                0,
-              ],
-            },
+  const messageGroups = await Message.aggregate([
+    { $match: { booking: { $in: bookingIds } } },
+    { $sort: { booking: 1, createdAt: -1, _id: -1 } },
+    {
+      $group: {
+        _id: "$booking",
+        latestMessage: { $first: "$$ROOT" },
+        unreadCount: {
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $ne: ["$sender", userId] },
+                  {
+                    $not: [
+                      {
+                        $in: [
+                          userId,
+                          { $ifNull: ["$readBy", []] },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+              1,
+              0,
+            ],
           },
         },
       },
-    ]);
+    },
+  ]);
 
-    const populatedLatestMessages = await Message.populate(
-      messageGroups.map((group) => group.latestMessage),
-      { path: "sender", select: "name role" }
+  const populatedLatestMessages = await Message.populate(
+    messageGroups.map((group) => group.latestMessage),
+    { path: "sender", select: "name role" }
+  );
+  const messagesByBooking = new Map(
+    messageGroups.map((group, index) => [
+      String(group._id),
+      {
+        unreadCount: group.unreadCount,
+        latestMessage: populatedLatestMessages[index],
+      },
+    ])
+  );
+  const conversations = bookings.map(({ _id }) => {
+    const conversation = messagesByBooking.get(String(_id));
+    return {
+      bookingId: String(_id),
+      unreadCount: conversation?.unreadCount || 0,
+      latestMessage: conversation?.latestMessage || null,
+    };
+  });
+
+  return {
+    totalUnread: conversations.reduce(
+      (total, conversation) => total + conversation.unreadCount,
+      0
+    ),
+    conversations,
+  };
+};
+
+// GET /api/messages/unread-count
+export const getUnreadMessageCount = async (req, res) => {
+  try {
+    const { totalUnread, conversations } = await getUnreadConversationSummary(
+      req.user._id
     );
-    const messagesByBooking = new Map(
-      messageGroups.map((group, index) => [
-        String(group._id),
-        {
-          unreadCount: group.unreadCount,
-          latestMessage: populatedLatestMessages[index],
-        },
-      ])
-    );
-    const conversations = bookings.map(({ _id }) => {
-      const conversation = messagesByBooking.get(String(_id));
-      return {
-        bookingId: String(_id),
-        unreadCount: conversation?.unreadCount || 0,
-        latestMessage: conversation?.latestMessage || null,
-      };
-    });
 
     return res.status(200).json({
       success: true,
-      totalUnread: conversations.reduce(
-        (total, conversation) => total + conversation.unreadCount,
-        0
-      ),
+      totalUnread,
       conversations,
     });
   } catch (error) {
@@ -294,6 +307,11 @@ export const sendMessage = async (req, res) => {
       return res.status(400).json({ success: false, message: "Message cannot be empty." });
     }
 
+    const lengthError = getMessageLengthError(text);
+    if (lengthError) {
+      return res.status(400).json({ success: false, message: lengthError });
+    }
+
     const message = await Message.create({
       booking: booking._id,
       sender: req.user._id,
@@ -323,6 +341,12 @@ export const shareImage = async (req, res) => {
 
     if (!req.file) {
       return res.status(400).json({ success: false, message: "Please choose an image." });
+    }
+
+    const captionError = getMessageLengthError(req.body.caption);
+    if (captionError) {
+      await removeUploadedFiles([req.file]);
+      return res.status(400).json({ success: false, message: captionError.replace("Message", "Caption") });
     }
 
     const message = await Message.create({

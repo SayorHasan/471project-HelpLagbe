@@ -6,6 +6,20 @@ import { paginationMetadata, parsePagination } from "../utils/pagination.js";
 import { getComplaintSla, createComplaintSlaDueAt } from "../utils/complaintSla.js";
 import { writeAdminAuditLog } from "../utils/adminAudit.js";
 import { createAdministrativeNotifications } from "../utils/administrativeNotifications.js";
+import { emitToUsers } from "../realtime.js";
+
+// Lets the sidebar complaint badge refresh for both people on the case.
+const emitComplaintChanged = (complaint) => {
+  try {
+    emitToUsers(
+      [complaint.complainant, complaint.againstUser].filter(Boolean),
+      "complaint:updated",
+      { complaintId: complaint._id.toString(), status: complaint.status }
+    );
+  } catch (error) {
+    console.error("Complaint realtime update failed.", error.message);
+  }
+};
 
 const CATEGORIES = ["service", "cancellation", "behavior", "other"];
 const STATUSES = ["open", "in-review", "resolved", "rejected"];
@@ -84,6 +98,8 @@ export const createComplaint = async (req, res) => {
         createdAt,
       }],
     });
+
+    emitComplaintChanged(complaint);
 
     return res.status(201).json({
       success: true,
@@ -393,6 +409,8 @@ export const updateComplaintStatus = async (req, res) => {
             : `/${otherRole}/complaints`,
       }))
     );
+
+    emitComplaintChanged(complaint);
 
     return res.status(200).json({
       success: true,

@@ -10,3 +10,8 @@ export const updateMyAvailability = async (availabilityData) => {
   const response = await api.put("/availability/me", availabilityData);
   return response.data;
 };
+
+export const getAvailabilityStatus = async () => {
+  const response = await api.get("/availability/status");
+  return response.data;
+};

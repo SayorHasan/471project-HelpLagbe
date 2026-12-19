@@ -22,6 +22,7 @@ import {
 } from "../utils/providerNotifications.js";
 import { sendEmailToUsersSafely } from "../utils/emailNotifications.js";
 import { buildEmailHtml } from "../utils/emailTemplates.js";
+import { getServiceAreaError } from "../utils/serviceAreaValidation.js";
 import { filterAvailableProviders } from "../utils/providerAvailability.js";
 import { writeActiveRequestWithQuotationLock } from "../utils/requestWriteLock.js";
 
@@ -107,6 +108,8 @@ const validateRequiredFields = (data) => {
   if (!data.coordinates || !isValidCoordinatePair(data.coordinates)) {
     return "Search for the address or choose the exact service location on the map.";
   }
+  const areaError = getServiceAreaError(data.area);
+  if (areaError) return areaError;
 
   const preferredStart = new Date(data.preferredStart);
   if (Number.isNaN(preferredStart.getTime())) {

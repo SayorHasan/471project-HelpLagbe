@@ -414,7 +414,7 @@ function FindRequests() {
           </div>
         ) : (
           <div className="find-requests-list">
-            {requests.map((request, index) => {
+            {requests.map((request) => {
               const isSubmitted =
                 request.alreadyQuoted ||
                 submittedRequests.includes(request._id);
@@ -443,7 +443,7 @@ function FindRequests() {
                         </span>
 
                         <span className="find-request-number">
-                          {request.targetProvider ? "DIRECT REQUEST" : `REQUEST #${index + 1}`}
+                          {request.targetProvider ? "DIRECT REQUEST" : "OPEN REQUEST"}
                         </span>
                       </div>
 
