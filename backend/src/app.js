@@ -27,9 +27,11 @@ import notificationRoutes from "./routes/notificationRoutes.js";
 import messageRoutes from "./routes/messageRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
 import { getClientOrigin } from "./utils/clientOrigin.js";
+import { getTrustedProxyHops } from "./utils/trustProxy.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorMiddleware.js";
 
 const app = express();
+app.set("trust proxy", getTrustedProxyHops());
 
 app.use((req, res, next) => {
   const requestedId = req.get("x-request-id");
