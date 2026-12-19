@@ -1,5 +1,6 @@
 
 import { serializeAuthUser } from "../utils/authUser.js";
+import { isEmailVerificationSkipped } from "../utils/emailVerificationPolicy.js";
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
 import {
@@ -63,11 +64,45 @@ const dispatchVerificationEmail = (user, token) => {
     });
 };
 
+// Signs the user in: repairs a missing token version, issues the access
+// cookie and returns the CSRF token. Used by login and, in demo mode, register.
+const startSession = async (req, res, user) => {
+  if (!Number.isInteger(user.tokenVersion) || user.tokenVersion < 0) {
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { tokenVersion: 0 } }
+    );
+    user.tokenVersion = 0;
+  }
+
+  const token = generateAccessToken(user);
+  const existingCsrfToken = readCookie(
+    req.headers.cookie,
+    CSRF_COOKIE_NAME
+  );
+  const csrfToken = isValidAccountToken(existingCsrfToken)
+    ? existingCsrfToken
+    : createAccountToken();
+  setAuthCookies(res, token, csrfToken);
+
+  return csrfToken;
+};
+
 export const register = async (req, res) => {
   const uploadedFile = req.file;
+  const skipVerification = isEmailVerificationSkipped();
   let createdUser;
 
   try {
+    if (skipVerification && !process.env.JWT_SECRET?.trim()) {
+      return rejectRegistration(
+        res,
+        uploadedFile,
+        503,
+        "Registration is unavailable because JWT_SECRET is not configured."
+      );
+    }
+
     const body = req.body || {};
     const { name, email, password, role, phone } = body;
 
@@ -227,9 +262,12 @@ export const register = async (req, res) => {
       name: name.trim(),
       email: normalizedEmail,
       password: hashedPassword,
-      emailVerified: false,
-      emailVerificationTokenHash: hashAccountToken(verificationToken),
-      emailVerificationExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      // Demo mode creates already-verified accounts and no verification token.
+      emailVerified: skipVerification,
+      ...(!skipVerification && {
+        emailVerificationTokenHash: hashAccountToken(verificationToken),
+        emailVerificationExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      }),
       role: userRole,
       phone: typeof phone === "string" ? phone.trim() : "",
       address: typeof body.address === "string" ? body.address.trim() : "",
@@ -248,6 +286,20 @@ export const register = async (req, res) => {
         },
       }),
     });
+
+    if (skipVerification) {
+      // No verification email is needed, so nothing can fail on Mailtrap.
+      // The new user is signed in straight away, exactly like a login.
+      const csrfToken = await startSession(req, res, createdUser);
+
+      return res.status(201).json({
+        success: true,
+        message: "Account created.",
+        requiresEmailVerification: false,
+        csrfToken,
+        user: serializeAuthUser(createdUser),
+      });
+    }
 
     dispatchVerificationEmail(createdUser, verificationToken);
 
@@ -325,7 +377,7 @@ export const login = async (req, res) => {
       });
     }
 
-    if (user.emailVerified === false) {
+    if (user.emailVerified === false && !isEmailVerificationSkipped()) {
       return res.status(403).json({
         success: false,
         code: "EMAIL_NOT_VERIFIED",
@@ -340,23 +392,7 @@ export const login = async (req, res) => {
       });
     }
 
-    if (!Number.isInteger(user.tokenVersion) || user.tokenVersion < 0) {
-      await User.updateOne(
-        { _id: user._id },
-        { $set: { tokenVersion: 0 } }
-      );
-      user.tokenVersion = 0;
-    }
-
-    const token = generateAccessToken(user);
-    const existingCsrfToken = readCookie(
-      req.headers.cookie,
-      CSRF_COOKIE_NAME
-    );
-    const csrfToken = isValidAccountToken(existingCsrfToken)
-      ? existingCsrfToken
-      : createAccountToken();
-    setAuthCookies(res, token, csrfToken);
+    const csrfToken = await startSession(req, res, user);
 
     return res.status(200).json({
       success: true,
