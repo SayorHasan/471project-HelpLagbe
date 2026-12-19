@@ -24,9 +24,11 @@ import {
   resolveEarlyStartRequest,
 } from "../utils/earlyStart.js";
 import {
+  buildCancellationNotification,
   canCancelBooking,
   getCancellationReasonError,
 } from "../utils/bookingCancellation.js";
+import { createAdministrativeNotifications } from "../utils/administrativeNotifications.js";
 import {
   emitToUsers,
 } from "../realtime.js";
@@ -1025,6 +1027,22 @@ export const updateBookingStatus = async (req, res) => {
         ...(paymentAction ? buildPaymentUpdate(updatedBooking, paymentAction) : {}),
       }
     );
+
+    // Tell the other person about the cancellation. The booking is already
+    // cancelled at this point, so a notification problem must not fail the request.
+    if (status === "cancelled") {
+      try {
+        await createAdministrativeNotifications([
+          buildCancellationNotification({
+            booking: updatedBooking,
+            cancelledByRole: req.user.role,
+            cancelledByName: req.user.name,
+          }),
+        ]);
+      } catch (notificationError) {
+        console.error("Booking cancellation notification failed:", notificationError);
+      }
+    }
 
     if (req.user.role === "provider") {
       const progressEmailAlert = getProviderProgressEmailAlert({

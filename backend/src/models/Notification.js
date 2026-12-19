@@ -13,6 +13,7 @@ const notificationSchema = new mongoose.Schema(
         "new-job-available",
         "request-updated",
         "request-cancelled",
+        "booking-cancelled",
         "quotation-received",
         "quotation-declined",
         "quotation-revised",
