@@ -13,3 +13,9 @@ export const getClientOrigin = () => {
     throw new Error("FRONTEND_URL or CLIENT_URL must be a valid absolute URL.");
   }
 };
+
+// Browsers attach the Origin header to WebSocket requests and pages cannot
+// fake it. Requests without one are same-site or do not come from a web page,
+// and they still have to pass the login check.
+export const isAllowedSocketOrigin = (origin) =>
+  !origin || origin === getClientOrigin();
