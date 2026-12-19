@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -8,11 +8,29 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "../../context/useAuth";
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import {
   getCustomerBookings,
   getProviderBookings,
 } from "../../services/bookingService";
+import { getUnreadMessageCount } from "../../services/messageService";
 import "./message-center.css";
+
+const getBookingId = (message) =>
+  String(message?.booking?._id || message?.bookingId || message?.booking || "");
+const getSenderId = (message) =>
+  String(message?.sender?._id || message?.sender || "");
+const getMessageActivity = (booking) =>
+  new Date(
+    booking.latestMessage?.createdAt ||
+      booking.updatedAt ||
+      booking.startTime ||
+      0
+  ).getTime();
+const sortByLatestActivity = (conversations) =>
+  [...conversations].sort(
+    (first, second) => getMessageActivity(second) - getMessageActivity(first)
+  );
 
 const formatDate = (date) => {
   if (!date) return "Schedule not available";
@@ -28,42 +46,194 @@ const formatDate = (date) => {
 
 function MessageCenter() {
   const { user } = useAuth();
+  const socket = useRealtimeSocket();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const bookingsRef = useRef([]);
+  const pendingMessages = useRef(new Map());
+  const seenMessageIds = useRef(new Set());
+  const conversationRefreshVersion = useRef(0);
   const isProvider = user.role === "provider";
+  const userId = String(user.id || user._id);
 
   useEffect(() => {
     let active = true;
     const fetchBookings = isProvider ? getProviderBookings : getCustomerBookings;
 
-    fetchBookings()
-      .then((data) => {
-        if (active) {
-          setBookings(
-            (data.bookings || []).filter((booking) =>
-              ["confirmed", "in-progress"].includes(booking.status)
-            )
-          );
-          setError("");
+    const refreshConversations = async () => {
+      const version = ++conversationRefreshVersion.current;
+      try {
+        const [data, unreadData] = await Promise.all([
+          fetchBookings(),
+          getUnreadMessageCount(),
+        ]);
+        if (!active || version !== conversationRefreshVersion.current) return;
+
+        const conversationData = new Map(
+          (unreadData.conversations || []).map((conversation) => [
+            String(conversation.bookingId),
+            conversation,
+          ])
+        );
+        let conversations = (data.bookings || [])
+          .filter((booking) =>
+            ["confirmed", "in-progress"].includes(booking.status)
+          )
+          .map((booking) => {
+            const details = conversationData.get(String(booking._id));
+            return {
+              ...booking,
+              latestMessage: details?.latestMessage || null,
+              unreadCount: details?.unreadCount || 0,
+            };
+          });
+
+        for (const booking of conversations) {
+          if (booking.latestMessage?._id) {
+            seenMessageIds.current.add(String(booking.latestMessage._id));
+          }
         }
-      })
-      .catch((requestError) => {
-        if (active) {
+        const unmatchedMessages = new Map();
+        for (const [bookingId, messages] of pendingMessages.current) {
+          const index = conversations.findIndex(
+            (booking) => String(booking._id) === bookingId
+          );
+          if (index < 0) {
+            unmatchedMessages.set(bookingId, messages);
+            continue;
+          }
+          for (const message of messages) {
+            const currentLatest = conversations[index].latestMessage;
+            const latestTime = new Date(currentLatest?.createdAt || 0).getTime();
+            const messageTime = new Date(message.createdAt || 0).getTime();
+            const isNewer =
+              messageTime > latestTime ||
+              (messageTime === latestTime &&
+                String(message._id) > String(currentLatest?._id || ""));
+            if (isNewer) {
+              conversations[index] = {
+                ...conversations[index],
+                latestMessage: message,
+                unreadCount:
+                  conversations[index].unreadCount +
+                  (getSenderId(message) !== userId ? 1 : 0),
+              };
+            }
+            seenMessageIds.current.add(String(message._id));
+          }
+        }
+        pendingMessages.current = unmatchedMessages;
+        conversations = sortByLatestActivity(conversations);
+        bookingsRef.current = conversations;
+        setBookings(conversations);
+        setError("");
+      } catch (requestError) {
+        if (active && version === conversationRefreshVersion.current) {
           setError(
             requestError.response?.data?.message ||
               "Unable to load your active service conversations."
           );
         }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      } finally {
+        if (active && version === conversationRefreshVersion.current) {
+          setLoading(false);
+        }
+      }
+    };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") refreshConversations();
+    };
 
+    refreshConversations();
+    socket?.on("connect", refreshConversations);
+    socket?.io?.on("reconnect", refreshConversations);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshConversations);
     return () => {
       active = false;
+      socket?.off("connect", refreshConversations);
+      socket?.io?.off("reconnect", refreshConversations);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refreshConversations);
     };
-  }, [isProvider]);
+  }, [isProvider, socket, userId]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+
+    const handleNewMessage = (message) => {
+      const messageId = message?._id ? String(message._id) : "";
+      const bookingId = getBookingId(message);
+      if (!messageId || !bookingId || seenMessageIds.current.has(messageId)) {
+        return;
+      }
+      seenMessageIds.current.add(messageId);
+
+      const current = bookingsRef.current;
+      if (!current.some((booking) => String(booking._id) === bookingId)) {
+        const queued = pendingMessages.current.get(bookingId) || [];
+        pendingMessages.current.set(bookingId, [...queued, message]);
+        return;
+      }
+
+      conversationRefreshVersion.current += 1;
+      const isOwnMessage = getSenderId(message) === userId;
+      const updated = sortByLatestActivity(
+        current.map((booking) =>
+          String(booking._id) === bookingId
+            ? {
+                ...booking,
+                latestMessage: message,
+                unreadCount: booking.unreadCount + (isOwnMessage ? 0 : 1),
+              }
+            : booking
+        )
+      );
+      bookingsRef.current = updated;
+      setBookings(updated);
+    };
+
+    const handleMessagesRead = (payload) => {
+      const bookingId = String(payload?.bookingId || "");
+      const readerId = String(payload?.readerId || "");
+      conversationRefreshVersion.current += 1;
+      const readIds = new Set((payload?.messageIds || []).map(String));
+      const updated = bookingsRef.current.map((booking) => {
+        if (String(booking._id) !== bookingId) return booking;
+        const latestMessage = booking.latestMessage;
+        const latestWasRead =
+          latestMessage?._id && readIds.has(String(latestMessage._id));
+        return {
+          ...booking,
+          unreadCount: readerId === userId ? 0 : booking.unreadCount,
+          latestMessage:
+            latestWasRead && readerId !== userId
+              ? {
+                  ...latestMessage,
+                  readBy: [
+                    ...new Set([
+                      ...(latestMessage.readBy || []).map((id) =>
+                        String(id?._id || id)
+                      ),
+                      readerId,
+                    ]),
+                  ],
+                }
+              : latestMessage,
+        };
+      });
+      bookingsRef.current = updated;
+      setBookings(updated);
+    };
+
+    socket.on("new_message", handleNewMessage);
+    socket.on("messages_read", handleMessagesRead);
+    return () => {
+      socket.off("new_message", handleNewMessage);
+      socket.off("messages_read", handleMessagesRead);
+    };
+  }, [socket, userId]);
 
   const emptyAction = isProvider
     ? { to: "/provider/requests", label: "Find service requests" }
@@ -125,10 +295,17 @@ function MessageCenter() {
               "Service conversation";
             const status =
               booking.status === "in-progress" ? "In progress" : "Upcoming";
+            const unreadCount = booking.unreadCount || 0;
+            const latestMessage = booking.latestMessage;
+            const latestPreview = latestMessage?.text
+              ? latestMessage.text
+              : latestMessage?.imageUrl
+                ? "Shared a photo"
+                : "No messages yet";
 
             return (
               <Link
-                className="message-conversation-card"
+                className={`message-conversation-card ${unreadCount ? "has-unread" : ""}`}
                 key={booking._id}
                 to={`/workspace/${booking._id}`}
               >
@@ -146,12 +323,31 @@ function MessageCenter() {
                     <span><UserRound size={14} />{otherPerson?.name || "Service participant"}</span>
                     <span><CalendarDays size={14} />{formatDate(booking.startTime)}</span>
                   </span>
+                  <span className="message-conversation-preview">
+                    <strong>
+                      {latestMessage?.sender?.name || otherPerson?.name || "Conversation"}
+                    </strong>
+                    <span>{latestPreview}</span>
+                  </span>
                 </span>
-                <ArrowUpRight
-                  className="message-conversation-arrow"
-                  size={19}
-                  aria-hidden="true"
-                />
+                <span className="message-conversation-trailing">
+                  {unreadCount > 0 && (
+                    <>
+                      <span className="message-unread-dot" aria-hidden="true" />
+                      <span
+                        className="message-unread-count"
+                        aria-label={`${unreadCount} unread messages`}
+                      >
+                        {unreadCount > 99 ? "99+" : unreadCount}
+                      </span>
+                    </>
+                  )}
+                  <ArrowUpRight
+                    className="message-conversation-arrow"
+                    size={19}
+                    aria-hidden="true"
+                  />
+                </span>
               </Link>
             );
           })}

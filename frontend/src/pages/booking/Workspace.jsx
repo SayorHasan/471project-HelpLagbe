@@ -8,6 +8,7 @@ import {
   sendMessage,
   shareImage,
 } from "../../services/workspaceService";
+import { markMessagesRead } from "../../services/messageService";
 import api from "../../services/api";
 import { useAuth } from "../../context/useAuth";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
@@ -74,6 +75,7 @@ function WorkspaceImage({ bookingId, imageUrl }) {
 export default function Workspace({ embedded = false }) {
   const { bookingId } = useParams();
   const { user } = useAuth();
+  const currentUserId = String(user.id || user._id || "");
   const socket = useRealtimeSocket();
   const [booking, setBooking] = useState(null);
   const [myId, setMyId] = useState(null);
@@ -85,15 +87,28 @@ export default function Workspace({ embedded = false }) {
   const [nextOlderPage, setNextOlderPage] = useState(2);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const chatEnd = useRef(null);
+  const chatContainer = useRef(null);
   const messagesRef = useRef([]);
   const lastScrolledMessageId = useRef(null);
   const historyVersion = useRef(0);
+  const shouldAutoScroll = useRef(true);
+  const [newMessageCount, setNewMessageCount] = useState(0);
 
   const updateMessages = useCallback((incoming) => {
     const updated = mergeMessages(messagesRef.current, incoming);
     messagesRef.current = updated;
     setMessages(updated);
   }, []);
+
+  const markThreadRead = useCallback(async () => {
+    try {
+      await markMessagesRead(bookingId);
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Could not mark messages as read."
+      );
+    }
+  }, [bookingId]);
 
   useEffect(() => {
     let active = true;
@@ -121,6 +136,9 @@ export default function Workspace({ embedded = false }) {
         const data = await fetchMessages(bookingId);
         if (active) {
           updateMessages(data.items || []);
+          if (document.visibilityState === "visible") {
+            await markThreadRead();
+          }
           if (currentVersion === historyVersion.current) {
             setTotalPages(data.totalPages || 0);
             setNextOlderPage(2);
@@ -133,10 +151,18 @@ export default function Workspace({ embedded = false }) {
       }
     };
 
+    const markWhenVisible = () => {
+      if (document.visibilityState === "visible") markThreadRead();
+    };
+    document.addEventListener("visibilitychange", markWhenVisible);
+    window.addEventListener("focus", markWhenVisible);
+
     if (!socket) {
       loadInitialMessages();
       return () => {
         active = false;
+        document.removeEventListener("visibilitychange", markWhenVisible);
+        window.removeEventListener("focus", markWhenVisible);
       };
     }
 
@@ -166,6 +192,9 @@ export default function Workspace({ embedded = false }) {
         if (active && currentVersion === historyVersion.current) {
           setTotalPages(totalPages);
           setNextOlderPage(page);
+          if (document.visibilityState === "visible") {
+            await markThreadRead();
+          }
         }
       } catch (err) {
         if (active) {
@@ -191,27 +220,80 @@ export default function Workspace({ embedded = false }) {
       });
     };
     const handleMessage = (message) => {
-      if (message?._id) updateMessages([message]);
+      if (!message?._id) return;
+      const alreadyPresent = messagesRef.current.some(
+        (current) => String(current._id) === String(message._id)
+      );
+      updateMessages([message]);
+
+      const senderId = String(message.sender?._id || message.sender || "");
+      if (!alreadyPresent && senderId !== currentUserId) {
+        if (!shouldAutoScroll.current) {
+          setNewMessageCount((count) => count + 1);
+        }
+        if (document.visibilityState === "visible") markThreadRead();
+      }
+    };
+    const handleMessagesRead = (payload) => {
+      if (String(payload?.bookingId || "") !== String(bookingId)) return;
+      const readIds = new Set((payload.messageIds || []).map(String));
+      const updated = messagesRef.current.map((message) =>
+        readIds.has(String(message._id))
+          ? {
+              ...message,
+              readBy: [
+                ...new Set([
+                  ...(message.readBy || []).map((id) =>
+                    String(id?._id || id)
+                  ),
+                  String(payload.readerId || ""),
+                ]),
+              ],
+            }
+          : message
+      );
+      updateMessages(updated);
     };
 
     socket.on("connect", handleConnect);
-    socket.on("workspace:message", handleMessage);
+    socket.on("new_message", handleMessage);
+    socket.on("messages_read", handleMessagesRead);
     if (socket.connected) handleConnect();
 
     return () => {
       active = false;
       socket.off("connect", handleConnect);
-      socket.off("workspace:message", handleMessage);
+      socket.off("new_message", handleMessage);
+      socket.off("messages_read", handleMessagesRead);
+      document.removeEventListener("visibilitychange", markWhenVisible);
+      window.removeEventListener("focus", markWhenVisible);
       if (socket.connected) socket.emit("workspace:leave", bookingId);
     };
-  }, [bookingId, socket, updateMessages]);
+  }, [bookingId, currentUserId, markThreadRead, socket, updateMessages]);
 
   useEffect(() => {
     const newestMessageId = messages[messages.length - 1]?._id ?? null;
     if (newestMessageId === lastScrolledMessageId.current) return;
     lastScrolledMessageId.current = newestMessageId;
-    chatEnd.current?.scrollIntoView({ behavior: "smooth" });
+    if (shouldAutoScroll.current) {
+      chatEnd.current?.scrollIntoView({ behavior: "smooth" });
+      setNewMessageCount(0);
+    }
   }, [messages]);
+
+  const handleChatScroll = () => {
+    const container = chatContainer.current;
+    if (!container) return;
+    shouldAutoScroll.current =
+      container.scrollHeight - container.scrollTop - container.clientHeight < 80;
+    if (shouldAutoScroll.current) setNewMessageCount(0);
+  };
+
+  const jumpToLatest = () => {
+    shouldAutoScroll.current = true;
+    setNewMessageCount(0);
+    chatEnd.current?.scrollIntoView({ behavior: "smooth" });
+  };
 
   const handleLoadOlder = async () => {
     if (loadingOlder || nextOlderPage > totalPages) return;
@@ -242,7 +324,10 @@ export default function Workspace({ embedded = false }) {
       } else {
         return;
       }
-      if (data?.message) updateMessages([data.message]);
+      if (data?.message) {
+        shouldAutoScroll.current = true;
+        updateMessages([data.message]);
+      }
       setText("");
       setError("");
     } catch (err) {
@@ -277,7 +362,7 @@ export default function Workspace({ embedded = false }) {
         </div>
       </div>
 
-      <div className="om-chat">
+      <div className="om-chat" ref={chatContainer} onScroll={handleChatScroll}>
         {nextOlderPage <= totalPages && (
           <button
             className="om-btn"
@@ -293,6 +378,16 @@ export default function Workspace({ embedded = false }) {
         )}
         {messages.map((m) => {
           const mine = myId ? m.sender?._id === myId : m.sender?.role === "customer";
+          const otherParticipantId =
+            String(booking.customer?._id) === String(myId)
+              ? String(booking.provider?._id)
+              : String(booking.customer?._id);
+          const wasReadByOtherParticipant =
+            mine &&
+            (m.readBy || []).some(
+              (readerId) =>
+                String(readerId?._id || readerId) === otherParticipantId
+            );
           return (
             <div key={m._id} className={`om-msg ${mine ? "mine" : "theirs"}`}>
               <div className="om-bubble">
@@ -302,12 +397,29 @@ export default function Workspace({ embedded = false }) {
                 )}
               </div>
               <span className="om-meta">
-                {m.sender?.name} &middot; {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                <span>
+                  {m.sender?.name} &middot; {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                </span>
+                {wasReadByOtherParticipant && (
+                  <span className="om-read-receipt">Seen</span>
+                )}
               </span>
             </div>
           );
         })}
         <div ref={chatEnd} />
+        {newMessageCount > 0 && (
+          <button
+            className="om-new-messages"
+            type="button"
+            onClick={jumpToLatest}
+          >
+            {newMessageCount > 1
+              ? `${newMessageCount} new messages`
+              : "New message"}{" "}
+            ↓
+          </button>
+        )}
       </div>
 
       <form className="om-composer" onSubmit={handleSend}>
