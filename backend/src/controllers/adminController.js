@@ -419,6 +419,17 @@ export const updateProviderVerification = async (req, res) => {
       },
     });
 
+    if (status === "approved") {
+      await createAdministrativeNotifications([{
+        recipientId: provider._id,
+        type: "provider-approved",
+        title: "Provider application approved",
+        message:
+          "Your provider application was approved. You can now find requests and send quotations.",
+        targetPath: "/provider/dashboard",
+      }]);
+    }
+
     if (status === "rejected") {
       await createAdministrativeNotifications([{
         recipientId: provider._id,

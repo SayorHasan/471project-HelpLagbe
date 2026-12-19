@@ -30,6 +30,7 @@ import {
 } from "../services/notificationService";
 import { getNotificationAction } from "../utils/notificationActions";
 import { getPaymentNotices } from "../services/paymentService";
+import { getCurrentUser } from "../services/authService";
 import "./dashboard.css";
 
 const navigation = {
@@ -108,7 +109,7 @@ function markPaymentNoticesRead(key, notifications) {
 }
 
 function DashboardLayout() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const socket = useContext(RealtimeContext);
   const navigate = useNavigate();
   const location = useLocation();
@@ -184,6 +185,13 @@ function DashboardLayout() {
 
     const listeners = realtimeNotificationEvents.map(({ event, title, popup }) => {
       const handler = (payload) => {
+        // An admin just approved this provider: refresh the session so the
+        // locked pages open without logging out and in again.
+        if (payload?.type === "provider-approved") {
+          getCurrentUser()
+            .then((response) => updateUser(response.user))
+            .catch(() => {});
+        }
         const action = getNotificationAction(event, payload, user.role);
         if (event === "request:updated" && user.role === "provider" && !action) {
           return;
@@ -229,7 +237,7 @@ function DashboardLayout() {
     return () => {
       listeners.forEach(({ event, handler }) => socket.off(event, handler));
     };
-  }, [isViewingCustomerRequests, noticeStorageKey, socket, user.role]);
+  }, [isViewingCustomerRequests, noticeStorageKey, socket, user.role, updateUser]);
 
   useEffect(() => {
     if (!socket) return undefined;
