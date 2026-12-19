@@ -1,3 +1,4 @@
+import { getMessageLengthError } from "../utils/messageValidation.js";
 import mongoose from "mongoose";
 import path from "node:path";
 import Booking from "../models/Booking.js";
@@ -135,6 +136,11 @@ export const sendMessage = async (req, res) => {
       return res.status(400).json({ success: false, message: "Message cannot be empty." });
     }
 
+    const lengthError = getMessageLengthError(text);
+    if (lengthError) {
+      return res.status(400).json({ success: false, message: lengthError });
+    }
+
     const message = await Message.create({ booking: booking._id, sender: req.user._id, text });
     await message.populate("sender", "name role");
     emitToBookingRoom(booking._id, "workspace:message", message.toObject());
@@ -159,6 +165,12 @@ export const shareImage = async (req, res) => {
 
     if (!req.file) {
       return res.status(400).json({ success: false, message: "Please choose an image." });
+    }
+
+    const captionError = getMessageLengthError(req.body.caption);
+    if (captionError) {
+      await removeUploadedFiles([req.file]);
+      return res.status(400).json({ success: false, message: captionError.replace("Message", "Caption") });
     }
 
     const message = await Message.create({
