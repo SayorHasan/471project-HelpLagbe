@@ -421,3 +421,14 @@
     grid-template-columns: 1fr;
   }
 }
+
+.pp-photo-remove {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: #6b7280;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
