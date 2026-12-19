@@ -13,7 +13,9 @@ import { canProviderAccessRequest } from "../utils/directRequests.js";
 import { emitRequestToProviders } from "../utils/requestRealtime.js";
 import { buildPaymentUpdate, paymentDueAction } from "../utils/paymentNotifications.js";
 
-import checkProviderAvailability from "../utils/checkProviderAvailability.js";
+import checkProviderAvailability, {
+  NO_SCHEDULE_MESSAGE,
+} from "../utils/checkProviderAvailability.js";
 import {
   canRespondToQuotation,
   getLatestQuotationOffer,
@@ -314,9 +316,7 @@ export const acceptQuotation = async (req, res) => {
       // Concurrent booking transactions for this provider
       // will conflict and be retried by MongoDB.
       if (!availability) {
-        const error = new Error(
-          "Provider availability schedule was not found."
-        );
+        const error = new Error(NO_SCHEDULE_MESSAGE);
         error.statusCode = 409;
         throw error;
       }

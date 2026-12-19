@@ -2,6 +2,7 @@
 import mongoose from "mongoose";
 import Availability from "../models/Availability.js";
 import Booking from "../models/Booking.js";
+import { isScheduleConfigured } from "../utils/scheduleSetup.js";
 import {
   buildConflictMessage,
   findBookingConflicts,
@@ -48,6 +49,27 @@ const isValidPeriod = (period) => {
     !Number.isNaN(end.getTime()) &&
     start < end
   );
+};
+
+// Read-only: tells the dashboard whether the provider has saved their schedule.
+// Unlike getMyAvailability it never creates a record.
+export const getAvailabilityStatus = async (req, res) => {
+  try {
+    const availability = await Availability.findOne({ provider: req.user._id })
+      .select("bookingVersion")
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      isConfigured: isScheduleConfigured(availability),
+    });
+  } catch (error) {
+    console.error("Get availability status error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve availability status.",
+    });
+  }
 };
 
 // Get the logged-in provider's availability

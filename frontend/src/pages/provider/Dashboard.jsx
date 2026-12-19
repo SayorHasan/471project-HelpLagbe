@@ -19,6 +19,7 @@ import { getProviderBookings } from "../../services/bookingService";
 import { getMyReviews } from "../../services/reviewService";
 import { getMarketplaceRequests } from "../../services/marketplaceService";
 import { getProviderQuotations } from "../../services/quotationService";
+import { getAvailabilityStatus } from "../../services/availabilityService";
 import "./dashboard.css";
 
 function ProviderDashboard() {
@@ -33,6 +34,20 @@ function ProviderDashboard() {
   });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [scheduleSaved, setScheduleSaved] = useState(true);
+
+  useEffect(() => {
+    if (!isApproved) return undefined;
+    let active = true;
+    getAvailabilityStatus()
+      .then((data) => {
+        if (active) setScheduleSaved(data.isConfigured !== false);
+      })
+      .catch(() => {}); // The reminder is optional; stay quiet if it cannot load.
+    return () => {
+      active = false;
+    };
+  }, [isApproved]);
 
   useEffect(() => {
     let active = true;
@@ -199,6 +214,21 @@ function ProviderDashboard() {
           {user.providerVerification}
         </span>
       </section>
+
+      {isApproved && !scheduleSaved && (
+        <section className="verification-card pending">
+          <div className="verification-content">
+            <h3>Set your working hours so customers can hire you</h3>
+            <p>
+              Choose the days and hours you work, then press Save Schedule.
+              Customers cannot hire you outside these hours.
+            </p>
+          </div>
+          <Link to="/provider/schedule" className="provider-profile-button">
+            Set up schedule <ArrowRight size={16} />
+          </Link>
+        </section>
+      )}
 
       <section className="provider-stats">
         {stats.map((stat) => {

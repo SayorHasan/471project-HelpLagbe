@@ -290,6 +290,10 @@ function Schedule() {
             Manage your working hours, holidays, and unavailable periods.
             Times use {timezone}.
           </p>
+          <p>
+            Customers can hire you only during these hours. Changes, including
+            added holidays, apply only after you press Save Schedule.
+          </p>
         </div>
 
         <button
