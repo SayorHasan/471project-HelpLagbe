@@ -4,7 +4,6 @@ import { createServer } from "node:http";
 import mongoose from "mongoose";
 import app from "./src/app.js";
 import { closeRealtime, initializeRealtime } from "./src/realtime.js";
-import { isEmailVerificationSkipped } from "./src/utils/emailVerificationPolicy.js";
 import {
   startAdminReminders,
   stopAdminReminders,
@@ -81,11 +80,6 @@ const startServer = async () => {
 
     await mongoose.connect(process.env.MONGODB_URI);
     log("database.connected");
-    if (isEmailVerificationSkipped()) {
-      log("auth.email_verification_skipped", {
-        warning: "SKIP_EMAIL_VERIFICATION is true. Use it only for demos.",
-      });
-    }
 
     httpServer = createServer(app);
     realtimeServer = await initializeRealtime(httpServer);
