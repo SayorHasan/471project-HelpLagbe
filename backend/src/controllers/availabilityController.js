@@ -1,6 +1,11 @@
 
 import mongoose from "mongoose";
 import Availability from "../models/Availability.js";
+import Booking from "../models/Booking.js";
+import {
+  buildConflictMessage,
+  findBookingConflicts,
+} from "../utils/availabilityBookingConflicts.js";
 
 const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -195,6 +200,26 @@ export const updateMyAvailability = async (req, res) => {
           message: "Unavailable period reason is invalid.",
         });
       }
+    }
+
+    // A schedule change must not invalidate bookings customers already confirmed.
+    const upcomingBookings = await Booking.find({
+      provider: req.user._id,
+      status: "confirmed",
+      startTime: { $gt: new Date() },
+    })
+      .select("startTime endTime jobTitle jobCategory")
+      .lean();
+    const conflicts = findBookingConflicts({
+      proposedSchedule: { workingDays, holidays, unavailablePeriods },
+      bookings: upcomingBookings,
+    });
+    if (conflicts.length) {
+      return res.status(409).json({
+        success: false,
+        message: buildConflictMessage(conflicts),
+        conflicts,
+      });
     }
 
     const availability = await Availability.findOneAndUpdate(
