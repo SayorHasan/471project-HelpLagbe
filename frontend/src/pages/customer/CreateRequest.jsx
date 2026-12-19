@@ -347,7 +347,7 @@ function CreateRequest() {
             <div>
               <span className="request-form-eyebrow">REQUEST DETAILS</span>
               <h2>{isEditing ? "Edit your request" : selectedProvider ? "Request a professional" : "Create your request"}</h2>
-              <p>Category, location, date and description are required.</p>
+              <p>Category, a pinned map location, service area, date and description are required.</p>
             </div>
             <div className="request-form-heading-icon"><ClipboardList size={25} /></div>
           </div>
@@ -600,9 +600,6 @@ function CreateRequest() {
                     Choose images
                   </button>
                 </div>
-                <span className="request-field-hint">
-                  JPEG, PNG, or WebP; maximum 1 MB per image.
-                </span>
                 <label>Or add public image URLs</label>
                 {formData.referenceImages.map((image, index) => (
                   <div className="reference-image-input" key={`image-${index}`}>

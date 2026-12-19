@@ -192,9 +192,13 @@ function QuotationNegotiationPanel({
               disabled={accepting || acceptDisabled || showDeclineForm}
             >
               <CheckCircle2 size={16} />
-              {accepting
-                ? "Hiring..."
-                : `Hire for ${formatPrice(latestOffer.price)}`}
+              {user?.role === "provider"
+                ? accepting
+                  ? "Accepting..."
+                  : `Accept ${formatPrice(latestOffer.price)}`
+                : accepting
+                  ? "Hiring..."
+                  : `Hire for ${formatPrice(latestOffer.price)}`}
             </button>
           )}
         </div>
