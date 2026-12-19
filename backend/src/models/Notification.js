@@ -18,6 +18,7 @@ const notificationSchema = new mongoose.Schema(
         "quotation-declined",
         "quotation-revised",
         "quotation-counteroffer",
+        "provider-approved",
         "provider-rejected",
         "provider-suspended",
         "provider-reactivated",

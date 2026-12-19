@@ -42,8 +42,8 @@ function ProviderDashboard() {
 
     Promise.allSettled([
       requestSource,
-      getProviderQuotations(),
-      getProviderBookings(),
+      isApproved ? getProviderQuotations() : Promise.resolve({ quotations: [] }),
+      isApproved ? getProviderBookings() : Promise.resolve({ bookings: [] }),
       getMyReviews(),
     ])
       .then(([requestsResult, quotationsResult, bookingsResult, reviewsResult]) => {
@@ -181,13 +181,17 @@ function ProviderDashboard() {
           <h3>
             {isApproved
               ? "Your provider account is verified"
-              : "Your account is awaiting verification"}
+              : user.providerVerification === "rejected"
+                ? "Your provider application was not approved"
+                : "Your account is awaiting verification"}
           </h3>
 
           <p>
             {isApproved
               ? "You can now access eligible service opportunities and submit quotations."
-              : "Our admin team needs to review your provider account before you can offer services."}
+              : user.providerVerification === "rejected"
+                ? "Check your notifications for the reason."
+                : "Our admin team needs to review your provider account before you can offer services."}
           </p>
         </div>
 
