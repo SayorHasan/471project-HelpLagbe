@@ -5,7 +5,10 @@ import { createAdapter } from "@socket.io/redis-adapter";
 import { createClient } from "redis";
 import User from "./models/User.js";
 import Booking from "./models/Booking.js";
-import { getClientOrigin } from "./utils/clientOrigin.js";
+import {
+  getClientOrigin,
+  isAllowedSocketOrigin,
+} from "./utils/clientOrigin.js";
 import {
   getRealtimeRooms,
   publishToApprovedProviders,
@@ -32,6 +35,10 @@ export const initializeRealtime = async (httpServer) => {
       origin: getClientOrigin(),
       credentials: true,
     },
+    // CORS does not cover WebSockets, so another website could otherwise open
+    // a connection using a logged-in visitor's cookie.
+    allowRequest: (req, callback) =>
+      callback(null, isAllowedSocketOrigin(req.headers.origin)),
   });
 
   if (process.env.REDIS_URL) {
