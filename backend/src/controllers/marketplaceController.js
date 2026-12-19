@@ -1,20 +1,12 @@
-import ServiceRequest from "../models/ServiceRequest.js";
-import Quotation from "../models/Quotation.js";
-import Availability from "../models/Availability.js";
-import { providerRequestVisibility } from "../utils/directRequests.js";
-import {
-  getProviderBusyBookings,
-  isProviderFreeForRequest,
-} from "../utils/providerAvailability.js";
-import { buildAreaMatchCondition } from "../utils/areaMatching.js";
+import { findMarketplaceRequestsForProvider } from "../utils/marketplaceRequests.js";
 
+// GET /api/marketplace/requests
 export const getMarketplaceRequests = async (req, res) => {
   try {
-    const provider = req.user;
-    const categories = provider.serviceCategories || [];
-    const areas = provider.serviceAreas || [];
+    const { needsProfile, hasAvailability, results } =
+      await findMarketplaceRequestsForProvider(req.user);
 
-    if (categories.length === 0 || areas.length === 0) {
+    if (needsProfile) {
       return res.status(200).json({
         success: true,
         count: 0,
@@ -24,56 +16,11 @@ export const getMarketplaceRequests = async (req, res) => {
       });
     }
 
-    const serviceRequests = await ServiceRequest.find({
-      status: "active",
-      preferredStart: { $gt: new Date() },
-      category: { $in: categories },
-      area: buildAreaMatchCondition(areas),
-      ...providerRequestVisibility(provider._id),
-    })
-      .populate("customer", "name")
-      .sort({ preferredStart: 1, createdAt: -1 });
-
-    const [availability, busyBookings] = await Promise.all([
-      Availability.findOne({ provider: provider._id }).lean(),
-      getProviderBusyBookings([provider._id]),
-    ]);
-
-    const requestIds = serviceRequests.map((request) => request._id);
-
-    const myQuotations = await Quotation.find({
-      provider: provider._id,
-      request: { $in: requestIds },
-    });
-
-    const results = serviceRequests
-      .filter((request) => {
-        const alreadyQuoted = myQuotations.some(
-          (quotation) => quotation.request.toString() === request._id.toString()
-        );
-        return (
-          alreadyQuoted ||
-          request.targetProvider ||
-          isProviderFreeForRequest(availability, busyBookings, request)
-        );
-      })
-      .map((request) => {
-        const myQuotation = myQuotations.find(
-          (quotation) => quotation.request.toString() === request._id.toString()
-        );
-
-        return {
-          ...request.toObject(),
-          alreadyQuoted: Boolean(myQuotation),
-          myQuotation: myQuotation || null,
-        };
-      });
-
     return res.status(200).json({
       success: true,
       count: results.length,
       serviceRequests: results,
-      message: availability
+      message: hasAvailability
         ? ""
         : "Set your working days and hours in My Schedule to see matching requests.",
     });

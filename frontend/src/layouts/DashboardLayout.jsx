@@ -32,6 +32,7 @@ import { getNotificationAction } from "../utils/notificationActions";
 import { getPaymentNotices } from "../services/paymentService";
 import { getCurrentUser } from "../services/authService";
 import { getUnreadMessageCount } from "../services/messageService";
+import { getSidebarCounts } from "../services/dashboardService";
 import "./dashboard.css";
 
 const navigation = {
@@ -66,6 +67,31 @@ const navigation = {
     { label: "Audit Log", path: "/admin/audit-logs", icon: ClipboardList },
   ],
 };
+
+// Which sidebar link shows which count from /api/dashboard/sidebar-counts.
+// Messages uses the existing unread-message state below.
+const sidebarBadges = {
+  "/customer/requests": { key: "requests", noun: "active requests" },
+  "/customer/bookings": { key: "bookings", noun: "upcoming or in-progress bookings" },
+  "/customer/complaints": { key: "complaints", noun: "open complaints" },
+  "/provider/requests": { key: "requests", noun: "new matching requests" },
+  "/provider/quotations": { key: "quotations", noun: "quotations needing attention" },
+  "/provider/bookings": { key: "bookings", noun: "upcoming or in-progress bookings" },
+  "/provider/complaints": { key: "complaints", noun: "open complaints" },
+};
+
+// Existing socket events that can change a count.
+const sidebarCountEvents = [
+  "request:updated",
+  "quotation:updated",
+  "booking:created",
+  "booking:updated",
+  "complaint:updated",
+  "new_job_available",
+  "notification:new",
+];
+
+const formatBadge = (count) => (count > 99 ? "99+" : count);
 
 const realtimeNotificationEvents = [
   { event: "booking:created", title: "A new booking was created" },
@@ -129,6 +155,7 @@ function DashboardLayout() {
   const [notificationError, setNotificationError] = useState("");
   const [quotationToast, setQuotationToast] = useState(null);
   const [unreadMessageCount, setUnreadMessageCount] = useState(0);
+  const [sidebarCounts, setSidebarCounts] = useState({});
 
   const menuItems = navigation[user.role] || [];
   const activeMenuItem = menuItems.find(
@@ -137,17 +164,9 @@ function DashboardLayout() {
   const pageTitle = activeMenuItem?.label || "Workspace";
   const userInitial = user.name?.trim().charAt(0).toUpperCase() || "?";
   const unreadCount = notifications.filter((notification) => !notification.read).length;
-  const unreadQuotationCount = notifications.filter(
-    (notification) =>
-      !notification.read &&
-      ["quotation-received", "quotation-revised", "quotation-counteroffer"].includes(notification.type)
-  ).length;
   const isViewingCustomerRequests =
     location.pathname === "/customer/requests" ||
     /^\/customer\/requests\/[^/]+\/quotations\/?$/.test(location.pathname);
-  const visibleUnreadQuotationCount = isViewingCustomerRequests
-    ? 0
-    : unreadQuotationCount;
 
   useEffect(() => {
     if (!["customer", "provider"].includes(user.role)) return undefined;
@@ -182,6 +201,41 @@ function DashboardLayout() {
     socket?.on("connect", restoreNotices);
     return () => { active = false; socket?.off("connect", restoreNotices); };
   }, [socket, user.role, noticeStorageKey]);
+
+  // Sidebar count badges: one fetch on mount, then a refresh (debounced so a
+  // burst of events causes one request) after socket events, reconnects and
+  // page changes. No polling.
+  useEffect(() => {
+    if (!["customer", "provider"].includes(user.role)) return undefined;
+
+    let active = true;
+    let version = 0;
+    let timer = null;
+    const refreshCounts = async () => {
+      const current = ++version;
+      try {
+        const data = await getSidebarCounts();
+        if (active && current === version) setSidebarCounts(data);
+      } catch {
+        // Keep the last known counts; the next event will retry.
+      }
+    };
+    const scheduleRefresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(refreshCounts, 250);
+    };
+
+    scheduleRefresh();
+    sidebarCountEvents.forEach((event) => socket?.on(event, scheduleRefresh));
+    socket?.on("connect", scheduleRefresh);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      sidebarCountEvents.forEach((event) => socket?.off(event, scheduleRefresh));
+      socket?.off("connect", scheduleRefresh);
+    };
+  }, [socket, user.role, location.pathname]);
 
   useEffect(() => {
     if (!["customer", "provider"].includes(user.role)) return undefined;
@@ -255,6 +309,8 @@ function DashboardLayout() {
     refreshUnreadCount();
     socket?.on("new_message", handleNewMessage);
     socket?.on("messages_read", handleMessagesRead);
+    // A cancelled or completed booking closes its chat, so its unread messages stop counting.
+    socket?.on("booking:updated", refreshUnreadCount);
     socket?.on("connect", refreshUnreadCount);
     socket?.io?.on("reconnect", refreshUnreadCount);
     document.addEventListener("visibilitychange", refreshWhenVisible);
@@ -264,6 +320,7 @@ function DashboardLayout() {
       active = false;
       socket?.off("new_message", handleNewMessage);
       socket?.off("messages_read", handleMessagesRead);
+      socket?.off("booking:updated", refreshUnreadCount);
       socket?.off("connect", refreshUnreadCount);
       socket?.io?.off("reconnect", refreshUnreadCount);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
@@ -600,6 +657,12 @@ function DashboardLayout() {
         <nav className="sidebar-navigation" aria-label="Workspace navigation">
           {menuItems.map((item) => {
             const Icon = item.icon;
+            const badge = sidebarBadges[item.path];
+            const isMessages = item.label === "Messages";
+            const badgeCount = isMessages
+              ? unreadMessageCount
+              : Number(sidebarCounts[badge?.key]) || 0;
+            const badgeNoun = isMessages ? "unread messages" : badge?.noun;
 
             return (
               <NavLink
@@ -607,11 +670,9 @@ function DashboardLayout() {
                 to={item.path}
                 title={sidebarCollapsed ? item.label : undefined}
                 aria-label={
-                  item.path === "/customer/requests" && visibleUnreadQuotationCount
-                    ? `${item.label}, ${visibleUnreadQuotationCount} new quotations`
-                    : item.label === "Messages" && unreadMessageCount
-                      ? `${item.label}, ${unreadMessageCount} unread messages`
-                      : item.label
+                  badgeCount > 0
+                    ? `${item.label}, ${badgeCount} ${badgeNoun}`
+                    : item.label
                 }
                 className={({ isActive }) =>
                   `sidebar-link ${isActive ? "active" : ""}`
@@ -619,14 +680,9 @@ function DashboardLayout() {
               >
                 <Icon size={19} aria-hidden="true" />
                 <span>{item.label}</span>
-                {item.path === "/customer/requests" && visibleUnreadQuotationCount > 0 && (
+                {badgeCount > 0 && (
                   <span className="sidebar-link-badge" aria-hidden="true">
-                    {visibleUnreadQuotationCount > 9 ? "9+" : visibleUnreadQuotationCount}
-                  </span>
-                )}
-                {item.label === "Messages" && unreadMessageCount > 0 && (
-                  <span className="sidebar-link-badge" aria-hidden="true">
-                    {unreadMessageCount > 9 ? "9+" : unreadMessageCount}
+                    {formatBadge(badgeCount)}
                   </span>
                 )}
               </NavLink>
