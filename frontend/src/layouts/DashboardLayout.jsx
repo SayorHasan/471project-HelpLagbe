@@ -31,6 +31,7 @@ import {
 import { getNotificationAction } from "../utils/notificationActions";
 import { getPaymentNotices } from "../services/paymentService";
 import { getCurrentUser } from "../services/authService";
+import { getUnreadMessageCount } from "../services/messageService";
 import "./dashboard.css";
 
 const navigation = {
@@ -115,6 +116,7 @@ function DashboardLayout() {
   const location = useLocation();
   const noticeStorageKey = `helplagbe:payment-notices:${user.id || user._id}`;
   const notificationPanelRef = useRef(null);
+  const unreadMessageCountsByBooking = useRef(new Map());
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [notificationPagination, setNotificationPagination] = useState({
@@ -126,6 +128,7 @@ function DashboardLayout() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationError, setNotificationError] = useState("");
   const [quotationToast, setQuotationToast] = useState(null);
+  const [unreadMessageCount, setUnreadMessageCount] = useState(0);
 
   const menuItems = navigation[user.role] || [];
   const activeMenuItem = menuItems.find(
@@ -179,6 +182,94 @@ function DashboardLayout() {
     socket?.on("connect", restoreNotices);
     return () => { active = false; socket?.off("connect", restoreNotices); };
   }, [socket, user.role, noticeStorageKey]);
+
+  useEffect(() => {
+    if (!["customer", "provider"].includes(user.role)) return undefined;
+
+    let active = true;
+    let requestVersion = 0;
+    const currentUserId = String(user.id || user._id);
+    const seenMessageIds = new Set();
+    const updateTotalUnread = () => {
+      setUnreadMessageCount(
+        [...unreadMessageCountsByBooking.current.values()].reduce(
+          (total, count) => total + count,
+          0
+        )
+      );
+    };
+    const refreshUnreadCount = async () => {
+      const version = ++requestVersion;
+      try {
+        const data = await getUnreadMessageCount();
+        if (!active || version !== requestVersion) return;
+        unreadMessageCountsByBooking.current = new Map(
+          (data.conversations || []).map((conversation) => [
+            String(conversation.bookingId),
+            conversation.unreadCount || 0,
+          ])
+        );
+        updateTotalUnread();
+        for (const conversation of data.conversations || []) {
+          if (conversation.latestMessage?._id) {
+            seenMessageIds.add(String(conversation.latestMessage._id));
+          }
+        }
+      } catch {
+        if (active) {
+          console.error("Unable to refresh unread message count.");
+        }
+      }
+    };
+    const handleNewMessage = (message) => {
+      const messageId = message?._id ? String(message._id) : "";
+      if (!messageId || seenMessageIds.has(messageId)) return;
+      seenMessageIds.add(messageId);
+
+      const senderId = String(message.sender?._id || message.sender || "");
+      if (senderId === currentUserId) return;
+
+      const bookingId = String(
+        message.booking?._id || message.bookingId || message.booking || ""
+      );
+      unreadMessageCountsByBooking.current.set(
+        bookingId,
+        (unreadMessageCountsByBooking.current.get(bookingId) || 0) + 1
+      );
+      updateTotalUnread();
+      refreshUnreadCount();
+    };
+    const handleMessagesRead = (payload) => {
+      if (String(payload?.readerId || "") !== currentUserId) return;
+      unreadMessageCountsByBooking.current.set(
+        String(payload.bookingId || ""),
+        0
+      );
+      updateTotalUnread();
+      refreshUnreadCount();
+    };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") refreshUnreadCount();
+    };
+
+    refreshUnreadCount();
+    socket?.on("new_message", handleNewMessage);
+    socket?.on("messages_read", handleMessagesRead);
+    socket?.on("connect", refreshUnreadCount);
+    socket?.io?.on("reconnect", refreshUnreadCount);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshUnreadCount);
+
+    return () => {
+      active = false;
+      socket?.off("new_message", handleNewMessage);
+      socket?.off("messages_read", handleMessagesRead);
+      socket?.off("connect", refreshUnreadCount);
+      socket?.io?.off("reconnect", refreshUnreadCount);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refreshUnreadCount);
+    };
+  }, [socket, user.id, user._id, user.role]);
 
   useEffect(() => {
     if (!socket) return undefined;
@@ -518,7 +609,9 @@ function DashboardLayout() {
                 aria-label={
                   item.path === "/customer/requests" && visibleUnreadQuotationCount
                     ? `${item.label}, ${visibleUnreadQuotationCount} new quotations`
-                    : item.label
+                    : item.label === "Messages" && unreadMessageCount
+                      ? `${item.label}, ${unreadMessageCount} unread messages`
+                      : item.label
                 }
                 className={({ isActive }) =>
                   `sidebar-link ${isActive ? "active" : ""}`
@@ -529,6 +622,11 @@ function DashboardLayout() {
                 {item.path === "/customer/requests" && visibleUnreadQuotationCount > 0 && (
                   <span className="sidebar-link-badge" aria-hidden="true">
                     {visibleUnreadQuotationCount > 9 ? "9+" : visibleUnreadQuotationCount}
+                  </span>
+                )}
+                {item.label === "Messages" && unreadMessageCount > 0 && (
+                  <span className="sidebar-link-badge" aria-hidden="true">
+                    {unreadMessageCount > 9 ? "9+" : unreadMessageCount}
                   </span>
                 )}
               </NavLink>

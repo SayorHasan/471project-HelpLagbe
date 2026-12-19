@@ -76,6 +76,7 @@
 }
 
 .om-chat {
+  position: relative;
   display: flex;
   height: min(58vh, 560px);
   min-height: 320px;
@@ -136,9 +137,35 @@
 }
 
 .om-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   margin-top: 4px;
   color: #94a3b8;
   font-size: 10px;
+}
+
+.om-read-receipt {
+  color: var(--accent-primary);
+  font-weight: 700;
+}
+
+.om-new-messages {
+  position: sticky;
+  z-index: 2;
+  bottom: 8px;
+  align-self: center;
+  margin-top: -44px;
+  padding: 8px 13px;
+  border: 0;
+  border-radius: 999px;
+  background: #142b3b;
+  box-shadow: 0 5px 16px rgba(15, 23, 42, 0.18);
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .om-composer {
