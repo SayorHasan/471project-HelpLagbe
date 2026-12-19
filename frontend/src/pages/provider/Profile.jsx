@@ -13,10 +13,12 @@ import {
 } from "lucide-react";
  
 import { useAuth } from "../../context/useAuth";
+import UserAvatar from "../../components/common/UserAvatar";
 import {
   getMyProfile,
   updateMyProfile,
   uploadProfilePhoto,
+  removeProfilePhoto,
   addPortfolioImage,
   deletePortfolioImage,
   getImageLink,
@@ -170,6 +172,23 @@ function ProviderProfile() {
     }
   };
  
+  const handlePhotoRemove = async () => {
+    setUploading(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await removeProfilePhoto();
+      setProfile(response.profile);
+      updateUser({ profileImage: "" });
+      setSuccess("Your photo has been removed.");
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to remove photo.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handlePhotoChange = async (event) => {
     const file = event.target.files[0];
     if (!file) return;
@@ -181,6 +200,7 @@ function ProviderProfile() {
     try {
       const response = await uploadProfilePhoto(file);
       setProfile(response.profile);
+      updateUser({ profileImage: response.profile.profileImage });
       setSuccess("Your photo has been updated.");
     } catch (err) {
       setError(err.response?.data?.message || "Failed to upload photo.");
@@ -251,13 +271,7 @@ function ProviderProfile() {
  
       <section className="pp-card pp-top">
         <div className="pp-photo">
-          {profile.profileImage ? (
-            <img src={getImageLink(profile.profileImage)} alt={profile.name} />
-          ) : (
-            <div className="pp-photo-letter">
-              {profile.name?.charAt(0).toUpperCase()}
-            </div>
-          )}
+          <UserAvatar className="pp-photo-letter" user={profile} />
  
           <label className="pp-photo-button">
             <Camera size={16} />
@@ -270,6 +284,16 @@ function ProviderProfile() {
               hidden
             />
           </label>
+          {profile.profileImage && (
+            <button
+              type="button"
+              className="pp-photo-remove"
+              onClick={handlePhotoRemove}
+              disabled={uploading}
+            >
+              Remove photo
+            </button>
+          )}
         </div>
  
         <div>
