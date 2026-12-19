@@ -253,6 +253,21 @@ async function validateDirectProvider(targetProvider, data) {
     : "The selected professional is unavailable for this service category or area.";
 }
 
+// Uploaded photos can only be kept on the request they were uploaded to.
+// Otherwise someone could add another customer's photo link to their own
+// request to gain access to it, or delete it by removing it again.
+export const hasForeignUploadedImage = (images, ownImages = []) =>
+  Array.isArray(images) &&
+  images.some(
+    (image) =>
+      typeof image === "string" &&
+      image.trim().startsWith("/uploads/") &&
+      !ownImages.includes(image.trim())
+  );
+
+const foreignImageMessage =
+  "Uploaded photos from another request cannot be reused. Please upload the photo again.";
+
 const requestImageUrl = (file) => `/uploads/requests/${file.filename}`;
 
 const removeRequestImages = async (images = []) => {
@@ -296,6 +311,12 @@ export const createServiceRequest = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Reference images must be provided as a list.",
+      });
+    }
+    if (hasForeignUploadedImage(data.referenceImages)) {
+      return res.status(400).json({
+        success: false,
+        message: foreignImageMessage,
       });
     }
     data.referenceImages = [
@@ -563,6 +584,17 @@ export const updateServiceRequest = async (req, res) => {
     }
 
     const data = pickRequestFields(body);
+    if (
+      hasForeignUploadedImage(
+        data.referenceImages,
+        serviceRequest.referenceImages
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: foreignImageMessage,
+      });
+    }
     if (req.files?.length) {
       data.referenceImages = [
         ...(Array.isArray(data.referenceImages)
