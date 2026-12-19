@@ -9,6 +9,7 @@ import { getClientOrigin } from "./utils/clientOrigin.js";
 import {
   getRealtimeRooms,
   publishToApprovedProviders,
+  publishToRooms,
   publishToUsers,
 } from "./utils/realtimeRooms.js";
 import {
@@ -186,6 +187,14 @@ export const emitToUsers = (userIds, event, payload) => {
   }
 
   publishToUsers(io, userIds, event, payload);
+};
+
+export const emitToRooms = (rooms, event, payload) => {
+  if (!io) {
+    throw new Error("Realtime server has not been initialized.");
+  }
+
+  publishToRooms(io, rooms, event, payload);
 };
 
 export const emitToApprovedProviders = (event, payload) => {
