@@ -315,7 +315,7 @@ export default function Workspace({ embedded = false }) {
           Photo
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files[0] || null)} />
         </label>
-        <input type="text" placeholder={file ? "Add a caption (optional)" : "Type a message"} value={text} onChange={(e) => setText(e.target.value)} />
+        <input type="text" maxLength={2000} placeholder={file ? "Add a caption (optional)" : "Type a message"} value={text} onChange={(e) => setText(e.target.value)} />
         <button className="om-btn" type="submit" disabled={!text.trim() && !file}>Send</button>
       </form>
       {file && <p className="om-file-name">Selected photo: {file.name}</p>}
