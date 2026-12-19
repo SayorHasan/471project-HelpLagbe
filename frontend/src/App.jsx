@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import ProtectedRoute from "./layouts/ProtectedRoute";
 import DashboardLayout from "./layouts/DashboardLayout";
+import ApprovedProviderRoute from "./layouts/ApprovedProviderRoute";
 import EarlyStartPrompt from "./components/common/EarlyStartPrompt";
 import PaymentDuePrompt from "./components/common/PaymentDuePrompt";
 import LiveBidPopup from "./components/common/LiveBidPopup";
@@ -152,10 +153,12 @@ function App() {
               path="/provider/schedule"
               element={<Schedule />}
             />
-            <Route
-              path="/provider/bookings"
-              element={<ProviderBookings />}
-            />
+            <Route element={<ApprovedProviderRoute />}>
+              <Route
+                path="/provider/bookings"
+                element={<ProviderBookings />}
+              />
+            </Route>
             <Route
               path="/provider/bookings/:bookingId"
               element={<BookingDetails />}
@@ -164,14 +167,18 @@ function App() {
               path="/provider/bookings/:bookingId/payment"
               element={<BookingPayment />}
             />
-            <Route
-              path="/provider/requests"
-              element={<FindRequests />}
-            />
-            <Route
-              path="/provider/quotations"
-              element={<ProviderQuotations />}
-            />
+            <Route element={<ApprovedProviderRoute />}>
+              <Route
+                path="/provider/requests"
+                element={<FindRequests />}
+              />
+            </Route>
+            <Route element={<ApprovedProviderRoute />}>
+              <Route
+                path="/provider/quotations"
+                element={<ProviderQuotations />}
+              />
+            </Route>
             <Route
               path="/provider/profile"
               element={<ProviderProfile />}

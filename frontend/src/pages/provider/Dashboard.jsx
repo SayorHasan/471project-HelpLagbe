@@ -19,6 +19,7 @@ import { getProviderBookings } from "../../services/bookingService";
 import { getMyReviews } from "../../services/reviewService";
 import { getMarketplaceRequests } from "../../services/marketplaceService";
 import { getProviderQuotations } from "../../services/quotationService";
+import { getAvailabilityStatus } from "../../services/availabilityService";
 import "./dashboard.css";
 
 function ProviderDashboard() {
@@ -33,6 +34,20 @@ function ProviderDashboard() {
   });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [scheduleSaved, setScheduleSaved] = useState(true);
+
+  useEffect(() => {
+    if (!isApproved) return undefined;
+    let active = true;
+    getAvailabilityStatus()
+      .then((data) => {
+        if (active) setScheduleSaved(data.isConfigured !== false);
+      })
+      .catch(() => {}); // The reminder is optional; stay quiet if it cannot load.
+    return () => {
+      active = false;
+    };
+  }, [isApproved]);
 
   useEffect(() => {
     let active = true;
@@ -42,8 +57,8 @@ function ProviderDashboard() {
 
     Promise.allSettled([
       requestSource,
-      getProviderQuotations(),
-      getProviderBookings(),
+      isApproved ? getProviderQuotations() : Promise.resolve({ quotations: [] }),
+      isApproved ? getProviderBookings() : Promise.resolve({ bookings: [] }),
       getMyReviews(),
     ])
       .then(([requestsResult, quotationsResult, bookingsResult, reviewsResult]) => {
@@ -181,13 +196,17 @@ function ProviderDashboard() {
           <h3>
             {isApproved
               ? "Your provider account is verified"
-              : "Your account is awaiting verification"}
+              : user.providerVerification === "rejected"
+                ? "Your provider application was not approved"
+                : "Your account is awaiting verification"}
           </h3>
 
           <p>
             {isApproved
               ? "You can now access eligible service opportunities and submit quotations."
-              : "Our admin team needs to review your provider account before you can offer services."}
+              : user.providerVerification === "rejected"
+                ? "Check your notifications for the reason."
+                : "Our admin team needs to review your provider account before you can offer services."}
           </p>
         </div>
 
@@ -195,6 +214,21 @@ function ProviderDashboard() {
           {user.providerVerification}
         </span>
       </section>
+
+      {isApproved && !scheduleSaved && (
+        <section className="verification-card pending">
+          <div className="verification-content">
+            <h3>Set your working hours so customers can hire you</h3>
+            <p>
+              Choose the days and hours you work, then press Save Schedule.
+              Customers cannot hire you outside these hours.
+            </p>
+          </div>
+          <Link to="/provider/schedule" className="provider-profile-button">
+            Set up schedule <ArrowRight size={16} />
+          </Link>
+        </section>
+      )}
 
       <section className="provider-stats">
         {stats.map((stat) => {
