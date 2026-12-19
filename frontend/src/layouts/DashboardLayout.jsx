@@ -553,6 +553,33 @@ function DashboardLayout() {
     };
   }, [notificationsOpen]);
 
+  // Opening the panel counts as viewing: saved notifications lose their unread
+  // mark (badge and server) without being removed from the list.
+  const hasUnreadSaved = notifications.some(
+    (notification) => notification.persistent && !notification.read
+  );
+  const markingViewedRef = useRef(false);
+  useEffect(() => {
+    if (!notificationsOpen || !hasUnreadSaved || markingViewedRef.current) return;
+    markingViewedRef.current = true;
+    markAllNotificationsRead()
+      .then(() => {
+        setNotifications((current) =>
+          current.map((notification) =>
+            notification.persistent && !notification.read
+              ? { ...notification, read: true, readAt: new Date().toISOString() }
+              : notification
+          )
+        );
+      })
+      .catch(() => {
+        // Keep the unread marks; clicking one still marks it read.
+      })
+      .finally(() => {
+        markingViewedRef.current = false;
+      });
+  }, [notificationsOpen, hasUnreadSaved]);
+
   const handleLogout = () => {
     logout();
     navigate("/login");
