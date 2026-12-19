@@ -136,7 +136,7 @@ function DashboardLayout() {
   const unreadQuotationCount = notifications.filter(
     (notification) =>
       !notification.read &&
-      ["quotation-received", "quotation-revised"].includes(notification.type)
+      ["quotation-received", "quotation-revised", "quotation-counteroffer"].includes(notification.type)
   ).length;
   const isViewingCustomerRequests =
     location.pathname === "/customer/requests" ||

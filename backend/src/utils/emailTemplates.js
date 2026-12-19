@@ -6,7 +6,7 @@ const escapeHtml = (value) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
 
-export const buildEmailHtml = ({ heading, message, details = [] }) => {
+export const buildEmailHtml = ({ heading, message, details = [], actionUrl = "" }) => {
   const detailRows = details
     .map(
       ({ label, value }) =>
@@ -20,7 +20,11 @@ export const buildEmailHtml = ({ heading, message, details = [] }) => {
       <h2 style="font-size:18px;">${escapeHtml(heading)}</h2>
       <p>${escapeHtml(message)}</p>
       ${detailRows}
-      <p>Open HelpLagbe to view or respond to this update.</p>
+      <p>${
+        actionUrl
+          ? `<a href="${escapeHtml(actionUrl)}">Open this update in HelpLagbe</a>`
+          : "Open HelpLagbe to view or respond to this update."
+      }</p>
     </div>
   `.trim();
 };
