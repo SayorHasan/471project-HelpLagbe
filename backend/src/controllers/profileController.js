@@ -173,6 +173,32 @@ export const uploadProfilePhoto = async (req, res) => {
   }
 };
 
+export const removeProfilePhoto = async (req, res) => {
+  try {
+    const user = req.user;
+    const oldImageUrl = user.profileImage;
+
+    user.profileImage = "";
+    await user.save();
+
+    deleteImageFile(oldImageUrl);
+    await deleteImageFromDb(oldImageUrl);
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile photo removed.",
+      profile: user,
+    });
+  } catch (error) {
+    console.error("Remove profile photo error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to remove profile photo.",
+    });
+  }
+};
+
 export const addPortfolioImage = async (req, res) => {
   try {
     if (!req.file) {

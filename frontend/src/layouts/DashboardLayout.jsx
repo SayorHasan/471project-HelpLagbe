@@ -33,6 +33,7 @@ import { getPaymentNotices } from "../services/paymentService";
 import { getCurrentUser } from "../services/authService";
 import { getUnreadMessageCount } from "../services/messageService";
 import { getSidebarCounts } from "../services/dashboardService";
+import UserAvatar from "../components/common/UserAvatar";
 import "./dashboard.css";
 
 const navigation = {
@@ -162,7 +163,6 @@ function DashboardLayout() {
     (item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
   );
   const pageTitle = activeMenuItem?.label || "Workspace";
-  const userInitial = user.name?.trim().charAt(0).toUpperCase() || "?";
   const unreadCount = notifications.filter((notification) => !notification.read).length;
   const isViewingCustomerRequests =
     location.pathname === "/customer/requests" ||
@@ -645,7 +645,7 @@ function DashboardLayout() {
         </div>
 
         <div className="sidebar-user">
-          <div className="sidebar-avatar" aria-hidden="true">{userInitial}</div>
+          <UserAvatar className="sidebar-avatar" user={user} aria-hidden="true" />
           <div className="sidebar-user-copy">
             <h4>{user.name}</h4>
             <p>{user.role}</p>
@@ -826,9 +826,7 @@ function DashboardLayout() {
               )}
             </div>
 
-            <div className="header-avatar" aria-label={`Signed in as ${user.name}`}>
-              {userInitial}
-            </div>
+            <UserAvatar className="header-avatar" user={user} aria-label={`Signed in as ${user.name}`} />
           </div>
         </header>
 

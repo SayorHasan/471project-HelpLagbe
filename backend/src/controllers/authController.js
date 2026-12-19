@@ -1,4 +1,5 @@
 
+import { serializeAuthUser } from "../utils/authUser.js";
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
 import {
@@ -361,14 +362,7 @@ export const login = async (req, res) => {
       success: true,
       message: "Login successful",
       csrfToken,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        providerVerification: user.providerVerification,
-        emailVerified: user.emailVerified ?? true,
-      },
+      user: serializeAuthUser(user),
     });
   } catch (error) {
     console.error("Login error:", error);
@@ -392,16 +386,7 @@ export const getCsrfToken = (req, res) => {
 export const getMe = async (req, res) => {
   res.status(200).json({
     success: true,
-    user: {
-      id: req.user._id,
-      name: req.user.name,
-      email: req.user.email,
-      role: req.user.role,
-      phone: req.user.phone || "",
-      emailVerified: req.user.emailVerified ?? true,
-      createdAt: req.user.createdAt,
-      providerVerification: req.user.providerVerification,
-    },
+    user: serializeAuthUser(req.user),
   });
 };
 

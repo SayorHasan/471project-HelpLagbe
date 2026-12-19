@@ -2,20 +2,25 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   CalendarDays,
+  Camera,
   Mail,
   Pencil,
   Phone,
   Save,
   Search,
   ShieldCheck,
+  Trash2,
   UserRound,
   X,
 } from "lucide-react";
 
 import { useAuth } from "../../context/useAuth";
+import UserAvatar from "../../components/common/UserAvatar";
 import {
   getCustomerProfile,
   updateCustomerProfile,
+  uploadProfilePhoto,
+  removeProfilePhoto,
 } from "../../services/profileService";
 import { getMyCustomerReviews } from "../../services/reviewService";
 import "./profile.css";
@@ -77,6 +82,7 @@ function Profile() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [photoBusy, setPhotoBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -134,6 +140,42 @@ function Profile() {
     setEditing(false);
     setError("");
   };
+
+  // A photo change updates the signed-in user in AuthContext right away, so the
+  // sidebar, header and navbar show it without a reload.
+  const savePhotoChange = async (request, successMessage, failureMessage) => {
+    setPhotoBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await request();
+      setProfile((current) => ({ ...current, profileImage: response.profile.profileImage }));
+      updateUser({ profileImage: response.profile.profileImage });
+      setSuccess(successMessage);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || failureMessage);
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const handlePhotoChange = async (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    await savePhotoChange(
+      () => uploadProfilePhoto(file),
+      "Your photo has been updated.",
+      "Failed to upload photo."
+    );
+  };
+
+  const handlePhotoRemove = () =>
+    savePhotoChange(
+      removeProfilePhoto,
+      "Your photo has been removed.",
+      "Failed to remove photo."
+    );
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -223,8 +265,32 @@ function Profile() {
       ) : profile ? (
         <section className="customer-profile-card">
           <div className="customer-profile-card-heading">
-            <div className="customer-profile-avatar">
-              {profile.name?.charAt(0).toUpperCase() || <UserRound size={25} />}
+            <div className="customer-profile-photo">
+              <UserAvatar className="customer-profile-avatar" user={profile} />
+              <div className="customer-profile-photo-actions">
+                <label className="customer-profile-photo-button">
+                  <Camera size={14} />
+                  {photoBusy ? "Saving..." : "Change photo"}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handlePhotoChange}
+                    disabled={photoBusy}
+                    hidden
+                  />
+                </label>
+                {profile.profileImage && (
+                  <button
+                    type="button"
+                    className="customer-profile-photo-remove"
+                    onClick={handlePhotoRemove}
+                    disabled={photoBusy}
+                  >
+                    <Trash2 size={14} />
+                    Remove
+                  </button>
+                )}
+              </div>
             </div>
             <div>
               <span className="customer-profile-eyebrow">ACCOUNT DETAILS</span>

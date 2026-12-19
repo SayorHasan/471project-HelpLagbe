@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { MapPin, Menu, UserRound, X } from "lucide-react";
+import { MapPin, Menu, X } from "lucide-react";
 import { useAuth } from "../../context/useAuth";
+import UserAvatar from "./UserAvatar";
 
 const FEATURED_AREAS = ["Gulshan", "Banani", "Dhanmondi", "Uttara", "Mirpur"];
 
@@ -112,7 +113,7 @@ function Navbar({ area = "Gulshan", onAreaChange = () => {} }) {
                       className="nav-dashboard-link"
                       onClick={closeMenu}
                     >
-                      <UserRound size={17} aria-hidden="true" />
+                      <UserAvatar className="nav-user-avatar" user={user} aria-hidden="true" />
                       <span>Dashboard</span>
                     </Link>
                     <button

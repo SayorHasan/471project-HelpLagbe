@@ -11,6 +11,7 @@ const serializeProfile = (user) => ({
   name: user.name,
   email: user.email,
   phone: user.phone || "",
+  profileImage: user.profileImage || "",
   role: user.role,
   emailVerified: user.emailVerified,
   createdAt: user.createdAt,
