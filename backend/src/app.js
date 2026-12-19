@@ -1,7 +1,6 @@
 import express from "express";
 import cors from "cors";
 import { randomUUID } from "node:crypto";
-import path from "node:path";
 import mongoose from "mongoose";
 import authRoutes from "./routes/authRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
@@ -19,6 +18,7 @@ import workspaceRoutes from "./routes/workspaceRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
 import imageRoutes from "./routes/imageRoutes.js";
+import uploadRoutes from "./routes/uploadRoutes.js";
 import historyRoutes from "./routes/historyRoutes.js";
 import complaintRoutes from "./routes/complaintRoutes.js";
 import geocodingRoutes from "./routes/geocodingRoutes.js";
@@ -72,12 +72,7 @@ app.use(express.json({
   },
 }));
 
-for (const folder of ["profile", "requests", "evidence"]) {
-  app.use(
-    `/uploads/${folder}`,
-    express.static(path.resolve(process.cwd(), "uploads", folder))
-  );
-}
+app.use("/uploads", uploadRoutes);
 
 app.get("/", (req, res) => {
   res.status(200).json({
