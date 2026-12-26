@@ -50,7 +50,8 @@ function ProviderProfile() {
   const [portfolioCaption, setPortfolioCaption] = useState("");
  
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -132,7 +133,9 @@ function ProviderProfile() {
  
   const handleSave = async (event) => {
     event.preventDefault();
-    setSaving(true);
+    if (isSaving || uploading) return;
+    setIsSaving(true);
+    setSaveFeedback(null);
     setError("");
     setSuccess("");
  
@@ -162,17 +165,40 @@ function ProviderProfile() {
         serviceCharges,
       });
  
-      showProfile(response.profile);
-      updateUser({ name: response.profile.name, phone: response.profile.phone });
-      setSuccess("Your profile has been saved.");
+      const saved = response.profile;
+      showProfile(saved);
+      // Only persist profile fields used by the UI in the shared auth cache.
+      updateUser({
+        name: saved.name,
+        phone: saved.phone,
+        profileImage: saved.profileImage,
+        address: saved.address,
+        skills: saved.skills,
+        experienceYears: saved.experienceYears,
+        serviceCategories: saved.serviceCategories,
+        serviceAreas: saved.serviceAreas,
+        serviceLocation: saved.serviceLocation,
+        serviceCharges: saved.serviceCharges,
+      });
+      setSaveFeedback({
+        type: "success",
+        message: "Profile details updated successfully.",
+      });
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to save your profile.");
+      setSaveFeedback({
+        type: "error",
+        message: err.response?.data?.message ||
+          (err.response
+            ? "Could not save your profile. Please try again."
+            : "Could not reach the server. Check your connection and try again."),
+      });
     } finally {
-      setSaving(false);
+      setIsSaving(false);
     }
   };
  
   const handlePhotoRemove = async () => {
+    setSaveFeedback(null);
     setUploading(true);
     setError("");
     setSuccess("");
@@ -193,6 +219,7 @@ function ProviderProfile() {
     const file = event.target.files[0];
     if (!file) return;
  
+    setSaveFeedback(null);
     setUploading(true);
     setError("");
     setSuccess("");
@@ -216,6 +243,7 @@ function ProviderProfile() {
       return;
     }
  
+    setSaveFeedback(null);
     setUploading(true);
     setError("");
     setSuccess("");
@@ -234,6 +262,8 @@ function ProviderProfile() {
   };
  
   const handlePortfolioDelete = async (imageId) => {
+    setSaveFeedback(null);
+    setUploading(true);
     setError("");
     setSuccess("");
  
@@ -243,6 +273,8 @@ function ProviderProfile() {
       setSuccess("Portfolio image removed.");
     } catch (err) {
       setError(err.response?.data?.message || "Failed to remove image.");
+    } finally {
+      setUploading(false);
     }
   };
  
@@ -280,7 +312,7 @@ function ProviderProfile() {
               type="file"
               accept="image/jpeg,image/png,image/webp"
               onChange={handlePhotoChange}
-              disabled={uploading}
+              disabled={uploading || isSaving}
               hidden
             />
           </label>
@@ -289,7 +321,7 @@ function ProviderProfile() {
               type="button"
               className="pp-photo-remove"
               onClick={handlePhotoRemove}
-              disabled={uploading}
+              disabled={uploading || isSaving}
             >
               Remove photo
             </button>
@@ -311,7 +343,7 @@ function ProviderProfile() {
         </div>
       </section>
  
-      <form onSubmit={handleSave}>
+      <form onSubmit={handleSave} onChange={() => setSaveFeedback(null)}>
         <section className="pp-card">
           <div className="pp-card-heading">
             <UserRound size={20} />
@@ -423,6 +455,7 @@ function ProviderProfile() {
               helperText="This approximate pin is shared publicly with customers in your service areas."
               onAddressChange={setServiceLocationAddress}
               onLocationChange={(coordinates, address) => {
+                setSaveFeedback(null);
                 setServiceLocationCoordinates(coordinates);
                 if (address !== null) setServiceLocationAddress(address);
               }}
@@ -460,9 +493,22 @@ function ProviderProfile() {
             )}
           </div>
  
-          <button type="submit" className="pp-button" disabled={saving}>
+          {saveFeedback && (
+            <div
+              className={`pp-alert ${saveFeedback.type}`}
+              role={saveFeedback.type === "error" ? "alert" : "status"}
+            >
+              {saveFeedback.message}
+            </div>
+          )}
+          <button
+            type="submit"
+            className="pp-button"
+            disabled={isSaving || uploading}
+            aria-busy={isSaving}
+          >
             <Save size={18} />
-            {saving ? "Saving..." : "Save Profile"}
+            {isSaving ? "Saving..." : "Save Profile"}
           </button>
         </section>
       </form>
@@ -490,7 +536,7 @@ function ProviderProfile() {
             type="button"
             className="pp-button"
             onClick={handlePortfolioUpload}
-            disabled={uploading}
+            disabled={uploading || isSaving}
           >
             <Plus size={18} />
             {uploading ? "Uploading..." : "Add Image"}
@@ -509,6 +555,7 @@ function ProviderProfile() {
                   <button
                     type="button"
                     onClick={() => handlePortfolioDelete(image._id)}
+                    disabled={uploading || isSaving}
                     aria-label="Remove image"
                   >
                     <Trash2 size={16} />
