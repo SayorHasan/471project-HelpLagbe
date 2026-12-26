@@ -1690,6 +1690,8 @@
 .working-day-row {
   min-height: 66px;
   display: flex;
+  flex-wrap: wrap;
+  padding-block: 10px;
   align-items: center;
   justify-content: space-between;
   gap: 15px;
@@ -7511,6 +7513,24 @@
 .dashboard-content {
   min-width: 0;
   padding: clamp(20px, 3vw, 40px) clamp(18px, 3.4vw, 48px);
+}
+
+/* Use the space left after the sidebar, including its collapsed state. */
+.dashboard-content :is(.admin-dashboard, .provider-dashboard) :is(.admin-stats, .provider-stats) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  gap: 16px;
+}
+
+.dashboard-content :is(.admin-stat-card, .provider-stat-card, .customer-stat-card) {
+  min-width: 0;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  border-radius: 14px;
+}
+
+.dashboard-content :is(.admin-stat-heading, .provider-stat-heading) {
+  flex-wrap: wrap;
+  row-gap: 6px;
 }
 
 .dashboard-layout.sidebar-collapsed .dashboard-sidebar { width: 84px; padding-right: 10px; padding-left: 10px; }
