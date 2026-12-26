@@ -16,6 +16,7 @@ export function buildPaymentUpdate(booking, paymentAction) {
 export function currentPaymentAction(booking) {
   if (booking.status !== "completed") return null;
   if (booking.paymentStatus === "paid") {
+    if (booking.paymentMethod === "sslcommerz") return "local-paid";
     return booking.paymentMethod === "cash" ? "cash-confirmed" : "card-paid";
   }
   if (booking.paymentStatus === "pending") {

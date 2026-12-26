@@ -11,6 +11,8 @@ import {
   assertMatchingSession, isVerifiedPaid, constructStripeWebhookEvent,
 } from "../services/stripeCheckoutService.js";
 
+import { reconcileLocal } from "../services/localCheckout.js";
+
 const paymentView = (booking) => ({
   paymentStatus: booking.paymentStatus || "unpaid",
   paymentMethod: getPaymentMethod(booking),
@@ -18,6 +20,7 @@ const paymentView = (booking) => ({
   cashConfirmedAt: booking.cashConfirmedAt || null,
   paymentPaidAt: booking.paymentPaidAt || null,
   paymentAmount: booking.paymentAmount ?? null,
+  localChannel: booking.localChannel,
 });
 
 async function loadBooking(req, res) {
@@ -268,6 +271,7 @@ export async function createPaymentCheckout(req, res) {
       customer: req.user._id,
       status: "completed",
       paymentStatus: { $ne: "paid" },
+      localTransaction: null,
       stripeCheckoutSessionId: null,
       stripePaymentAttemptId: null,
       $or: [{ paymentStatus: { $ne: "pending" } }, { paymentMethod: { $ne: "cash" } }],
@@ -327,6 +331,10 @@ export async function refreshPayment(req, res) {
   try {
     const booking = await loadBooking(req, res);
     if (!booking) return;
+    if (booking.paymentMethod === "sslcommerz") {
+      try { return respond(res, await reconcileLocal(booking)); }
+      catch { return res.status(502).json({ message: "Local payment could not be verified yet." }); }
+    }
     const result = await reconcile(booking);
     return respond(res, result.booking);
   } catch (error) {
@@ -381,6 +389,7 @@ export async function requestCashPayment(req, res) {
       customer: req.user._id,
       status: "completed",
       paymentStatus: { $ne: "paid" },
+      localTransaction: null,
       stripeCheckoutSessionId: null,
       $or: [{ paymentStatus: { $ne: "pending" } }, { paymentMethod: { $ne: "cash" } }],
     }, { $set: {

@@ -136,6 +136,9 @@ const {
       await call(c, 'early', {
         decision: 'approve'
       });
+      assert.equal((await Booking.findById(booking.id)).status, "confirmed");
+      await call(p, "status", { status: stage }, 400);
+      assert.equal((await Booking.findById(booking.id)).status, "confirmed");
       for (let i = 0; i < 2; i++) await api(p, 'bookings/' + booking.id + '/verification-request', {
         stage
       }, 204);
@@ -177,6 +180,8 @@ const {
         status: "completed",
         otp: code
       }, 400);
+      await call(p, "status", { status: "completed" }, 400);
+      assert.equal((await Booking.findById(booking.id)).status, "in-progress");
       const end = await call(c, 'code', {
         stage: "completed"
       });
@@ -195,8 +200,8 @@ const {
         customer: c._id,
         request: id(),
         quotation: id(),
-        startTime: booking.startTime,
-        endTime: booking.endTime,
+        startTime: new Date(Date.now() - 60000),
+        endTime: new Date(Date.now() + 3600000),
         agreedPrice: 500,
         statusHistory: [{
           status: "booked",
@@ -204,6 +209,9 @@ const {
           changedBy: c._id
         }]
       });
+      // A scheduled job must require a code even after its start time has passed.
+      await api(p, "bookings/" + cancel.id + "/status", { status: "in-progress" }, 400, "PATCH");
+      assert.equal((await Booking.findById(cancel.id)).status, "confirmed");
       await api(c, 'bookings/' + cancel.id + '/status', {
         status: 'cancelled',
         cancellationReason: "Schedule conflict"
@@ -289,6 +297,7 @@ const {
         agreedPrice: 500
       });
       const prefix = 'payments/bookings/' + digital.id;
+      assert.equal((await api(c, "payments/local")).available, true);
       await api(c, prefix + '/local', {});
       assert.equal((await api(c, prefix + '/local', {})).checkoutUrl, 'https://sandbox.sslcommerz.com/demo');
       await api(c, prefix + '/cash', {}, 409);

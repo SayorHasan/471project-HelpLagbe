@@ -92,7 +92,27 @@ quotation: {
     },
  
     // Payment is separate from job progress. Cash requires the provider's confirmation.
-    paymentMethod: { type: String, enum: ["cash", "card"], default: null },
+    localSession: { type: String, select: false },
+    localCheckoutUrl: { type: String, select: false },
+    localTransaction: String,
+    localChannel: String,
+    refund: {
+      type: new mongoose.Schema({
+        status: { type: String, enum: ["requested", "approved", "declined", "refunded"] },
+        reason: String, decision: String, reference: String,
+        requestedAt: Date, decidedAt: Date, completedAt: Date,
+        decidedBy: mongoose.Schema.Types.ObjectId, completedBy: mongoose.Schema.Types.ObjectId,
+      }, { _id: false }),
+    },
+    payout: {
+      select: false,
+      type: new mongoose.Schema({
+        status: { type: String, enum: ["requested", "paid", "declined"] },
+        requestedAt: Date, decidedAt: Date, commission: Number, amount: Number,
+        reference: String, decidedBy: mongoose.Schema.Types.ObjectId, reason: String,
+      }, { _id: false }),
+    },
+    paymentMethod: { type: String, enum: ["cash", "card", "sslcommerz"], default: null },
     cashReceiptStatus: {
       type: String,
       enum: ["pending", "received", "not-received"],
@@ -186,6 +206,16 @@ quotation: {
       type: Date,
       default: null,
     },
+    verificationRequestedAt: { type: Date, select: false },
+    reschedule: {
+      type: new mongoose.Schema({
+        proposedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        startTime: { type: Date, required: true },
+        endTime: { type: Date, required: true },
+        status: { type: String, enum: ["pending", "accepted", "declined", "withdrawn", "expired"], required: true },
+      }),
+      default: null,
+    },
     earlyStartRequest: {
       type: earlyStartRequestSchema,
       default: undefined,
@@ -223,6 +253,8 @@ bookingSchema.index({
 bookingSchema.index({ createdAt: -1, _id: -1 });
 bookingSchema.index({ status: 1, createdAt: -1, _id: -1 });
  
+bookingSchema.index({ localTransaction: 1 }, { unique: true, sparse: true });
+
 const Booking = mongoose.model("Booking", bookingSchema);
  
 export default Booking;

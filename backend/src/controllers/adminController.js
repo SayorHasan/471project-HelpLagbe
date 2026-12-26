@@ -372,6 +372,12 @@ export const updateProviderVerification = async (req, res) => {
       });
     }
 
+    const checks = req.body.checks;
+    if (status === "approved" && (checks?.identity !== true || checks?.certificate !== true ||
+        !await User.exists({ _id: providerId, "verificationDocument.storedName": { $exists: true } }))) {
+      return res.status(400).json({ message: "Review the national ID and professional certificate first." });
+    }
+
     const lifecycleReason =
       reason || "Provider application approved by an administrator.";
     const provider = await User.findOneAndUpdate(
@@ -390,7 +396,10 @@ export const updateProviderVerification = async (req, res) => {
             reasonCode: status === "rejected" ? reasonCode : "",
             reason: lifecycleReason,
             actorId: req.user._id,
-            metadata: { from: currentProvider.providerVerification, to: status },
+            metadata: {
+              from: currentProvider.providerVerification, to: status,
+              ...(status === "approved" && { identityReviewed: true, certificateReviewed: true }),
+            },
           },
         },
       },
