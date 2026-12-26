@@ -1,29 +1,16 @@
-
+import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 
-function ProviderCTA() {
+export default function ProviderCTA() {
   return (
-    <section className="provider-section" id="become-provider">
-      <div className="container">
-        <div className="provider-banner">
-          <div>
-            <span className="section-kicker">FOR SERVICE PROFESSIONALS</span>
-            <h2>Good at what you do?</h2>
-            <p>
-              Connect with customers, receive service requests, and grow
-              your professional presence with HelpLagbe.
-            </p>
-          </div>
-
-          <Link to="/register?role=provider" className="btn btn-light">
-            Join as a provider <span>↗</span>
-          </Link>
-
-          <div className="provider-decoration">H</div>
-        </div>
+    <section className="container provider-banner" id="become-provider">
+      <div>
+        <h2>Find more customers in your area</h2>
+        <p>Offer your skills on HelpLagbe. Set your hours and quote on jobs near you.</p>
       </div>
+      <Link to="/register?role=provider" className="btn btn-primary">
+        Join as a provider <ArrowRight size={18} />
+      </Link>
     </section>
   );
 }
-
-export default ProviderCTA;

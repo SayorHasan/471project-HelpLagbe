@@ -176,6 +176,39 @@ export const searchProfessionals = async (req, res) => {
       });
     }
 
+    // The public directory preview needs completed work, but no portfolios,
+    // private contact details, or live calendar checks.
+    if (req.query.view === "home" && area && !keyword && !minimumRating && availableNow !== "true") {
+      const [providers, total] = await Promise.all([
+        User.find(filter)
+          .select("name profileImage serviceCategories serviceAreas serviceCharges")
+          .sort({ _id: 1 }).skip(pagination.skip).limit(pagination.limit).lean(),
+        User.countDocuments(filter),
+      ]);
+      const ids = providers.map((provider) => provider._id);
+      const [ratings, completed] = await Promise.all([
+        getRatingSummaries(ids),
+        Booking.aggregate([
+          { $match: { provider: { $in: ids }, status: "completed" } },
+          { $group: { _id: "$provider", count: { $sum: 1 } } },
+        ]),
+      ]);
+      const jobs = new Map(completed.map((row) => [String(row._id), row.count]));
+      const professionals = providers.map((provider) => {
+        const id = String(provider._id);
+        const rating = ratings.get(id);
+        return {
+          ...provider,
+          completedJobs: jobs.get(id) || 0,
+          rating: { averageRating: rating?.averageRating || 0, reviewCount: rating?.reviewCount || 0 },
+        };
+      });
+      return res.json({
+        success: true, professionals, count: total,
+        ...paginationMetadata(pagination.page, pagination.limit, total),
+      });
+    }
+
     const now = new Date();
     const availabilityWindowEnd = new Date(now.getTime() + 30 * 60 * 1000);
     const queryCandidates = () =>

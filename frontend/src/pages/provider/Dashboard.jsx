@@ -24,15 +24,13 @@ import { getAvailabilityStatus } from "../../services/availabilityService";
 import "./dashboard.css";
 
 function ProviderDashboard() {
-  const { user } = useAuth();
+  const { user, workspaceVersion } = useAuth();
   const socket = useRealtimeSocket();
   const [opportunityVersion, setOpportunityVersion] = useState(0);
   useEffect(() => {
     const refresh = () => setOpportunityVersion((version) => version + 1);
-    socket?.on("opportunities:refresh", refresh);
     socket?.on("connect", refresh);
     return () => {
-      socket?.off("opportunities:refresh", refresh);
       socket?.off("connect", refresh);
     };
   }, [socket]);
@@ -59,7 +57,7 @@ function ProviderDashboard() {
     return () => {
       active = false;
     };
-  }, [isApproved]);
+  }, [isApproved, workspaceVersion, opportunityVersion]);
 
   useEffect(() => {
     let active = true;
@@ -118,7 +116,7 @@ function ProviderDashboard() {
     return () => {
       active = false;
     };
-  }, [isApproved, user.serviceAreas, user.serviceCategories, opportunityVersion]);
+  }, [isApproved, workspaceVersion, opportunityVersion]);
 
   const openRequests = (dashboardData.requests || []).filter(
     (request) => !request.alreadyQuoted

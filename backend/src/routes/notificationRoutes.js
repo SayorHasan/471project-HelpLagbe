@@ -1,6 +1,7 @@
 import express from "express";
 import {
   getNotifications,
+  clearNotifications,
   markAllNotificationsRead,
   markNotificationRead,
 } from "../controllers/notificationController.js";
@@ -15,6 +16,7 @@ router.use(protect, authorizeRoles("provider", "customer", "admin"));
 
 router.get("/", getNotifications);
 router.patch("/read-all", markAllNotificationsRead);
+router.patch("/clear", clearNotifications);
 router.patch("/:notificationId/read", markNotificationRead);
 
 export default router;

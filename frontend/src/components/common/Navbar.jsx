@@ -2,9 +2,8 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { MapPin, Menu, X } from "lucide-react";
 import { useAuth } from "../../context/useAuth";
+import { SERVICE_AREAS } from "../../constants/serviceOptions";
 import UserAvatar from "./UserAvatar";
-
-const FEATURED_AREAS = ["Gulshan", "Banani", "Dhanmondi", "Uttara", "Mirpur"];
 
 function Navbar({ area = "Gulshan", onAreaChange = () => {} }) {
   const { user, loading, isAuthenticated, logout } = useAuth();
@@ -70,7 +69,7 @@ function Navbar({ area = "Gulshan", onAreaChange = () => {} }) {
               onChange={(event) => onAreaChange(event.target.value)}
               aria-label="Choose your Dhaka area"
             >
-              {FEATURED_AREAS.map((serviceArea) => (
+              {SERVICE_AREAS.map((serviceArea) => (
                 <option value={serviceArea} key={serviceArea}>
                   {serviceArea}
                 </option>
@@ -79,10 +78,9 @@ function Navbar({ area = "Gulshan", onAreaChange = () => {} }) {
           </label>
 
           <nav className="nav-links" aria-label="Main navigation">
-            <Link to="/" onClick={handleHomeClick}>Home</Link>
             <Link to="/#services" onClick={closeMenu}>Services</Link>
             <Link to="/#how-it-works" onClick={closeMenu}>How it works</Link>
-            <Link to="/#why-us" onClick={closeMenu}>Why HelpLagbe</Link>
+            <Link to="/#why-us" onClick={closeMenu}>Top pros</Link>
           </nav>
 
           <div className="nav-actions">

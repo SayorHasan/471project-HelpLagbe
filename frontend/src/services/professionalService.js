@@ -2,8 +2,8 @@ import api from "./api";
 
 const pendingProfessionalRequests = new Map();
 
-export const searchProfessionals = (filters) =>
-  api.get("/professionals", { params: filters }).then((res) => res.data);
+export const searchProfessionals = (filters, signal) =>
+  api.get("/professionals", { params: filters, signal }).then((res) => res.data);
 
 export const getProfessionalSuggestions = (keyword, signal) =>
   api.get("/professionals/suggestions", { params: { keyword }, signal })

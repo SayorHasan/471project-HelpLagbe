@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   CalendarDays,
@@ -29,11 +29,14 @@ const emptyForm = {
   description: "",
 };
 
-function MyComplaints() {
-  const { user } = useAuth();
+const pageSize = 20;
 
-  const [complaints, setComplaints] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 });
+function MyComplaints() {
+  const { user, refreshWorkspaceState } = useAuth();
+
+  const [cases, setCases] = useState({ items: [], page: 1, total: 0 });
+  const { items: complaints, page, total } = cases;
+  const [listError, setListError] = useState("");
   const [bookings, setBookings] = useState(null);
   const [bookingError, setBookingError] = useState("");
   const [params, setParams] = useSearchParams();
@@ -48,28 +51,42 @@ function MyComplaints() {
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLock = useRef(false);
+  const feedback = useRef(null);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [submittedId, setSubmittedId] = useState("");
 
-  const loadComplaints = async (page = 1, append = false) => {
+  useEffect(() => {
+    if (submittedId || error) feedback.current?.scrollIntoView({ block: "nearest" });
+  }, [submittedId, error]);
+
+  const loadComplaints = async (page = 1, isActive = () => true) => {
+    const append = page > 1;
     if (append) setLoadingMore(true);
     try {
-      const data = await getMyComplaints({ page, limit: 20 });
-      setComplaints((current) =>
-        append ? [...current, ...data.complaints] : data.complaints
-      );
-      setPagination({
-        page: data.page,
-        total: data.total,
-        totalPages: data.totalPages,
+      const data = await getMyComplaints({ page, limit: pageSize });
+      if (!isActive()) return;
+      setCases((current) => {
+        // A POST can finish before the initial GET, or shift a page boundary.
+        const byId = new Map(current.items.map((item) => [item._id, item]));
+        for (const item of data.complaints) byId.set(item._id, item);
+        const items = [...byId.values()];
+        const localOnly = append ? 0 : items.length - data.complaints.length;
+        return {
+          items,
+          page: data.page,
+          total: Math.max(current.total, data.total + localOnly, items.length),
+        };
       });
+      setListError("");
     } catch (loadError) {
-      setError(
+      if (!isActive()) return;
+      setListError(
         loadError.response?.data?.message || "Could not load complaints."
       );
     } finally {
-      setLoadingMore(false);
+      if (isActive()) setLoadingMore(false);
     }
   };
 
@@ -77,7 +94,7 @@ function MyComplaints() {
     let active = true;
     const loadPage = async () => {
       const history = getComplaintBookings();
-      const complaints = loadComplaints().finally(() => { if (active) setLoading(false); });
+      const complaints = loadComplaints(1, () => active).finally(() => { if (active) setLoading(false); });
       try {
         const items = await history;
         if (active) setBookings(items);
@@ -96,28 +113,42 @@ function MyComplaints() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (bookingId && !selectedBooking) return;
+    if (submitLock.current || (bookingId && !selectedBooking)) return;
     setError("");
-    setSuccess("");
+    setSubmittedId("");
 
     if (!form.subject.trim() || !form.description.trim()) {
       setError("Please write a subject and a description.");
       return;
     }
 
+    submitLock.current = true;
+    setIsSubmitting(true);
     try {
-      setSubmitting(true);
-      await createComplaint({ ...form, bookingId });
-      setSuccess(
-        "Your complaint was submitted with a 24-hour resolution target."
-      );
+      const { complaint } = await createComplaint({ ...form, bookingId });
+      const counterpart = user.role === "provider" ? selectedBooking?.customer : selectedBooking?.provider;
+      const created = {
+        ...complaint,
+        booking: selectedBooking || complaint.booking,
+        againstUser: counterpart || complaint.againstUser,
+      };
+      setCases((current) => {
+        const others = current.items.filter((item) => item._id !== created._id);
+        return {
+          ...current,
+          items: [created, ...others],
+          total: current.total + (others.length === current.items.length ? 1 : 0),
+        };
+      });
+      setSubmittedId(created._id);
       setForm(emptyForm);
       if (bookingId) selectBooking("");
-      await loadComplaints();
+      refreshWorkspaceState();
     } catch (err) {
       setError(err.response?.data?.message || "Could not submit complaint.");
     } finally {
-      setSubmitting(false);
+      submitLock.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -134,7 +165,7 @@ function MyComplaints() {
         </div>
         <div className="cp-hero-stats">
           <div>
-            <strong>{pagination.total}</strong>
+            <strong>{total}</strong>
             <span>Total complaints</span>
           </div>
         </div>
@@ -148,18 +179,19 @@ function MyComplaints() {
           </div>
 
           <BookingSelector
+            key={submittedId || "draft"}
             bookings={bookings}
             role={user.role}
             bookingId={bookingId}
             selected={selectedBooking}
             onSelect={selectBooking}
             error={bookingError}
-            disabled={submitting}
+            disabled={isSubmitting}
           />
 
           <label>
             Type of complaint
-            <select name="category" value={form.category} onChange={handleChange}>
+            <select name="category" value={form.category} onChange={handleChange} disabled={isSubmitting}>
               {Object.entries(categoryLabels).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -172,6 +204,7 @@ function MyComplaints() {
             Subject
             <input
               name="subject"
+              disabled={isSubmitting}
               value={form.subject}
               onChange={handleChange}
               maxLength={120}
@@ -183,6 +216,7 @@ function MyComplaints() {
             Description
             <textarea
               name="description"
+              disabled={isSubmitting}
               value={form.description}
               onChange={handleChange}
               maxLength={2000}
@@ -191,12 +225,16 @@ function MyComplaints() {
             />
           </label>
 
-          {error && <p className="cp-alert cp-alert-error">{error}</p>}
-          {success && <p className="cp-alert cp-alert-success">{success}</p>}
+          {error && <p ref={feedback} role="alert" className="cp-alert cp-alert-error">{error}</p>}
+          {submittedId && (
+            <p ref={feedback} role="status" className="cp-alert cp-alert-success">
+              Your complaint has been submitted. Our support team will review it within 24 hours.
+            </p>
+          )}
 
-          <button type="submit" className="cp-button" disabled={submitting || Boolean(bookingId && !selectedBooking)}>
+          <button type="submit" className="cp-button" disabled={isSubmitting || Boolean(bookingId && !selectedBooking)}>
             <Send size={16} />
-            {submitting ? "Submitting..." : "Submit complaint"}
+            {isSubmitting ? "Submitting..." : "Submit complaint"}
           </button>
         </form>
 
@@ -206,9 +244,10 @@ function MyComplaints() {
             <h2>Complaint cases</h2>
           </div>
 
-          {loading && <div className="cp-empty">Loading...</div>}
+          {listError && <p role="alert" className="cp-alert cp-alert-error">{listError}</p>}
+          {loading && complaints.length === 0 && <div className="cp-empty">Loading...</div>}
 
-          {!loading && complaints.length === 0 && (
+          {!loading && !listError && complaints.length === 0 && (
             <div className="cp-empty">
               <ShieldAlert size={34} />
               <p>You haven't filed any complaints.</p>
@@ -220,11 +259,11 @@ function MyComplaints() {
               <ComplaintCard key={complaint._id} complaint={complaint} />
             ))}
           </div>
-          {pagination.page < pagination.totalPages && (
+          {complaints.length < total && (
             <button
               type="button"
               className="cp-button"
-              onClick={() => loadComplaints(pagination.page + 1, true)}
+              onClick={() => loadComplaints(page + 1)}
               disabled={loadingMore}
             >
               {loadingMore ? "Loading..." : "Load more complaints"}
@@ -258,7 +297,7 @@ function ComplaintCard({ complaint }) {
         {complaint.booking && (
           <span>Booking: {complaint.booking.jobTitle || "Service"}</span>
         )}
-        {complaint.againstUser && (
+        {complaint.againstUser?.name && (
           <span>About: {complaint.againstUser.name}</span>
         )}
           {complaint.sla?.status && (

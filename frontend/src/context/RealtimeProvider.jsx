@@ -5,7 +5,7 @@ import RealtimeContext from "./RealtimeContext";
 import api from "../services/api";
 
 function RealtimeProvider({ children }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, refreshWorkspaceState } = useAuth();
   const socket = useMemo(() => {
     if (!isAuthenticated) return null;
 
@@ -24,12 +24,16 @@ function RealtimeProvider({ children }) {
       }
     };
     socket.on("disconnect", handleDisconnect);
+    socket.on("workspace:sync", refreshWorkspaceState);
+    socket.on("opportunities:refresh", refreshWorkspaceState);
     socket.connect();
     return () => {
       socket.off("disconnect", handleDisconnect);
+      socket.off("workspace:sync", refreshWorkspaceState);
+      socket.off("opportunities:refresh", refreshWorkspaceState);
       socket.disconnect();
     };
-  }, [socket]);
+  }, [socket, refreshWorkspaceState]);
 
   return (
     <RealtimeContext.Provider value={socket}>

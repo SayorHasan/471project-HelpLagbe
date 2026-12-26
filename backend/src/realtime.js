@@ -193,7 +193,21 @@ export const initializeRealtime = async (httpServer) => {
 export const refreshProviderOpportunities = (provider, previous) => {
   if (!io) return;
   try {
-    syncOpportunityRooms(io, provider, previous);
+    if (provider.role === "provider" && previous) {
+      syncOpportunityRooms(io, provider, previous);
+    }
+    const sessions = io.to(`user:${provider._id}`);
+    if (provider.role === "provider" && !previous) {
+      const rooms = getRealtimeRooms({
+        userId: String(provider._id),
+        role: provider.role,
+        serviceAreas: provider.serviceAreas,
+        serviceCategories: provider.serviceCategories,
+        providerApproved: provider.isActive && provider.providerVerification === "approved",
+      });
+      sessions.socketsJoin(rooms);
+    }
+    sessions.emit("workspace:sync");
   } catch (error) {
     // A realtime failure must not turn a committed save into an HTTP error.
     console.error("Failed to refresh provider opportunities", error);

@@ -24,6 +24,7 @@ import {
 import { useAuth } from "../context/useAuth";
 import RealtimeContext from "../context/RealtimeContext";
 import {
+  clearSavedNotifications,
   getNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -34,6 +35,7 @@ import { getCurrentUser } from "../services/authService";
 import { getUnreadMessageCount } from "../services/messageService";
 import { getSidebarCounts } from "../services/dashboardService";
 import UserAvatar from "../components/common/UserAvatar";
+import NotificationPopover from "./NotificationPopover";
 import "./dashboard.css";
 
 const navigation = {
@@ -83,7 +85,6 @@ const sidebarBadges = {
 
 // Existing socket events that can change a count.
 const sidebarCountEvents = [
-  "opportunities:refresh",
   "request:updated",
   "quotation:updated",
   "booking:created",
@@ -109,47 +110,29 @@ const normalizeNotification = (notification, fallbackTitle) => ({
   persistent: Boolean(notification?._id),
   title: notification?.title || notification?.message || fallbackTitle,
   message: notification?.message || "",
-  read: Boolean(notification?.readAt || notification?.read),
+  isRead: Boolean(notification?.isRead || notification?.readAt || notification?.read),
   createdAt: new Date(notification?.createdAt || Date.now()),
 });
 
 const paymentNoticeId = (notice) =>
   `payment:${notice.bookingId}:${notice.paymentAction}:${new Date(notice.createdAt).getTime()}`;
 
-function readPaymentNoticeIds(key) {
-  try {
-    const value = JSON.parse(sessionStorage.getItem(key) || "[]");
-    return new Set(Array.isArray(value) ? value : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function markPaymentNoticesRead(key, notifications) {
-  try {
-    const ids = readPaymentNoticeIds(key);
-    for (const notification of notifications) {
-      if (notification.id.startsWith("payment:")) ids.add(notification.id);
-    }
-    sessionStorage.setItem(key, JSON.stringify([...ids].slice(-100)));
-  } catch {
-    // Browser storage is optional; in-memory notifications still work.
-  }
-}
-
 function DashboardLayout() {
-  const { user, logout, updateUser } = useAuth();
+  const { user, logout, updateUser, workspaceVersion } = useAuth();
   const socket = useContext(RealtimeContext);
   const navigate = useNavigate();
   const location = useLocation();
-  const noticeStorageKey = `helplagbe:payment-notices:${user.id || user._id}`;
+  const notificationRevision = useRef(0);
+  const pendingReads = useRef(new Set());
+  const [reading, setReading] = useState(false);
+  const [bulkPending, setBulkPending] = useState(false);
   const notificationPanelRef = useRef(null);
   const unreadMessageCountsByBooking = useRef(new Map());
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [notificationPagination, setNotificationPagination] = useState({
     page: 1,
-    total: 0,
+    unloadedUnread: 0,
     totalPages: 0,
   });
   const [loadingMoreNotifications, setLoadingMoreNotifications] = useState(false);
@@ -164,7 +147,10 @@ function DashboardLayout() {
     (item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
   );
   const pageTitle = activeMenuItem?.label || "Workspace";
-  const unreadCount = notifications.filter((notification) => !notification.read).length;
+  // Socket and payment alerts are already in the local list. Only add the
+  // saved unread rows that haven't been loaded yet.
+  const unreadCount = notifications.filter((item) => !item.isRead).length +
+    notificationPagination.unloadedUnread;
   const isViewingCustomerRequests =
     location.pathname === "/customer/requests" ||
     /^\/customer\/requests\/[^/]+\/quotations\/?$/.test(location.pathname);
@@ -174,25 +160,28 @@ function DashboardLayout() {
     let active = true;
     const restoreNotices = async () => {
       try {
+        const revision = notificationRevision.current;
         const notices = await getPaymentNotices();
-        if (!active) return;
-        const seen = readPaymentNoticeIds(noticeStorageKey);
+        if (!active || revision !== notificationRevision.current || pendingReads.current.has("all")) return;
         const restored = notices.flatMap((notice) => {
           const action = getNotificationAction("booking:updated", notice, user.role);
-          const id = paymentNoticeId(notice);
+          const id = notice.id || paymentNoticeId(notice);
           return action ? [{
             id,
             title: action.title,
             path: action.path,
             actionLabel: action.actionLabel,
             createdAt: new Date(notice.createdAt),
-            read: seen.has(id),
+            paymentAction: notice.paymentAction,
+            isRead: Boolean(notice.isRead),
           }] : [];
         });
         setNotifications((current) => {
-          const existing = new Set(current.map((item) => item.id));
-          return [...current, ...restored.filter((item) => !existing.has(item.id))]
-            .sort((a, b) => b.createdAt - a.createdAt);
+          const byId = new Map(current.map((item) => [item.id, item]));
+          for (const notice of restored) {
+            if (!pendingReads.current.has(notice.id)) byId.set(notice.id, notice);
+          }
+          return [...byId.values()].sort((a, b) => b.createdAt - a.createdAt);
         });
       } catch {
         // Live notifications still work if the saved notices cannot be loaded.
@@ -201,7 +190,7 @@ function DashboardLayout() {
     restoreNotices();
     socket?.on("connect", restoreNotices);
     return () => { active = false; socket?.off("connect", restoreNotices); };
-  }, [socket, user.role, noticeStorageKey]);
+  }, [socket, user.role, workspaceVersion]);
 
   // Sidebar count badges: one fetch on mount, then a refresh (debounced so a
   // burst of events causes one request) after socket events, reconnects and
@@ -236,7 +225,7 @@ function DashboardLayout() {
       sidebarCountEvents.forEach((event) => socket?.off(event, scheduleRefresh));
       socket?.off("connect", scheduleRefresh);
     };
-  }, [socket, user.role, user.serviceAreas, user.serviceCategories, location.pathname]);
+  }, [socket, user.role, workspaceVersion, location.pathname]);
 
   useEffect(() => {
     if (!["customer", "provider"].includes(user.role)) return undefined;
@@ -327,7 +316,7 @@ function DashboardLayout() {
       document.removeEventListener("visibilitychange", refreshWhenVisible);
       window.removeEventListener("focus", refreshUnreadCount);
     };
-  }, [socket, user.id, user._id, user.role]);
+  }, [socket, user.id, user._id, user.role, workspaceVersion]);
 
   useEffect(() => {
     if (!socket) return undefined;
@@ -354,7 +343,12 @@ function DashboardLayout() {
           payload,
           notificationTitle
         );
+        notification.event = event;
         if (action) notification.title = notificationTitle;
+        if (!action && payload?.bookingId && event.startsWith("booking:")) {
+          notification.path = `/${user.role}/bookings/${payload.bookingId}`;
+          notification.actionLabel = "View booking";
+        }
         if (action) {
           notification.path = action.path;
           notification.actionLabel = action.actionLabel;
@@ -362,14 +356,11 @@ function DashboardLayout() {
         if (payload?.paymentAction && action) {
           notification.id = paymentNoticeId(payload);
           notification.persistent = false;
-          notification.read = readPaymentNoticeIds(noticeStorageKey).has(
-            notification.id
-          );
         }
 
         setNotifications((current) =>
           [
-            notification,
+            current.find((item) => item.id === notification.id && item.isRead) || notification,
             ...current.filter((item) => item.id !== notification.id),
           ].sort(
             (first, second) =>
@@ -386,7 +377,7 @@ function DashboardLayout() {
     return () => {
       listeners.forEach(({ event, handler }) => socket.off(event, handler));
     };
-  }, [isViewingCustomerRequests, noticeStorageKey, socket, user.role, updateUser]);
+  }, [isViewingCustomerRequests, socket, user.role, updateUser]);
 
   useEffect(() => {
     if (!socket) return undefined;
@@ -455,27 +446,30 @@ function DashboardLayout() {
     async (isActive = () => true, page = 1, append = false) => {
       try {
         if (append) setLoadingMoreNotifications(true);
+        const revision = notificationRevision.current;
         const data = await getNotifications({ page, limit: 20 });
-        if (!isActive()) return;
+        if (!isActive() || revision !== notificationRevision.current || pendingReads.current.size) return;
 
-        setNotificationPagination({
-          page: data.page || page,
-          total: data.total ?? data.notifications?.length ?? 0,
-          totalPages: data.totalPages ?? 1,
-        });
         const persistentNotifications = (data.notifications || []).map(
           (notification) =>
             normalizeNotification(notification, "Saved notification")
         );
+        const pageUnread = persistentNotifications.filter((item) => !item.isRead).length;
+        setNotificationPagination((previous) => ({
+          page: data.page || page,
+          unloadedUnread: page >= data.totalPages ? 0 : Math.max(0,
+            (append ? previous.unloadedUnread : data.unreadCount ?? data.total ?? 0) - pageUnread
+          ),
+          totalPages: data.totalPages ?? 1,
+        }));
         setNotifications((current) => {
           const byId = new Map(
             current
-              .filter((notification) => notification.persistent)
+              .filter((notification) => append && notification.persistent)
               .map((notification) => [notification.id, notification])
           );
           for (const notification of persistentNotifications) {
-            const existing = byId.get(notification.id);
-            if (!existing?.read) byId.set(notification.id, notification);
+            byId.set(notification.id, notification);
           }
 
           return [
@@ -525,7 +519,7 @@ function DashboardLayout() {
       document.removeEventListener("visibilitychange", refreshWhenVisible);
       window.removeEventListener("focus", refresh);
     };
-  }, [loadSavedNotifications, socket, user.role]);
+  }, [loadSavedNotifications, socket, user.role, workspaceVersion]);
 
   useEffect(() => {
     if (!quotationToast) return undefined;
@@ -554,102 +548,79 @@ function DashboardLayout() {
     };
   }, [notificationsOpen]);
 
-  // Opening the panel counts as viewing: saved notifications lose their unread
-  // mark (badge and server) without being removed from the list.
-  const hasUnreadSaved = notifications.some(
-    (notification) => notification.persistent && !notification.read
-  );
-  const markingViewedRef = useRef(false);
-  useEffect(() => {
-    if (!notificationsOpen || !hasUnreadSaved || markingViewedRef.current) return;
-    markingViewedRef.current = true;
-    markAllNotificationsRead()
-      .then(() => {
-        setNotifications((current) =>
-          current.map((notification) =>
-            notification.persistent && !notification.read
-              ? { ...notification, read: true, readAt: new Date().toISOString() }
-              : notification
-          )
-        );
-      })
-      .catch(() => {
-        // Keep the unread marks; clicking one still marks it read.
-      })
-      .finally(() => {
-        markingViewedRef.current = false;
-      });
-  }, [notificationsOpen, hasUnreadSaved]);
-
   const handleLogout = () => {
     logout();
     navigate("/login");
   };
 
-  const toggleNotifications = () => {
-    markPaymentNoticesRead(noticeStorageKey, notifications);
-    setNotifications((current) =>
-      current.map((notification) =>
-        notification.id.startsWith("payment:")
-          ? { ...notification, read: true }
-          : notification
-      )
-    );
-    setNotificationsOpen((isOpen) => !isOpen);
-  };
-
   const handleNotificationClick = async (notification) => {
-    let readAt = notification.readAt;
-    if (notification.persistent && !notification.read) {
-      try {
-        const result = await markNotificationRead(notification.id);
-        readAt = result.notification.readAt;
-        setNotificationError("");
-      } catch (error) {
-        setNotificationError(
-          error.response?.data?.message ||
-            "Unable to mark this notification as read."
-        );
-        return;
-      }
+    const { id, persistent, isRead } = notification;
+    const target = notification.targetPath || notification.path;
+    if (target) {
+      setNotificationsOpen(false);
+      navigate(target);
     }
+    if (isRead || pendingReads.current.has(id) || bulkPending) return;
 
-    setNotifications((current) =>
-      current.map((item) =>
-        item.id === notification.id
-          ? {
-              ...item,
-              read: true,
-              readAt: readAt || item.readAt || new Date().toISOString(),
-            }
-          : item
-      )
-    );
-    if (notification.id.startsWith("payment:")) {
-      markPaymentNoticesRead(noticeStorageKey, [notification]);
+    const updateRead = (value) => {
+      setNotifications((current) => current.map((item) =>
+        item.id === id ? { ...item, isRead: value } : item
+      ));
+    };
+
+    updateRead(true);
+    setNotificationError("");
+    // Socket-only events without a server record live for this session.
+    if (!persistent && !id.startsWith("payment:")) return;
+    pendingReads.current.add(id);
+    setReading(true);
+    notificationRevision.current += 1;
+    try {
+      await markNotificationRead(id);
+    } catch {
+      updateRead(false);
+      setNotificationError("Could not mark the notification as read. Please try again.");
+    } finally {
+      notificationRevision.current += 1;
+      pendingReads.current.delete(id);
+      setReading(pendingReads.current.size > 0);
     }
-    setNotificationsOpen(false);
-    const targetPath = notification.targetPath || notification.path;
-    if (targetPath) navigate(targetPath);
   };
 
-  const clearNotifications = async () => {
-    if (["provider", "customer", "admin"].includes(user.role)) {
-      try {
-        await markAllNotificationsRead();
-      } catch (error) {
-        setNotificationError(
-          error.response?.data?.message ||
-            "Unable to clear your saved notifications."
-        );
-        return;
-      }
-    }
-
-    markPaymentNoticesRead(noticeStorageKey, notifications);
-    setNotifications([]);
-    setNotificationPagination({ page: 1, total: 0, totalPages: 0 });
+  const updateAllNotifications = async (clear) => {
+    if (bulkPending || pendingReads.current.size) return;
+    const previous = notificationPagination;
+    const affected = new Set(notifications.filter((item) => !item.isRead).map((item) => item.id));
+    setBulkPending(true);
+    pendingReads.current.add("all");
+    notificationRevision.current += 1;
     setNotificationError("");
+    if (!clear) {
+      setNotifications((current) => current.map((item) => ({ ...item, isRead: true })));
+      setNotificationPagination((current) => ({ ...current, unloadedUnread: 0 }));
+    }
+    try {
+      if (clear) {
+        const ids = new Set(notifications.map((item) => item.id));
+        await clearSavedNotifications();
+        setNotifications((current) => current.filter((item) => !ids.has(item.id)));
+        setNotificationPagination({ page: 1, unloadedUnread: 0, totalPages: 0 });
+      } else {
+        await markAllNotificationsRead();
+      }
+    } catch {
+      if (!clear) {
+        setNotificationPagination(previous);
+        setNotifications((current) => current.map((item) =>
+          affected.has(item.id) ? { ...item, isRead: false } : item
+        ));
+      }
+      setNotificationError("Could not update notifications. Please try again.");
+    } finally {
+      notificationRevision.current += 1;
+      pendingReads.current.delete("all");
+      setBulkPending(false);
+    }
   };
 
   return (
@@ -738,7 +709,7 @@ function DashboardLayout() {
               <button
                 type="button"
                 className="notification-trigger"
-                onClick={toggleNotifications}
+                onClick={() => setNotificationsOpen((open) => !open)}
                 aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
                 aria-expanded={notificationsOpen}
                 aria-controls="dashboard-notifications"
@@ -746,111 +717,25 @@ function DashboardLayout() {
                 <Bell size={20} aria-hidden="true" />
                 {unreadCount > 0 && (
                   <span className="notification-badge" aria-hidden="true">
-                    {unreadCount > 9 ? "9+" : unreadCount}
+                    {unreadCount}
                   </span>
                 )}
               </button>
 
               {notificationsOpen && (
-                <section
-                  className="notification-popover"
-                  id="dashboard-notifications"
-                  aria-label="Recent in-app alerts"
-                >
-                  <div className="notification-popover-heading">
-                    <div>
-                      <p>IN-APP UPDATES</p>
-                      <h2>Notifications</h2>
-                    </div>
-                    <button
-                      type="button"
-                      className="notification-close"
-                      onClick={() => setNotificationsOpen(false)}
-                      aria-label="Close notifications"
-                    >
-                      <X size={17} aria-hidden="true" />
-                    </button>
-                  </div>
-                  {notifications.length ? (
-                    <>
-                      <ul className="notification-list">
-                        {notifications.map((notification) => (
-                          <li
-                            key={notification.id}
-                            className={`notification-item ${notification.read ? "is-read" : ""}`}
-                          >
-                            <button
-                              type="button"
-                              className="notification-item-button"
-                              onClick={() =>
-                                handleNotificationClick(notification)
-                              }
-                            >
-                              <span className="notification-item-icon">
-                                <Bell size={16} aria-hidden="true" />
-                              </span>
-                              <span className="notification-item-copy">
-                                <strong>{notification.title}</strong>
-                                {notification.message && (
-                                  <span>{notification.message}</span>
-                                )}
-                                <time>
-                                  {notification.createdAt.toLocaleTimeString([], {
-                                    hour: "numeric",
-                                    minute: "2-digit",
-                                  })}
-                                </time>
-                                {notification.actionLabel && (
-                                  <span className="notification-action-label">
-                                    {notification.actionLabel}
-                                  </span>
-                                )}
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                      <button
-                        type="button"
-                        className="notification-clear"
-                        onClick={clearNotifications}
-                      >
-                        Clear notifications
-                      </button>
-                      {notificationPagination.page <
-                        notificationPagination.totalPages && (
-                        <button
-                          type="button"
-                          className="notification-clear"
-                          onClick={() =>
-                            loadSavedNotifications(
-                              () => true,
-                              notificationPagination.page + 1,
-                              true
-                            )
-                          }
-                          disabled={loadingMoreNotifications}
-                        >
-                          {loadingMoreNotifications
-                            ? "Loading…"
-                            : "Load more notifications"}
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <p className="notification-empty">
-                      No unread notifications.
-                    </p>
-                  )}
-                  {notificationError && (
-                    <p className="notification-error" role="alert">
-                      {notificationError}
-                    </p>
-                  )}
-                  <p className="notification-channel-note">
-                    "Saved notifications remain available when you return."
-                  </p>
-                </section>
+                <NotificationPopover
+                  notifications={notifications}
+                  unreadCount={unreadCount}
+                  onClick={handleNotificationClick}
+                  onClose={() => setNotificationsOpen(false)}
+                  onReadAll={() => updateAllNotifications(false)}
+                  onClear={() => updateAllNotifications(true)}
+                  busy={bulkPending || reading}
+                  error={notificationError}
+                  hasMore={notificationPagination.page < notificationPagination.totalPages}
+                  loadingMore={loadingMoreNotifications}
+                  onLoadMore={() => loadSavedNotifications(() => true, notificationPagination.page + 1, true)}
+                />
               )}
             </div>
 

@@ -61,11 +61,21 @@ const notificationSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    clearedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
 
 notificationSchema.index({ recipient: 1, readAt: 1, createdAt: -1, _id: -1 });
+notificationSchema.index({ recipient: 1, clearedAt: 1, createdAt: -1, _id: -1 });
+// Both request creation and later settings saves can discover the same job.
+notificationSchema.index(
+  { recipient: 1, requestId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { type: "new-job-available", requestId: { $type: "objectId" } },
+  }
+);
 
 const Notification = mongoose.model("Notification", notificationSchema);
 

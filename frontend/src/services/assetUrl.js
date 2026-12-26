@@ -1,7 +1,7 @@
 import { API_URL } from "./api";
 
 const API_ORIGIN = new URL(
-  import.meta.env.VITE_API_ORIGIN || new URL(API_URL).origin
+  import.meta.env.VITE_API_ORIGIN || new URL(API_URL, window.location.origin).origin
 ).origin;
 
 export const resolveAssetUrl = (path) => {

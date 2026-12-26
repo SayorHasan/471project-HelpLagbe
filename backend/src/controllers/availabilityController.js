@@ -1,6 +1,7 @@
 
 import mongoose from "mongoose";
 import Availability from "../models/Availability.js";
+import { syncProviderOpportunities } from "../services/syncProviderOpportunities.js";
 import Booking from "../models/Booking.js";
 import { isScheduleConfigured } from "../utils/scheduleSetup.js";
 import {
@@ -268,6 +269,7 @@ export const updateMyAvailability = async (req, res) => {
       }
     );
 
+    await syncProviderOpportunities(req.user._id);
     return res.status(200).json({
       success: true,
       message: "Availability updated successfully.",

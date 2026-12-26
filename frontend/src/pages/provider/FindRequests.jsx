@@ -35,7 +35,7 @@ const emptyQuotationForm = {
 };
 
 function FindRequests() {
-  const { user } = useAuth();
+  const { workspaceVersion } = useAuth();
   const requestVersion = useRef(0);
   const socket = useRealtimeSocket();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -111,18 +111,16 @@ function FindRequests() {
     queueMicrotask(() => {
       if (active) fetchRequests();
     });
-    socket?.on("opportunities:refresh", refresh);
     socket?.on("connect", refresh);
     socket?.on("request:updated", refresh);
 
     return () => {
       active = false;
       requestVersion.current += 1;
-      socket?.off("opportunities:refresh", refresh);
       socket?.off("connect", refresh);
       socket?.off("request:updated", refresh);
     };
-  }, [fetchRequests, refresh, socket, user.serviceAreas, user.serviceCategories]);
+  }, [fetchRequests, refresh, socket, workspaceVersion]);
 
   useEffect(() => {
     if (highlightedRequest && requests.some((request) => request._id === highlightedRequest)) {

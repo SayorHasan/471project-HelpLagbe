@@ -6,11 +6,16 @@ export const getNotifications = async (params = {}) => {
 };
 
 export const markNotificationRead = async (notificationId) => {
-  const response = await api.patch(`/notifications/${notificationId}/read`);
+  const response = await api.patch(`/notifications/${encodeURIComponent(notificationId)}/read`);
   return response.data;
 };
 
 export const markAllNotificationsRead = async () => {
   const response = await api.patch("/notifications/read-all");
+  return response.data;
+};
+
+export const clearSavedNotifications = async () => {
+  const response = await api.patch("/notifications/clear");
   return response.data;
 };

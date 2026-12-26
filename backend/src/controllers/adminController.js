@@ -1,5 +1,6 @@
 
 import mongoose from "mongoose";
+import { syncProviderOpportunities } from "../services/syncProviderOpportunities.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import Booking from "../models/Booking.js";
@@ -428,6 +429,7 @@ export const updateProviderVerification = async (req, res) => {
           "Your provider application was approved. You can now find requests and send quotations.",
         targetPath: "/provider/dashboard",
       }]);
+      await syncProviderOpportunities(provider._id);
     }
 
     if (status === "rejected") {
@@ -556,6 +558,7 @@ export const setProviderSuspension = async (req, res) => {
       targetPath: "/provider/dashboard",
     }]);
     if (suspended) disconnectTargetSockets(provider._id);
+    else await syncProviderOpportunities(provider._id);
 
     return res.status(200).json({
       success: true,

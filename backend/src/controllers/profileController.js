@@ -1,5 +1,5 @@
 import { opportunityRooms } from "../utils/realtimeRooms.js";
-import { refreshProviderOpportunities } from "../realtime.js";
+import { syncProviderOpportunities } from "../services/syncProviderOpportunities.js";
 import fs from "fs";
 import path from "path";
 import mongoose from "mongoose";
@@ -118,7 +118,7 @@ export const updateMyProfile = async (req, res) => {
     }
 
     await user.save();
-    if (previousRooms) refreshProviderOpportunities(user, previousRooms);
+    if (previousRooms) await syncProviderOpportunities(user._id, previousRooms);
 
     return res.status(200).json({
       success: true,
@@ -158,6 +158,7 @@ export const uploadProfilePhoto = async (req, res) => {
 
     user.profileImage = await saveImageToDb(req.file);
     await user.save();
+    if (user.role === "provider") await syncProviderOpportunities(user._id);
 
     deleteImageFile(oldImageUrl);
     await deleteImageFromDb(oldImageUrl);
@@ -184,6 +185,7 @@ export const removeProfilePhoto = async (req, res) => {
 
     user.profileImage = "";
     await user.save();
+    if (user.role === "provider") await syncProviderOpportunities(user._id);
 
     deleteImageFile(oldImageUrl);
     await deleteImageFromDb(oldImageUrl);
@@ -231,6 +233,7 @@ export const addPortfolioImage = async (req, res) => {
     });
 
     await user.save();
+    await syncProviderOpportunities(user._id);
 
     return res.status(201).json({
       success: true,
@@ -277,6 +280,7 @@ export const deletePortfolioImage = async (req, res) => {
 
     image.deleteOne();
     await user.save();
+    await syncProviderOpportunities(user._id);
 
     deleteImageFile(imageUrl);
     await deleteImageFromDb(imageUrl);

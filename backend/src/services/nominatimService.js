@@ -85,7 +85,7 @@ export const searchAddresses = async (query) => {
             {
               place_id: result.place_id,
               display_name: result.display_name,
-              address: result.address || {},
+              ...(result.address && { address: result.address }),
               lat: coordinates.lat,
               lon: coordinates.lng,
             },
@@ -112,7 +112,7 @@ export const reverseGeocode = async ({ lat, lng }) => {
       `${NOMINATIM_URL}/reverse?${params.toString()}`
     );
     return result.display_name
-      ? { display_name: result.display_name, address: result.address || {} }
+      ? { display_name: result.display_name, ...(result.address && { address: result.address }) }
       : null;
   });
 };

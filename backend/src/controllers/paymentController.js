@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
 import Booking from "../models/Booking.js";
+import PaymentNoticeState from "../models/PaymentNoticeState.js";
 import { emitToUsers } from "../realtime.js";
 import { buildPaymentUpdate, currentPaymentAction } from "../utils/paymentNotifications.js";
 import { getClientOrigin } from "../utils/clientOrigin.js";
@@ -214,9 +215,14 @@ export async function getPaymentNotices(req, res) {
       status: "completed",
     }).select("jobTitle status agreedPrice paymentStatus paymentMethod paymentAmount cashReceiptStatus updatedAt")
       .sort({ updatedAt: -1 }).limit(12).lean();
+    const state = await PaymentNoticeState.findById(req.user._id).lean();
     const notices = bookings.flatMap((booking) => {
       const action = currentPaymentAction(booking);
-      return action ? [buildPaymentUpdate(booking, action)] : [];
+      if (!action || booking.updatedAt <= state?.clearedThrough) return [];
+      const notice = buildPaymentUpdate(booking, action);
+      const id = `payment:${notice.bookingId}:${action}:${notice.createdAt.getTime()}`;
+      const isRead = booking.updatedAt <= state?.readThrough || Boolean(state?.readIds?.includes(id));
+      return [{ ...notice, id, isRead }];
     }).slice(0, 8);
     return res.json({ success: true, notices });
   } catch (error) {

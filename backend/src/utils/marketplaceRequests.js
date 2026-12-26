@@ -13,7 +13,7 @@ import { buildAreaMatchCondition } from "./areaMatching.js";
 // Used by Find Requests and by the sidebar count so they cannot disagree.
 export const findMarketplaceRequestsForProvider = async (
   provider,
-  { populateCustomer = true } = {}
+  { populateCustomer = true, forNotification = false } = {}
 ) => {
   const categories = provider.serviceCategories || [];
   const areas = provider.serviceAreas || [];
@@ -42,11 +42,17 @@ export const findMarketplaceRequestsForProvider = async (
     request: { $in: serviceRequests.map((request) => request._id) },
   });
 
+  const quotationsByRequest = new Map(
+    myQuotations.map((quotation) => [String(quotation.request), quotation])
+  );
   const results = serviceRequests
     .filter((request) => {
-      const alreadyQuoted = myQuotations.some(
-        (quotation) => quotation.request.toString() === request._id.toString()
-      );
+      const alreadyQuoted = quotationsByRequest.has(String(request._id));
+      // Direct and quoted requests remain visible in the feed. New alerts
+      // always require an unquoted request and a free working window.
+      if (forNotification) {
+        return !alreadyQuoted && isProviderFreeForRequest(availability, busyBookings, request);
+      }
       return (
         alreadyQuoted ||
         request.targetProvider ||
@@ -54,9 +60,7 @@ export const findMarketplaceRequestsForProvider = async (
       );
     })
     .map((request) => {
-      const myQuotation = myQuotations.find(
-        (quotation) => quotation.request.toString() === request._id.toString()
-      );
+      const myQuotation = quotationsByRequest.get(String(request._id));
 
       return {
         ...request.toObject(),
