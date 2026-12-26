@@ -3,6 +3,7 @@ import { findMarketplaceRequestsForProvider } from "../utils/marketplaceRequests
 // GET /api/marketplace/requests
 export const getMarketplaceRequests = async (req, res) => {
   try {
+    res.set("Cache-Control", "private, no-store");
     const { needsProfile, hasAvailability, results } =
       await findMarketplaceRequestsForProvider(req.user);
 

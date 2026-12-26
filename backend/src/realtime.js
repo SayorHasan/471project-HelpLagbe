@@ -11,6 +11,7 @@ import {
 } from "./utils/clientOrigin.js";
 import {
   getRealtimeRooms,
+  syncOpportunityRooms,
   publishToApprovedProviders,
   publishToRooms,
   publishToUsers,
@@ -94,7 +95,7 @@ export const initializeRealtime = async (httpServer) => {
 
     try {
       const user = await User.findById(decoded.id).select(
-        "_id role isActive providerVerification serviceAreas tokenVersion"
+        "_id role isActive providerVerification serviceAreas serviceCategories tokenVersion"
       );
 
       if (
@@ -111,6 +112,7 @@ export const initializeRealtime = async (httpServer) => {
         user.role === "provider" &&
         user.providerVerification === "approved";
       socket.data.serviceAreas = user.serviceAreas;
+      socket.data.serviceCategories = user.serviceCategories;
       socket.data.tokenExpiresAt = decoded.exp
         ? decoded.exp * 1000
         : null;
@@ -186,6 +188,16 @@ export const initializeRealtime = async (httpServer) => {
   });
 
   return io;
+};
+
+export const refreshProviderOpportunities = (provider, previous) => {
+  if (!io) return;
+  try {
+    syncOpportunityRooms(io, provider, previous);
+  } catch (error) {
+    // A realtime failure must not turn a committed save into an HTTP error.
+    console.error("Failed to refresh provider opportunities", error);
+  }
 };
 
 export const emitToUsers = (userIds, event, payload) => {

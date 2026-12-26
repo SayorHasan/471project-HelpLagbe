@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Search,
@@ -25,6 +25,7 @@ import {
 import { getMarketplaceRequests } from "../../services/marketplaceService";
 import { createQuotation } from "../../services/quotationService";
 import "./find-requests.css";
+import { useAuth } from "../../context/useAuth";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 
 const emptyQuotationForm = {
@@ -34,6 +35,8 @@ const emptyQuotationForm = {
 };
 
 function FindRequests() {
+  const { user } = useAuth();
+  const requestVersion = useRef(0);
   const socket = useRealtimeSocket();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeRequest = searchParams.get("requestId");
@@ -76,65 +79,50 @@ function FindRequests() {
       ?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [activeRequest, loading, requests]);
 
-  const fetchRequests = useCallback(async (isRefresh = false) => {
+  const fetchRequests = useCallback(async () => {
+    const version = ++requestVersion.current;
     try {
-      if (isRefresh) {
-        setRefreshing(true);
-      }
-
       const data = await getMarketplaceRequests();
+      if (version !== requestVersion.current) return;
       setRequests(data.serviceRequests || []);
       setEmptyMessage(data.message || "");
       setError("");
     } catch (err) {
+      if (version !== requestVersion.current) return;
       setError(
         err.response?.data?.message ||
           "Failed to load service requests."
       );
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (version === requestVersion.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
+  const refresh = useCallback(() => {
+    setRefreshing(true);
+    return fetchRequests();
+  }, [fetchRequests]);
+
   useEffect(() => {
     let active = true;
-    getMarketplaceRequests()
-      .then((data) => {
-        if (!active) return;
-        setRequests(data.serviceRequests || []);
-        setEmptyMessage(data.message || "");
-        setError("");
-      })
-      .catch((err) => {
-        if (active) {
-          setError(
-            err.response?.data?.message ||
-              "Failed to load service requests."
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    queueMicrotask(() => {
+      if (active) fetchRequests();
+    });
+    socket?.on("opportunities:refresh", refresh);
+    socket?.on("connect", refresh);
+    socket?.on("request:updated", refresh);
 
     return () => {
       active = false;
+      requestVersion.current += 1;
+      socket?.off("opportunities:refresh", refresh);
+      socket?.off("connect", refresh);
+      socket?.off("request:updated", refresh);
     };
-  }, []);
-
-  useEffect(() => {
-    if (!socket) return undefined;
-
-    const refresh = () => fetchRequests(true);
-    socket.on("connect", refresh);
-    socket.on("request:updated", refresh);
-
-    return () => {
-      socket.off("connect", refresh);
-      socket.off("request:updated", refresh);
-    };
-  }, [fetchRequests, socket]);
+  }, [fetchRequests, refresh, socket, user.serviceAreas, user.serviceCategories]);
 
   useEffect(() => {
     if (highlightedRequest && requests.some((request) => request._id === highlightedRequest)) {
@@ -362,7 +350,7 @@ function FindRequests() {
 
           <button
             className="find-refresh-button"
-            onClick={() => fetchRequests(true)}
+            onClick={refresh}
             disabled={refreshing}
           >
             <RefreshCw
@@ -402,7 +390,7 @@ function FindRequests() {
 
             <button
               className="find-refresh-button"
-              onClick={() => fetchRequests(true)}
+              onClick={refresh}
               disabled={refreshing}
             >
               <RefreshCw

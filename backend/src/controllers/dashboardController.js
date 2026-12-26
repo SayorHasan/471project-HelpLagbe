@@ -4,6 +4,7 @@ import { getUnreadConversationSummary } from "./workspaceController.js";
 // GET /api/dashboard/sidebar-counts
 export const getDashboardSidebarCounts = async (req, res) => {
   try {
+    res.set("Cache-Control", "private, no-store");
     const counts = await getSidebarCounts(req.user, {
       getUnreadSummary: getUnreadConversationSummary,
     });

@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/socket.io/:path*",
+      "destination": "https://helplagbe-backend.onrender.com/socket.io/:path*"
+    },
+    {
       "source": "/api/:path*",
       "destination": "https://helplagbe-backend.onrender.com/api/:path*"
     },

@@ -83,6 +83,7 @@ const sidebarBadges = {
 
 // Existing socket events that can change a count.
 const sidebarCountEvents = [
+  "opportunities:refresh",
   "request:updated",
   "quotation:updated",
   "booking:created",
@@ -225,7 +226,7 @@ function DashboardLayout() {
       timer = setTimeout(refreshCounts, 250);
     };
 
-    scheduleRefresh();
+    refreshCounts();
     sidebarCountEvents.forEach((event) => socket?.on(event, scheduleRefresh));
     socket?.on("connect", scheduleRefresh);
 
@@ -235,7 +236,7 @@ function DashboardLayout() {
       sidebarCountEvents.forEach((event) => socket?.off(event, scheduleRefresh));
       socket?.off("connect", scheduleRefresh);
     };
-  }, [socket, user.role, location.pathname]);
+  }, [socket, user.role, user.serviceAreas, user.serviceCategories, location.pathname]);
 
   useEffect(() => {
     if (!["customer", "provider"].includes(user.role)) return undefined;

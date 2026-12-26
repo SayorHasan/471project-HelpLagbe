@@ -14,6 +14,7 @@ import {
   MapPin,
 } from "lucide-react";
 
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import { useAuth } from "../../context/useAuth";
 import { getProviderBookings } from "../../services/bookingService";
 import { getMyReviews } from "../../services/reviewService";
@@ -24,6 +25,17 @@ import "./dashboard.css";
 
 function ProviderDashboard() {
   const { user } = useAuth();
+  const socket = useRealtimeSocket();
+  const [opportunityVersion, setOpportunityVersion] = useState(0);
+  useEffect(() => {
+    const refresh = () => setOpportunityVersion((version) => version + 1);
+    socket?.on("opportunities:refresh", refresh);
+    socket?.on("connect", refresh);
+    return () => {
+      socket?.off("opportunities:refresh", refresh);
+      socket?.off("connect", refresh);
+    };
+  }, [socket]);
   const isApproved = user.providerVerification === "approved";
   const [dashboardData, setDashboardData] = useState({
     requests: null,
@@ -106,7 +118,7 @@ function ProviderDashboard() {
     return () => {
       active = false;
     };
-  }, [isApproved]);
+  }, [isApproved, user.serviceAreas, user.serviceCategories, opportunityVersion]);
 
   const openRequests = (dashboardData.requests || []).filter(
     (request) => !request.alreadyQuoted

@@ -1,8 +1,35 @@
+export const opportunityRooms = ({ serviceAreas, serviceCategories }) => {
+  const rooms = new Set();
+  for (const [prefix, values] of [["area", serviceAreas], ["category", serviceCategories]]) {
+    if (!Array.isArray(values)) continue;
+    for (const value of values) {
+      if (typeof value === "string" && value.trim()) {
+        rooms.add(`${prefix}:${value.trim()}`);
+      }
+    }
+  }
+  return rooms;
+};
+
+export const syncOpportunityRooms = (server, provider, previous) => {
+  const next = opportunityRooms(provider);
+  const removed = [...previous].filter((room) => !next.has(room));
+  const added = [...next].filter((room) => !previous.has(room));
+  if (!removed.length && !added.length) return;
+
+  // Target all sessions, including those connected through the Redis adapter.
+  const sessions = server.in(`user:${provider._id}`);
+  if (removed.length) sessions.socketsLeave(removed);
+  if (added.length) sessions.socketsJoin(added);
+  sessions.emit("opportunities:refresh");
+};
+
 export const getRealtimeRooms = ({
   userId,
   role,
   providerApproved,
   serviceAreas = [],
+  serviceCategories = [],
 }) => {
   if (!userId) {
     throw new Error("An authenticated user ID is required.");
@@ -12,13 +39,7 @@ export const getRealtimeRooms = ({
   if (role) {
     rooms.push(`role:${role}`);
   }
-  if (Array.isArray(serviceAreas)) {
-    for (const area of serviceAreas) {
-      if (typeof area === "string" && area.trim()) {
-        rooms.push(`area:${area.trim()}`);
-      }
-    }
-  }
+  rooms.push(...opportunityRooms({ serviceAreas, serviceCategories }));
   if (role === "provider" && providerApproved) {
     rooms.push("providers:approved");
   }

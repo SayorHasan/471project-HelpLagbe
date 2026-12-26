@@ -1,0 +1,27 @@
+<div id="root"></div><script type="module">
+import api from '/src/services/api.js'
+import { Socket } from 'socket.io-client'
+Socket.prototype.connect=function(){window.testSocket=this;return this}
+history.replaceState({},'', '/provider/profile')
+const profile={portfolioImages:[],id:'p',_id:'p',role:'provider',name:'Test',providerVerification:'approved',serviceCategories:[],serviceAreas:[]}
+let count=0,stage=0,reads=0
+api.defaults.adapter=async c=>{
+ if(c.method==='put'){Object.assign(profile,JSON.parse(c.data));count=profile.serviceAreas.length && profile.serviceCategories.length}
+ if(c.url.includes('sidebar-counts'))reads++
+ return {status:200,config:c,data:{csrfToken:'test',user:{...profile},profile,reviews:[],requests:count,serviceRequests:count?[{_id:'match',title:'Matched '+count,area:profile.serviceAreas[0],category:profile.serviceCategories[0],preferredStart:'2027-01-01'}]:[]}}
+}
+await import('/src/main.jsx')
+const find=s=>document.querySelector(s)
+setInterval(()=>{
+ const link=find('a[href="/provider/requests"]')
+ const badge=link?.querySelector('.sidebar-link-badge')?.innerText
+ document.title=stage+' '+reads+' '+count+' '+badge
+ if(stage===0 && reads && find('.pp-checkbox input')){
+ const groups=document.querySelectorAll('.pp-checkbox-grid')
+ groups[0].querySelector('input').click();groups[1].querySelector('input').click();stage++
+ }else if(stage===1){find('.pp-button[type=submit]').click();stage++}
+ else if(stage===2 && badge==='1' && JSON.parse(localStorage.user).serviceAreas?.length){link.click();stage++}
+ else if(stage===3 && find('#provider-request-match h3')?.innerText==='Matched 1'){count=2;window.testSocket.emitReserved('opportunities:refresh');stage++}
+ else if(stage===4 && badge==='2' && find('#provider-request-match h3')?.innerText==='Matched 2')document.title='PASS'
+},100)
+</script>

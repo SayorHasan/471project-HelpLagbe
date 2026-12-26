@@ -9,7 +9,7 @@ function RealtimeProvider({ children }) {
   const socket = useMemo(() => {
     if (!isAuthenticated) return null;
 
-    return io(new URL(api.defaults.baseURL).origin, {
+    return io(new URL(api.defaults.baseURL, window.location.origin).origin, {
       withCredentials: true,
       autoConnect: false,
     });
