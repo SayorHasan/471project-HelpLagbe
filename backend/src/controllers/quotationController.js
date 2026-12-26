@@ -801,7 +801,7 @@ export const getProviderQuotations = async (req, res) => {
       .populate({
         path: "request",
         select:
-          "requestId title category description address area preferredStart estimatedDurationMinutes budget status progressStatus statusHistory customer booking",
+          "requestId title category description address area customArea preferredStart estimatedDurationMinutes budget status progressStatus statusHistory customer booking",
         populate: { path: "customer", select: "name" },
       })
       .populate("offers.proposedBy", "name role")

@@ -459,7 +459,7 @@ function MyRequests() {
                       </div>
                       <div className="request-card-location">
                         <MapPin size={14} />
-                        <span>{request.address}</span>
+                        <span>{request.customArea && `${request.customArea} · `}{request.address}</span>
                         {request.coordinates && (
                           <>
                             <span className="request-coordinates">

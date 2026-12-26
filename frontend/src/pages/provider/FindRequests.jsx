@@ -455,6 +455,7 @@ function FindRequests() {
                       <div>
                         <span>Service Location</span>
                         <strong>
+                          {request.customArea && `${request.customArea} · `}
                           {request.area ? `${request.area} · ` : ""}
                           {request.address || "Not provided"}
                         </strong>

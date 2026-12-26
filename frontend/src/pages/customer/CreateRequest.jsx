@@ -49,6 +49,7 @@ const emptyForm = (service) => ({
   address: "",
   coordinates: null,
   area: "",
+  customArea: null,
   preferredStart: "",
   estimatedDurationMinutes: "60",
   budget: "",
@@ -133,6 +134,7 @@ function CreateRequest() {
           address: request.address || "",
           coordinates: request.coordinates || null,
           area: request.area || "",
+          customArea: request.customArea || null,
           preferredStart: savedDateHasPassed
             ? ""
             : toLocalDateTime(request.preferredStart),
@@ -224,6 +226,10 @@ function CreateRequest() {
       setError("Selected professional is unavailable. Return to search.");
       return;
     }
+    if (formData.customArea !== null && !formData.customArea.trim()) {
+      setError("Enter your area name.");
+      return;
+    }
     if (
       !formData.category.trim() ||
       !formData.address.trim() ||
@@ -265,6 +271,7 @@ function CreateRequest() {
         address: formData.address.trim(),
         coordinates: formData.coordinates,
         area: formData.area || undefined,
+        customArea: formData.customArea?.trim() || "",
         preferredStart,
         estimatedDurationMinutes: Number(formData.estimatedDurationMinutes) || 60,
         referenceImages: formData.referenceImages
@@ -489,10 +496,15 @@ function CreateRequest() {
                 <select
                   id="area"
                   name="area"
-                  value={formData.area}
+                  value={formData.customArea === null ? formData.area : "other"}
                   onChange={(event) => {
+                    const area = event.target.value;
+                    if (area === "other") {
+                      setFormData((previous) => ({ ...previous, customArea: "" }));
+                      return;
+                    }
                     manualArea.current = true;
-                    handleChange(event);
+                    setFormData((previous) => ({ ...previous, area, customArea: null }));
                   }}
                   required
                 >
@@ -500,8 +512,45 @@ function CreateRequest() {
                   {areaOptions.map((area) => (
                     <option value={area} key={area}>{area}</option>
                   ))}
+                  <option value="other">Other (enter area name)</option>
                 </select>
               </div>
+              {formData.customArea !== null && (
+                <div className="request-form-grid">
+                  <div className="request-form-field">
+                    <label htmlFor="customArea">Your area name</label>
+                    <input
+                      id="customArea"
+                      name="customArea"
+                      type="text"
+                      value={formData.customArea}
+                      onChange={handleChange}
+                      maxLength={100}
+                      placeholder="Enter your neighbourhood"
+                      required
+                    />
+                  </div>
+                  <div className="request-form-field">
+                    <label htmlFor="matchingArea">Nearest service area</label>
+                    <select
+                      id="matchingArea"
+                      name="area"
+                      value={formData.area}
+                      onChange={(event) => {
+                        manualArea.current = true;
+                        handleChange(event);
+                      }}
+                      required
+                    >
+                      <option value="">Select a nearby area</option>
+                      {areaOptions.map((area) => (
+                        <option key={area} value={area}>{area}</option>
+                      ))}
+                    </select>
+                    <span className="request-field-hint">We use this area to match you with providers.</span>
+                  </div>
+                </div>
+              )}
               <div className="request-form-grid">
                 <div className="request-form-field">
                   <label htmlFor="preferredStart"><CalendarDays size={15} />Preferred date &amp; time (Dhaka)</label>

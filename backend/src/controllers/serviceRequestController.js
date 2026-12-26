@@ -110,6 +110,10 @@ const validateRequiredFields = (data) => {
   }
   const areaError = getServiceAreaError(data.area);
   if (areaError) return areaError;
+  if (data.customArea !== undefined && data.customArea !== "" &&
+      (typeof data.customArea !== "string" || !data.customArea.trim() || data.customArea.length > 100)) {
+    return "Enter an area name of up to 100 characters.";
+  }
 
   const preferredStart = new Date(data.preferredStart);
   if (Number.isNaN(preferredStart.getTime())) {
@@ -140,6 +144,7 @@ const requestFields = [
   "description",
   "address",
   "area",
+  "customArea",
   "coordinates",
   "preferredStart",
   "estimatedDurationMinutes",
@@ -153,6 +158,7 @@ const coreRequestFields = [
   "description",
   "address",
   "area",
+  "customArea",
   "coordinates",
   "preferredStart",
   "estimatedDurationMinutes",
@@ -201,7 +207,7 @@ const flagOutdatedQuotations = async (
 
   const providerIds = outdatedQuotations.map((quotation) => quotation.provider);
   const requestName = serviceRequest.title || serviceRequest.category;
-  const area = serviceRequest.area || serviceRequest.address || "your area";
+  const area = serviceRequest.customArea || serviceRequest.area || serviceRequest.address || "your area";
   const message =
     `Customer updated details for '${requestName}' in ${area}. ` +
     "Your previous offer is marked as needing review; submit an updated offer.";
@@ -405,7 +411,7 @@ export const createServiceRequest = async (req, res) => {
             matchingProviders.map((provider) => provider._id),
             serviceRequest
           );
-        const area = serviceRequest.area || serviceRequest.address;
+        const area = serviceRequest.customArea || serviceRequest.area || serviceRequest.address;
         providerNotifications = await createProviderNotifications({
           entries: availableProviderIds.map((providerId) => ({
             providerId,

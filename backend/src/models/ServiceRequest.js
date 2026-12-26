@@ -56,6 +56,7 @@ const serviceRequestSchema = new mongoose.Schema(
       type: String,
       enum: SERVICE_AREAS,
     },
+    customArea: { type: String, trim: true, maxlength: 100 },
 
     coordinates: {
       lat: { type: Number, min: -90, max: 90 },

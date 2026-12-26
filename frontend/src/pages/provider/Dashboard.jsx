@@ -379,7 +379,7 @@ function ProviderDashboard() {
                   <p>{request.description}</p>
                   <span className="provider-request-area">
                     <MapPin size={14} />
-                    {request.area || "Dhaka"}
+                    {request.customArea || request.area || "Dhaka"}
                   </span>
                 </div>
                 <div className="provider-request-preview-action">

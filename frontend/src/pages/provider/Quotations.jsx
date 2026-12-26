@@ -203,6 +203,7 @@ function ProviderQuotations() {
               {(quotation.request?.area || quotation.request?.address) && (
                 <p>
                   Location:{" "}
+                  {quotation.request.customArea && `${quotation.request.customArea} · `}
                   {quotation.request.area
                     ? `${quotation.request.area} · ${quotation.request.address}`
                     : quotation.request.address}
