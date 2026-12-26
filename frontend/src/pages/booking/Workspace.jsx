@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 // frontend/src/pages/booking/Workspace.jsx
 // MODULE 2: Service Workspace — chat + image sharing for one confirmed booking
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -356,7 +357,7 @@ export default function Workspace({ embedded = false }) {
               className="om-back-link"
               to={user.role === "provider" ? "/provider/messages" : "/customer/messages"}
             >
-              Back to messages
+              <T>Back to messages</T>
             </Link>
           )}
         </div>
@@ -424,11 +425,11 @@ export default function Workspace({ embedded = false }) {
 
       <form className="om-composer" onSubmit={handleSend}>
         <label className="om-attach">
-          Photo
+          <T>Photo</T>
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files[0] || null)} />
         </label>
         <input type="text" maxLength={2000} placeholder={file ? "Add a caption (optional)" : "Type a message"} value={text} onChange={(e) => setText(e.target.value)} />
-        <button className="om-btn" type="submit" disabled={!text.trim() && !file}>Send</button>
+        <button className="om-btn" type="submit" disabled={!text.trim() && !file}><T>Send</T></button>
       </form>
       {file && <p className="om-file-name">Selected photo: {file.name}</p>}
       {error && <p className="om-error om-inline-error">{error}</p>}

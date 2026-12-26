@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -288,7 +289,7 @@ function RequestQuotations() {
           className="request-back-link"
         >
           <ArrowLeft size={17} />
-          Back to My Requests
+          <T>Back to My Requests</T>
         </Link>
 
         <span className="quotations-page-label">
@@ -327,7 +328,7 @@ function RequestQuotations() {
           </span>
 
           <h1>
-            Compare offers.
+            <T>Compare offers.</T>
             <br />
             <span>Choose with confidence.</span>
           </h1>
@@ -361,7 +362,7 @@ function RequestQuotations() {
             className="quotations-retry-button"
             onClick={() => fetchData()}
           >
-            Try again
+            <T>Try again</T>
           </button>
         </div>
       )}
@@ -390,7 +391,7 @@ function RequestQuotations() {
                 YOUR OFFERS
               </span>
 
-              <h2>Quotation overview</h2>
+              <h2><T>Quotation overview</T></h2>
 
               <p>
                 Review every offer before making your decision.
@@ -431,7 +432,7 @@ function RequestQuotations() {
             <ClipboardList size={30} />
           </div>
 
-          <h2>Finding your offers</h2>
+          <h2><T>Finding your offers</T></h2>
 
           <p>
             Please wait while we retrieve quotations from
@@ -446,7 +447,7 @@ function RequestQuotations() {
             <ClipboardList size={32} />
           </div>
 
-          <h2>No quotations yet</h2>
+          <h2><T>No quotations yet</T></h2>
 
           <p>
             Approved professionals haven't submitted offers for
@@ -457,7 +458,7 @@ function RequestQuotations() {
             to="/customer/requests"
             className="quotations-back-button"
           >
-            Back to My Requests
+            <T>Back to My Requests</T>
             <ArrowRight size={16} />
           </Link>
         </div>
@@ -471,7 +472,7 @@ function RequestQuotations() {
                 PROFESSIONAL OFFERS
               </span>
 
-              <h2>Compare professionals</h2>
+              <h2><T>Compare professionals</T></h2>
 
               <p>
                 Take a closer look at each professional's offer.
@@ -570,7 +571,7 @@ function RequestQuotations() {
                           !canRespond
                         }
                       >
-                        Hire professional
+                        <T>Hire professional</T>
                       </button>
                     )}
                   </div>
@@ -824,11 +825,11 @@ function RequestQuotations() {
       <div className="quotations-bottom-navigation">
         <Link to="/customer/requests">
           <ArrowLeft size={15} />
-          Return to My Requests
+          <T>Return to My Requests</T>
         </Link>
 
         <Link to="/customer/bookings">
-          View My Bookings
+          <T>View My Bookings</T>
           <ArrowRight size={15} />
         </Link>
       </div>

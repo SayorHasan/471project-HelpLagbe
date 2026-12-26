@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -270,19 +271,19 @@ function MyRequests() {
           className="bookings-back-link"
         >
           <ArrowLeft size={17} />
-          Back to Dashboard
+          <T>Back to Dashboard</T>
         </Link>
 
         <div className="bookings-heading-content">
           <div className="my-requests-heading-copy">
           <span className="dashboard-eyebrow">CUSTOMER WORKSPACE</span>
-          <h1>My Requests</h1>
+          <h1><T>My Requests</T></h1>
             <p>
               Manage requests, compare offers, and open booked jobs in My Bookings.
             </p>
             <Link to="/customer/requests/new" className="request-create-cta">
               <Plus size={17} />
-              Create a request
+              <T>Create a request</T>
             </Link>
           </div>
           <div className="bookings-heading-icon" aria-hidden="true">
@@ -328,7 +329,7 @@ function MyRequests() {
 
         <div className="customer-section-heading">
           <div>
-            <h2>All Service Requests</h2>
+            <h2><T>All Service Requests</T></h2>
             <p>
               {loading
                 ? "Loading your requests..."
@@ -369,7 +370,7 @@ function MyRequests() {
               )}
               Review your bookings and contact support if this looks unexpected.
             </span>
-            <Link to="/customer/bookings">Review bookings</Link>
+            <Link to="/customer/bookings"><T>Review bookings</T></Link>
           </div>
         )}
 
@@ -377,14 +378,14 @@ function MyRequests() {
           <div className="customer-empty-state"><p>Loading your service requests...</p></div>
         ) : error && requests.length === 0 ? (
           <div className="customer-empty-state">
-            <h3>Something went wrong</h3>
+            <h3><T>Something went wrong</T></h3>
             <p>{error}</p>
             <button
               type="button"
               className="empty-state-button"
               onClick={handleRetry}
             >
-              Try again
+              <T>Try again</T>
             </button>
           </div>
         ) : requests.length === 0 ? (
@@ -393,12 +394,12 @@ function MyRequests() {
             <h3>You haven&apos;t created any requests</h3>
             <p>Create a request to start receiving quotations from professionals.</p>
             <Link to="/customer/requests/new" className="empty-state-button">
-              <Plus size={16} /> Create Your First Request
+              <Plus size={16} /> <T>Create Your First Request</T>
             </Link>
           </div>
         ) : filteredRequests.length === 0 ? (
           <div className="customer-empty-state">
-            <h3>No matching requests</h3>
+            <h3><T>No matching requests</T></h3>
             <p>Try a different status filter or search term.</p>
             <button
               type="button"
@@ -408,7 +409,7 @@ function MyRequests() {
                 setSearchQuery("");
               }}
             >
-              Clear filters
+              <T>Clear filters</T>
             </button>
           </div>
         ) : (
@@ -511,7 +512,7 @@ function MyRequests() {
                               to={`/customer/requests/${request.requestId}/edit`}
                               className="request-card-action"
                             >
-                              <Pencil size={15} /> Edit
+                              <Pencil size={15} /> <T>Edit</T>
                             </Link>
                             <button
                               type="button"
@@ -542,7 +543,7 @@ function MyRequests() {
                             to={`/customer/bookings/${request.booking._id}`}
                             className="request-card-action"
                           >
-                            View Booking / Track Job <ArrowUpRight size={16} />
+                            <T>View Booking / Track Job</T> <ArrowUpRight size={16} />
                           </Link>
                         )}
                       </div>
@@ -555,7 +556,7 @@ function MyRequests() {
         )}
       </section>
       {cancelTarget && (
-        <CancellationDialog
+        <CancellationDialog isBooking={false}
           role="customer"
           subject="request"
           onClose={() => {

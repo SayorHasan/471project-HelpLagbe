@@ -1,3 +1,5 @@
+import PhoneVerification from "../PhoneVerification";
+import { T } from "../../Language";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -234,13 +236,13 @@ function Profile() {
       <section className="customer-profile-heading">
         <div>
           <span className="dashboard-eyebrow">CUSTOMER WORKSPACE</span>
-          <h1>My Profile</h1>
+          <h1><T>My Profile</T></h1>
           <p>View and update the contact details on your account.</p>
         </div>
         <div className="customer-welcome-actions">
           <Link to="/professionals" className="profile-secondary-button">
             <Search size={16} />
-            Find a professional
+            <T>Find a professional</T>
           </Link>
           {!editing && profile && (
             <button
@@ -249,12 +251,13 @@ function Profile() {
               onClick={handleEdit}
             >
               <Pencil size={16} />
-              Edit Profile
+              <T>Edit Profile</T>
             </button>
           )}
         </div>
       </section>
 
+      {profile && <PhoneVerification key={profile.phone} />}
       {error && <div className="customer-profile-message profile-error" role="alert">{error}</div>}
       {success && <div className="customer-profile-message profile-success" role="status">{success}</div>}
 
@@ -287,7 +290,7 @@ function Profile() {
                     disabled={photoBusy}
                   >
                     <Trash2 size={14} />
-                    Remove
+                    <T>Remove</T>
                   </button>
                 )}
               </div>
@@ -305,7 +308,7 @@ function Profile() {
           {editing ? (
             <form className="customer-profile-form" onSubmit={handleSubmit}>
               <div className="customer-profile-field">
-                <label htmlFor="profile-name"><UserRound size={15} />Full name</label>
+                <label htmlFor="profile-name"><UserRound size={15} /><T>Full name</T></label>
                 <input
                   id="profile-name"
                   name="name"
@@ -318,7 +321,7 @@ function Profile() {
                 />
               </div>
               <div className="customer-profile-field">
-                <label htmlFor="profile-email"><Mail size={15} />Email address</label>
+                <label htmlFor="profile-email"><Mail size={15} /><T>Email address</T></label>
                 <input
                   id="profile-email"
                   name="email"
@@ -331,7 +334,7 @@ function Profile() {
                 />
               </div>
               <div className="customer-profile-field">
-                <label htmlFor="profile-phone"><Phone size={15} />Phone number</label>
+                <label htmlFor="profile-phone"><Phone size={15} /><T>Phone number</T></label>
                 <input
                   id="profile-phone"
                   name="phone"
@@ -352,7 +355,7 @@ function Profile() {
                   onClick={handleCancelEdit}
                   disabled={saving}
                 >
-                  <X size={16} /> Cancel
+                  <X size={16} /> <T>Cancel</T>
                 </button>
                 <button
                   type="submit"
@@ -368,11 +371,11 @@ function Profile() {
             <div className="customer-profile-details">
               <div className="customer-profile-detail">
                 <Mail size={18} />
-                <div><span>Email address</span><strong>{profile.email}</strong></div>
+                <div><span><T>Email address</T></span><strong>{profile.email}</strong></div>
               </div>
               <div className="customer-profile-detail">
                 <Phone size={18} />
-                <div><span>Phone number</span><strong>{profile.phone || "Not provided"}</strong></div>
+                <div><span><T>Phone number</T></span><strong>{profile.phone || "Not provided"}</strong></div>
               </div>
               <div className="customer-profile-detail">
                 <ShieldCheck size={18} />

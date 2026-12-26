@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -246,7 +247,7 @@ function MessageCenter() {
           <span className="dashboard-eyebrow">
             {isProvider ? "PROVIDER WORKSPACE" : "CUSTOMER WORKSPACE"}
           </span>
-          <h1>Messages</h1>
+          <h1><T>Messages</T></h1>
           <p>
             Continue conversations with the other person in your active
             service bookings.
@@ -276,7 +277,7 @@ function MessageCenter() {
           <span className="message-center-empty-icon">
             <MessageCircle size={26} />
           </span>
-          <h2>No active conversations</h2>
+          <h2><T>No active conversations</T></h2>
           <p>
             Messages are available for confirmed and in-progress bookings.
             When you have an active service, its chat will appear here.

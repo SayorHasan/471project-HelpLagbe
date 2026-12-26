@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import "./jobProgressTracker.css";
 
 const stages = [
@@ -42,7 +43,7 @@ function JobProgressTracker({ status, history = [] }) {
 
   return (
     <section className="job-progress" aria-label="Job progress">
-      <h2>Job progress</h2>
+      <h2><T>Job progress</T></h2>
       <ol className="job-progress-stages">
         {stages.map((stage, index) => {
           const isCancelledStage = stage.status === "cancelled";

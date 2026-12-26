@@ -1,3 +1,4 @@
+import { T } from "../Language";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { resendVerification, verifyEmail } from "../services/authService";
@@ -68,7 +69,7 @@ export default function VerifyEmail() {
           <div className="auth-card">
             <div className="auth-heading">
               <span className="auth-eyebrow">ACCOUNT SECURITY</span>
-              <h2>Verify your email</h2>
+              <h2><T>Verify your email</T></h2>
               <p>Verify your email address before signing in.</p>
             </div>
 
@@ -86,7 +87,7 @@ export default function VerifyEmail() {
             {!verified && (
               <form onSubmit={handleResend} className="auth-form">
                 <div className="auth-field">
-                  <label htmlFor="verification-email">Email address</label>
+                  <label htmlFor="verification-email"><T>Email address</T></label>
                   <input
                     id="verification-email"
                     className="auth-plain-input"
@@ -111,7 +112,7 @@ export default function VerifyEmail() {
             {error && <p className="auth-error" role="alert">{error}</p>}
             {(verified || message) && (
               <p className="auth-switch">
-                <Link to="/login">Continue to login</Link>
+                <Link to="/login"><T>Continue to login</T></Link>
               </p>
             )}
           </div>

@@ -1,3 +1,4 @@
+import { T } from "../Language";
 import { Link, Outlet } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 
@@ -27,7 +28,7 @@ function ApprovedProviderRoute() {
           ? "Check your notifications for the reason, then update your profile."
           : "An admin needs to review your provider account before you can find requests, send quotations or take bookings. We will notify you when it is approved."}
       </p>
-      <Link to="/provider/profile">Go to my profile</Link>
+      <Link to="/provider/profile"><T>Go to my profile</T></Link>
     </section>
   );
 }

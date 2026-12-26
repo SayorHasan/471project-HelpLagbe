@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
@@ -19,15 +20,15 @@ function PaymentDueDialog({ prompt, onDismiss, onPay }) {
     <dialog ref={dialogRef} className="payment-due-dialog" aria-labelledby="payment-due-title"
       onCancel={(event) => { event.preventDefault(); onDismiss(); }}>
       <CheckCircle2 className="payment-due-check" size={40} aria-hidden="true" />
-      <h2 id="payment-due-title">Service completed!</h2>
+      <h2 id="payment-due-title"><T>Service completed!</T></h2>
       <p>{prompt.jobTitle || "Your service"}</p>
       <div className="payment-due-total">
         <span>Total amount due</span>
         <strong>৳{Number(prompt.amount).toLocaleString("en-BD", { maximumFractionDigits: 2 })}</strong>
       </div>
       <p>Choose card or cash to complete your payment.</p>
-      <button type="button" className="payment-due-primary" onClick={onPay}>Continue to payment</button>
-      <button type="button" className="payment-due-secondary" onClick={onDismiss}>Pay later</button>
+      <button type="button" className="payment-due-primary" onClick={onPay}><T>Continue to payment</T></button>
+      <button type="button" className="payment-due-secondary" onClick={onDismiss}><T>Pay later</T></button>
     </dialog>
   );
 }

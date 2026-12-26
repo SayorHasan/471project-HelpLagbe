@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useMemo, useRef, useState } from "react";
 import { CheckCircle2, Circle, Search, X } from "lucide-react";
 import "./bookingSelector.css";
@@ -93,7 +94,7 @@ function BookingList({ bookings, role, onSelect }) {
           <button type="button" className="cp-job-more" onClick={() => {
             setLimit(limit + pageSize);
             requestAnimationFrame(() => list.current?.children[limit]?.focus());
-          }}>Load more bookings</button>
+          }}><T>Load more bookings</T></button>
         )}
       </div>
     </>
@@ -111,7 +112,7 @@ export default function BookingSelector({ bookings, role, bookingId, selected, o
     <fieldset className="cp-picker" ref={picker} disabled={disabled}>
       <legend>Related booking (optional)</legend>
       <button type="button" className="cp-job-none" aria-pressed={!bookingId} onClick={() => onSelect("")}>
-        <Icon size={17} aria-hidden="true" /> Not about a specific booking
+        <Icon size={17} aria-hidden="true" /> <T>Not about a specific booking</T>
       </button>
       {error ? <span role="alert">{error}</span>
         : !bookings ? <span role="status">Loading bookings…</span>
@@ -120,7 +121,7 @@ export default function BookingSelector({ bookings, role, bookingId, selected, o
             <div className="cp-job-heading">
               <strong>Selected booking</strong>
               <button type="button" className="cp-job-change" onClick={() => change("")}>
-                <X size={15} aria-hidden="true" /> Change
+                <X size={15} aria-hidden="true" /> <T>Change</T>
               </button>
             </div>
             <BookingSummary item={selected} role={role} />

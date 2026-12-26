@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -86,7 +87,7 @@ function AdminDashboard() {
       <section className="admin-welcome">
         <div>
           <span className="dashboard-eyebrow">ADMIN WORKSPACE</span>
-          <h1>Hello, {user.name.split(" ")[0]}</h1>
+          <h1><T>Hello,</T> {user.name.split(" ")[0]}</h1>
           <p>Monitor and manage the HelpLagbe platform.</p>
         </div>
 
@@ -121,12 +122,12 @@ function AdminDashboard() {
       <section className="admin-verification">
         <div className="admin-section-heading">
           <div>
-            <h2>Provider Verification</h2>
+            <h2><T>Provider Verification</T></h2>
             <p>Review new provider applications.</p>
           </div>
 
           <Link to="/admin/providers" className="admin-text-link">
-            View applications <ArrowRight size={16} />
+            <T>View applications</T> <ArrowRight size={16} />
           </Link>
         </div>
 
@@ -135,33 +136,33 @@ function AdminDashboard() {
             <ShieldCheck size={30} />
           </div>
 
-          <h3>Verification management</h3>
+          <h3><T>Verification management</T></h3>
           <p>
             Review submitted provider documents and approve or reject
             applications from the verification queue.
           </p>
 
           <Link to="/admin/providers" className="admin-action-button">
-            Manage providers
+            <T>Manage providers</T>
           </Link>
         </div>
       </section>
 
       <section className="admin-management">
-        <h2>Platform Management</h2>
+        <h2><T>Platform Management</T></h2>
         <p>Quick access to administrative tools.</p>
 
         <div className="admin-management-grid">
           <Link to="/admin/providers" className="admin-management-card">
             <ShieldCheck size={23} />
-            <h3>Provider Verification</h3>
+            <h3><T>Provider Verification</T></h3>
             <p>Review and manage provider applications.</p>
             <ArrowRight size={17} />
           </Link>
 
           <Link to="/admin/complaints" className="admin-management-card">
             <MessageSquareWarning size={23} />
-            <h3>Complaint Management</h3>
+            <h3><T>Complaint Management</T></h3>
             <p>Review reports and record resolution updates.</p>
             <ArrowRight size={17} />
           </Link>
@@ -171,7 +172,7 @@ function AdminDashboard() {
       <section className="admin-category-manager">
         <div className="admin-section-heading">
           <div>
-            <h2>Category Manager</h2>
+            <h2><T>Category Manager</T></h2>
             <p>Current service categories available across HelpLagbe.</p>
           </div>
           <span className="admin-catalog-badge">
@@ -187,8 +188,8 @@ function AdminDashboard() {
           <table className="admin-category-table">
             <thead>
               <tr>
-                <th scope="col">Category</th>
-                <th scope="col">Catalog status</th>
+                <th scope="col"><T>Category</T></th>
+                <th scope="col"><T>Catalog status</T></th>
               </tr>
             </thead>
             <tbody>

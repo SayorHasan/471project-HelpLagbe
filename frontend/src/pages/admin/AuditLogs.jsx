@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useCallback, useEffect, useState } from "react";
 import { getAdminAuditLogs } from "../../services/adminService";
 import "./queues.css";
@@ -64,7 +65,7 @@ function AuditLogs() {
       <header className="admin-queues-heading">
         <div>
           <span className="dashboard-eyebrow">ADMINISTRATION</span>
-          <h1>Audit Log</h1>
+          <h1><T>Audit Log</T></h1>
           <p>Append-only history of sensitive administration actions.</p>
         </div>
       </header>
@@ -79,11 +80,11 @@ function AuditLogs() {
           <table className="admin-queues-table">
             <thead>
               <tr>
-                <th>Time</th>
-                <th>Administrator</th>
-                <th>Action</th>
-                <th>Target</th>
-                <th>Reason</th>
+                <th><T>Time</T></th>
+                <th><T>Administrator</T></th>
+                <th><T>Action</T></th>
+                <th><T>Target</T></th>
+                <th><T>Reason</T></th>
               </tr>
             </thead>
             <tbody>

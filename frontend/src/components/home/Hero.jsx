@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useState } from "react";
 import { MapPin, Search } from "lucide-react";
 import { SERVICE_AREAS } from "../../constants/serviceOptions";
@@ -10,14 +11,14 @@ export default function Hero({ area, onAreaChange, onSearch }) {
     <section className="home-hero" id="home">
       <div className="container hero-grid">
         <div className="hero-copy">
-          <h1>Trusted home services in <span>Dhaka.</span></h1>
-          <p>Find a local professional, compare quotes and book a time that works for you.</p>
+          <h1><T>Trusted home services in</T> <span><T>Dhaka.</T></span></h1>
+          <p><T>Find a local professional, compare quotes and book a time that works for you.</T></p>
           <form className="hero-search-dock" role="search" onSubmit={(event) => {
             event.preventDefault();
             onSearch(query.trim());
           }}>
             <div className="hero-query">
-              <label htmlFor="hero-service-query">What do you need?</label>
+              <label htmlFor="hero-service-query"><T>What do you need?</T></label>
               <ProfessionalKeywordInput
                 id="hero-service-query"
                 value={query}
@@ -27,20 +28,20 @@ export default function Hero({ area, onAreaChange, onSearch }) {
               />
             </div>
             <label className="hero-area">
-              <span><MapPin size={14} aria-hidden="true" />Your area</span>
+              <span><MapPin size={14} aria-hidden="true" /><T>Your area</T></span>
               <select value={area} onChange={(event) => onAreaChange(event.target.value)}>
                 {SERVICE_AREAS.map((name) => <option key={name}>{name}</option>)}
               </select>
             </label>
             <button type="submit" className="btn btn-primary" aria-label="Search professionals">
-              <Search size={18} /> Find a pro
+              <Search size={18} /> <T>Find a pro</T>
             </button>
           </form>
           <div className="hero-chips">
-            <span>Popular</span>
+            <span><T>Popular</T></span>
             {["Plumbing", "AC Repair", "Cleaning"].map((name) => (
               <button key={name} type="button" aria-pressed={query === name}
-                onClick={() => setQuery(name)}>{name}</button>
+                onClick={() => setQuery(name)}><T>{name}</T></button>
             ))}
           </div>
         </div>

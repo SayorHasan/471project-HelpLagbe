@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -197,7 +198,7 @@ export default function FindProfessionals() {
 
       <form className="professional-filter-bar" onSubmit={onSubmit}>
         <div className="professional-search-field">
-          <label htmlFor="professional-service-query">Service or skill</label>
+          <label htmlFor="professional-service-query"><T>Service or skill</T></label>
           <ProfessionalKeywordInput
             id="professional-service-query"
             placeholder="Try plumbing or appliance repair"
@@ -208,7 +209,7 @@ export default function FindProfessionals() {
         </div>
 
         <label className="professional-search-field">
-          <span>Category</span>
+          <span><T>Category</T></span>
           <select
             value={filters.category}
             onChange={update("category")}
@@ -301,7 +302,7 @@ export default function FindProfessionals() {
         <div className="professional-search-message is-error" role="alert">
           <span>{error}</span>
           <button type="button" onClick={() => runSearch()}>
-            Try again
+            <T>Try again</T>
           </button>
         </div>
       )}
@@ -326,7 +327,7 @@ export default function FindProfessionals() {
             <div>
               <span className="professional-search-eyebrow">YOUR SHORTLIST</span>
               <h2>
-                {pagination.total} professional{pagination.total === 1 ? "" : "s"}
+                {pagination.total} <T>professional</T>{pagination.total === 1 ? "" : "s"}
               </h2>
             </div>
             {filters.area && (
@@ -446,13 +447,13 @@ export default function FindProfessionals() {
                       className="professional-quick-view-button"
                       onClick={() => setSelectedProvider(provider)}
                     >
-                      Quick view
+                      <T>Quick view</T>
                     </button>
                     <Link
                       className="professional-profile-link"
                       to={`/professionals/${provider._id}`}
                     >
-                      Full profile
+                      <T>Full profile</T>
                     </Link>
                   </div>
                   {isCustomer && <ProfessionalContactActions provider={provider} activeBookings={activeBookings}
@@ -551,7 +552,7 @@ export default function FindProfessionals() {
               className="professional-profile-link"
               to={`/professionals/${selectedProvider._id}`}
             >
-              View full profile
+              <T>View full profile</T>
             </Link>
             {isCustomer && <ProfessionalContactActions provider={selectedProvider} activeBookings={activeBookings}
               category={filters.category} area={filters.area} />}

@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useEffect, useState } from "react";
 import { AlertCircle, LoaderCircle, X } from "lucide-react";
 import "./cancellationDialog.css";
@@ -21,6 +22,7 @@ const reasonsByRole = {
 
 function CancellationDialog({
   role,
+  isBooking = true,
   subject,
   onClose,
   onConfirm,
@@ -96,14 +98,18 @@ function CancellationDialog({
         </button>
 
         <span className="cancellation-dialog-eyebrow">CANCELLATION</span>
-        <h2 id="cancellation-dialog-title">Cancel {subject}?</h2>
+        <h2 id="cancellation-dialog-title"><T>Cancel</T> {subject}?</h2>
+        {isBooking && <div className="cancellation-dialog-description">
+          <strong><T>Cancellation fee</T> · ৳0</strong>
+          <p><T>Cancel before completion, including while work is in progress. Both parties will see the reason.</T></p>
+        </div>}
         <p className="cancellation-dialog-description">
           This will cancel immediately and notify the other person. Your
           reason will be recorded with the cancellation.
         </p>
 
         <form onSubmit={handleSubmit}>
-          <label htmlFor="cancellation-reason">Reason</label>
+          <label htmlFor="cancellation-reason"><T>Reason</T></label>
           <select
             id="cancellation-reason"
             value={reason}
@@ -123,7 +129,7 @@ function CancellationDialog({
           </select>
 
           <label htmlFor="cancellation-details">
-            Additional details <span>(optional)</span>
+            <T>Additional details</T> <span>(optional)</span>
           </label>
           <textarea
             id="cancellation-details"
@@ -154,7 +160,7 @@ function CancellationDialog({
               onClick={onClose}
               disabled={submitting}
             >
-              Keep {subject}
+              <T>Keep</T> {subject}
             </button>
             <button
               type="submit"

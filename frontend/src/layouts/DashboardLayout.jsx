@@ -1,3 +1,4 @@
+import { T, LanguageSwitch } from "../Language";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -57,6 +58,7 @@ const navigation = {
     { label: "Service History", path: "/provider/history", icon: History },
     { label: "Review Insights", path: "/provider/reviews", icon: Sparkles },
     { label: "Complaints", path: "/provider/complaints", icon: MessageSquareWarning },
+    { label: "Earnings", path: "/provider/earnings", icon: HandCoins },
     { label: "My Schedule", path: "/provider/schedule", icon: CalendarDays },
     { label: "Messages", path: "/provider/messages", icon: MessageCircle },
     { label: "My Profile", path: "/provider/profile", icon: UserRound },
@@ -67,6 +69,7 @@ const navigation = {
     { label: "User Queue", path: "/admin/users", icon: Users },
     { label: "Booking Queue", path: "/admin/bookings", icon: BriefcaseBusiness },
     { label: "Complaints", path: "/admin/complaints", icon: MessageSquareWarning },
+    { label: "Refunds & payouts", path: "/admin/finance", icon: HandCoins },
     { label: "Audit Log", path: "/admin/audit-logs", icon: ClipboardList },
   ],
 };
@@ -678,7 +681,7 @@ function DashboardLayout() {
                 }
               >
                 <Icon size={19} aria-hidden="true" />
-                <span>{item.label}</span>
+                <span><T>{item.label}</T></span>
                 {badgeCount > 0 && (
                   <span className="sidebar-link-badge" aria-hidden="true">
                     {formatBadge(badgeCount)}
@@ -692,7 +695,7 @@ function DashboardLayout() {
         <div className="sidebar-bottom">
           <button className="sidebar-link logout-button" onClick={handleLogout}>
             <LogOut size={19} aria-hidden="true" />
-            <span>Log out</span>
+            <span><T>Log out</T></span>
           </button>
         </div>
       </aside>
@@ -700,11 +703,12 @@ function DashboardLayout() {
       <main className="dashboard-main">
         <header className="dashboard-header">
           <div className="dashboard-heading">
-            <p>{user.role} workspace</p>
-            <h1>{pageTitle}</h1>
+            <p><T>{user.role}</T> <T>workspace</T></p>
+            <h1><T>{pageTitle}</T></h1>
           </div>
 
           <div className="dashboard-header-actions">
+            <LanguageSwitch />
             <div className="notification-control" ref={notificationPanelRef}>
               <button
                 type="button"
@@ -767,7 +771,7 @@ function DashboardLayout() {
               );
             }}
           >
-            Review quotation
+            <T>Review quotation</T>
           </button>
           <button
             type="button"

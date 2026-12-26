@@ -1,0 +1,8 @@
+.earnings { display: grid; gap: 18px; max-width: 960px; margin: auto; }
+.earnings .job-tools > :is(div, a) {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+}
+.earnings progress { flex: 1; min-width: 60px; accent-color: var(--accent-primary); }
+.earnings a { padding-block: 16px; border-top: 1px solid var(--border-hairline); }
+.earnings a:hover { color: var(--accent-primary); }
+.earnings strong { font-variant-numeric: tabular-nums; }

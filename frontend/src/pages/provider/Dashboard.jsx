@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -186,12 +187,12 @@ function ProviderDashboard() {
       <section className="provider-welcome">
         <div>
           <span className="dashboard-eyebrow">PROVIDER WORKSPACE</span>
-          <h1>Hello, {user.name.split(" ")[0]}</h1>
+          <h1><T>Hello,</T> {user.name.split(" ")[0]}</h1>
           <p>Manage your services, quotations, and work schedule.</p>
         </div>
 
         <Link to="/provider/profile" className="provider-profile-button">
-          View Profile <ArrowRight size={16} />
+          <T>View Profile</T> <ArrowRight size={16} />
         </Link>
       </section>
 
@@ -235,7 +236,7 @@ function ProviderDashboard() {
             </p>
           </div>
           <Link to="/provider/schedule" className="provider-profile-button">
-            Set up schedule <ArrowRight size={16} />
+            <T>Set up schedule</T> <ArrowRight size={16} />
           </Link>
         </section>
       )}
@@ -268,7 +269,7 @@ function ProviderDashboard() {
 
       <section className="provider-quick-actions">
         <div>
-          <h2>Manage your work</h2>
+          <h2><T>Manage your work</T></h2>
           <p>Access your most important provider tools.</p>
         </div>
 
@@ -280,7 +281,7 @@ function ProviderDashboard() {
             <div className="provider-action-icon">
               <BriefcaseBusiness size={23} />
             </div>
-            <h3>Find Requests</h3>
+            <h3><T>Find Requests</T></h3>
             <p>Discover service opportunities.</p>
             <ArrowRight size={17} />
           </Link>
@@ -292,7 +293,7 @@ function ProviderDashboard() {
             <div className="provider-action-icon">
               <CalendarDays size={23} />
             </div>
-            <h3>My Schedule</h3>
+            <h3><T>My Schedule</T></h3>
             <p>Manage your availability.</p>
             <ArrowRight size={17} />
           </Link>
@@ -304,7 +305,7 @@ function ProviderDashboard() {
             <div className="provider-action-icon">
               <BriefcaseBusiness size={23} />
             </div>
-            <h3>My Bookings</h3>
+            <h3><T>My Bookings</T></h3>
             <p>Review upcoming, active, and past jobs.</p>
             <ArrowRight size={17} />
           </Link>
@@ -316,7 +317,7 @@ function ProviderDashboard() {
             <div className="provider-action-icon">
               <HandCoins size={23} />
             </div>
-            <h3>My Quotations</h3>
+            <h3><T>My Quotations</T></h3>
             <p>Track offers and customer responses.</p>
             <ArrowRight size={17} />
           </Link>
@@ -326,11 +327,11 @@ function ProviderDashboard() {
       <section className="provider-activity">
         <div className="provider-section-heading">
           <div>
-            <h2>Matching service requests</h2>
+            <h2><T>Matching service requests</T></h2>
             <p>New opportunities in your selected services and areas.</p>
           </div>
           <Link to="/provider/requests" className="provider-activity-link">
-            Browse all requests <ArrowRight size={15} />
+            <T>Browse all requests</T> <ArrowRight size={15} />
           </Link>
         </div>
 
@@ -342,10 +343,10 @@ function ProviderDashboard() {
         ) : dashboardData.requests === null ? (
           <div className="provider-empty-state">
             <Clock3 size={28} />
-            <h3>Requests could not be loaded</h3>
+            <h3><T>Requests could not be loaded</T></h3>
             <p>{loadError || "Try opening the request marketplace again."}</p>
             <Link to="/provider/requests" className="provider-profile-button">
-              Open request marketplace <ArrowRight size={15} />
+              <T>Open request marketplace</T> <ArrowRight size={15} />
             </Link>
           </div>
         ) : openRequests.length === 0 ? (
@@ -387,7 +388,7 @@ function ProviderDashboard() {
                       : "Quote requested"}
                   </span>
                   <Link to="/provider/requests">
-                    Submit custom quotation <ArrowRight size={14} />
+                    <T>Submit custom quotation</T> <ArrowRight size={14} />
                   </Link>
                 </div>
               </article>

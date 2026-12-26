@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -157,7 +158,7 @@ function MyComplaints() {
       <section className="cp-hero">
         <div>
           <span className="cp-eyebrow">Help & Support</span>
-          <h1>Complaints</h1>
+          <h1><T>Complaints</T></h1>
           <p>
             Had a problem with a service, a cancellation or someone's behaviour?
             Tell us and track the case timeline and 24-hour resolution target.
@@ -175,7 +176,7 @@ function MyComplaints() {
         <form className="cp-form-card" onSubmit={handleSubmit}>
           <div className="cp-card-title">
             <MessageSquareWarning size={20} />
-            <h2>File a complaint</h2>
+            <h2><T>File a complaint</T></h2>
           </div>
 
           <BookingSelector
@@ -190,7 +191,7 @@ function MyComplaints() {
           />
 
           <label>
-            Type of complaint
+            <T>Type of complaint</T>
             <select name="category" value={form.category} onChange={handleChange} disabled={isSubmitting}>
               {Object.entries(categoryLabels).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -201,7 +202,7 @@ function MyComplaints() {
           </label>
 
           <label>
-            Subject
+            <T>Subject</T>
             <input
               name="subject"
               disabled={isSubmitting}
@@ -213,7 +214,7 @@ function MyComplaints() {
           </label>
 
           <label>
-            Description
+            <T>Description</T>
             <textarea
               name="description"
               disabled={isSubmitting}
@@ -234,14 +235,14 @@ function MyComplaints() {
 
           <button type="submit" className="cp-button" disabled={isSubmitting || Boolean(bookingId && !selectedBooking)}>
             <Send size={16} />
-            {isSubmitting ? "Submitting..." : "Submit complaint"}
+            <T>{isSubmitting ? "Submitting..." : "Submit complaint"}</T>
           </button>
         </form>
 
         <section className="cp-list-section">
           <div className="cp-card-title">
             <LifeBuoy size={20} />
-            <h2>Complaint cases</h2>
+            <h2><T>Complaint cases</T></h2>
           </div>
 
           {listError && <p role="alert" className="cp-alert cp-alert-error">{listError}</p>}

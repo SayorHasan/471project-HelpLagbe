@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useEffect, useRef, useState } from "react";
 import { Check, Clock3, LoaderCircle, X } from "lucide-react";
 
@@ -147,12 +148,13 @@ function EarlyStartPrompt() {
         <div className="early-start-icon" aria-hidden="true">
           <Clock3 size={22} />
         </div>
-        <h2 id="early-start-title">Early start request</h2>
+        <h2 id="early-start-title"><T>Early start request</T></h2>
         <p>
           {booking.provider?.name || "Your provider"} is ready to start{" "}
           <strong>{booking.jobTitle || booking.request?.title || "the job"}</strong>{" "}
           before the scheduled time.
         </p>
+        <p>After approval, open Booking Details to generate the start code.</p>
         <p className="early-start-schedule">
           Scheduled for {formatScheduledTime(booking.startTime)}
         </p>
@@ -169,7 +171,7 @@ function EarlyStartPrompt() {
             disabled={isResponding}
           >
             {isResponding ? <LoaderCircle size={16} /> : <X size={16} />}
-            Decline
+            <T>Decline</T>
           </button>
           <button
             type="button"
@@ -178,7 +180,7 @@ function EarlyStartPrompt() {
             disabled={isResponding}
           >
             {isResponding ? <LoaderCircle size={16} /> : <Check size={16} />}
-            Approve early start
+            <T>Approve early start</T>
           </button>
         </div>
       </section>

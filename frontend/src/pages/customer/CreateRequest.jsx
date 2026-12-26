@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, Link, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -341,7 +342,7 @@ function CreateRequest() {
       <div className="create-request-topbar">
         <Link to="/customer/requests" className="request-back-link">
           <ArrowLeft size={17} />
-          Back to My Requests
+          <T>Back to My Requests</T>
         </Link>
         <span className="request-step-label">
           <span className="request-step-dot" />
@@ -396,10 +397,10 @@ function CreateRequest() {
             <section className="request-form-section">
               <div className="request-form-section-title">
                 <span>01</span>
-                <div><h3>Service information</h3><p>Describe the work you need done.</p></div>
+                <div><h3><T>Service information</T></h3><p>Describe the work you need done.</p></div>
               </div>
               <div className="request-form-field">
-                <label htmlFor="title">Short title (optional)</label>
+                <label htmlFor="title"><T>Short title (optional)</T></label>
                 <input
                   id="title"
                   name="title"
@@ -446,7 +447,7 @@ function CreateRequest() {
                 </div>
               </div>
               <div className="request-form-field">
-                <label htmlFor="description">Job description</label>
+                <label htmlFor="description"><T>Job description</T></label>
                 <textarea
                   id="description"
                   name="description"
@@ -492,7 +493,7 @@ function CreateRequest() {
                 }}
               />
               <div className="request-form-field">
-                <label htmlFor="area">Service area</label>
+                <label htmlFor="area"><T>Service area</T></label>
                 <select
                   id="area"
                   name="area"
@@ -518,7 +519,7 @@ function CreateRequest() {
               {formData.customArea !== null && (
                 <div className="request-form-grid">
                   <div className="request-form-field">
-                    <label htmlFor="customArea">Your area name</label>
+                    <label htmlFor="customArea"><T>Your area name</T></label>
                     <input
                       id="customArea"
                       name="customArea"
@@ -531,7 +532,7 @@ function CreateRequest() {
                     />
                   </div>
                   <div className="request-form-field">
-                    <label htmlFor="matchingArea">Nearest service area</label>
+                    <label htmlFor="matchingArea"><T>Nearest service area</T></label>
                     <select
                       id="matchingArea"
                       name="area"
@@ -565,7 +566,7 @@ function CreateRequest() {
                   />
                 </div>
                 <div className="request-form-field">
-                  <label htmlFor="estimatedDurationMinutes"><Clock3 size={15} />Estimated duration (optional)</label>
+                  <label htmlFor="estimatedDurationMinutes"><Clock3 size={15} /><T>Estimated duration (optional)</T></label>
                   <select
                     id="estimatedDurationMinutes"
                     name="estimatedDurationMinutes"
@@ -592,7 +593,7 @@ function CreateRequest() {
                 <div><h3>Budget &amp; reference images</h3><p>Both are optional. Attach photos to help describe the work.</p></div>
               </div>
               <div className="request-form-field">
-                <label htmlFor="budget">Budget in BDT (optional)</label>
+                <label htmlFor="budget"><T>Budget in BDT (optional)</T></label>
                 <div className="request-budget-input">
                   <span aria-hidden="true">৳</span>
                   <input
@@ -654,10 +655,10 @@ function CreateRequest() {
                       5
                     }
                   >
-                    Choose images
+                    <T>Choose images</T>
                   </button>
                 </div>
-                <label>Or add public image URLs</label>
+                <label><T>Or add public image URLs</T></label>
                 {formData.referenceImages.map((image, index) => (
                   <div className="reference-image-input" key={`image-${index}`}>
                     {image.startsWith("data:image/") ? (
@@ -726,7 +727,7 @@ function CreateRequest() {
                       }))
                     }
                   >
-                    <Plus size={15} /> Add image link
+                    <Plus size={15} /> <T>Add image link</T>
                   </button>
                 )}
               </div>
@@ -745,7 +746,7 @@ function CreateRequest() {
                     disabled={saving}
                     onClick={handleCancelRequest}
                   >
-                    Cancel request
+                    <T>Cancel request</T>
                   </button>
                 )}
                 <button type="submit" className="request-submit-button" disabled={saving || directUnavailable}>

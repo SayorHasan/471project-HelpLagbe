@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { customerServices } from "../../services/serviceCatalog";
@@ -7,7 +8,7 @@ export default function Services({ area, directory, onSelect }) {
   return (
     <section className="container home-section" id="services">
       <div className="home-heading">
-        <h2>Services in {area}</h2>
+        <h2><T>Services in</T> {area}</h2>
         <Link to={`/professionals?area=${encodeURIComponent(area)}`}>
           {directory?.pros?.length > 1 ? `Browse all ${directory.pros.length} pros` : "Browse all pros"}
           <ArrowRight size={16} />
@@ -22,7 +23,7 @@ export default function Services({ area, directory, onSelect }) {
             <button type="button" className="home-service" key={service.id} onClick={() => onSelect(service)}>
               <span className="service-icon"><Icon size={24} strokeWidth={1.8} /></span>
               <span className="service-info">
-                <strong>{service.name}</strong>
+                <strong><T>{service.name}</T></strong>
                 {providers ? (
                   <>
                     <span>{formatRate(charge)}</span>

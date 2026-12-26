@@ -1,3 +1,4 @@
+import { T, LanguageSwitch } from "../Language";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Check, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
@@ -57,6 +58,7 @@ function Login() {
 
   return (
     <div className="auth-page">
+      <LanguageSwitch />
       <main className="auth-shell login-shell">
         <section className="auth-story">
           <Link to="/" className="auth-brand" aria-label="HelpLagbe home">
@@ -67,7 +69,7 @@ function Login() {
           <div className="auth-story-content">
             <span className="auth-story-kicker">WELCOME BACK</span>
             <h1>
-              Your local help,
+              <T>Your local help,</T>
               <br />
               <span>all in one place.</span>
             </h1>
@@ -93,13 +95,13 @@ function Login() {
           <div className="auth-card">
             <div className="auth-heading">
               <span className="auth-eyebrow">YOUR HELP LAGBE ACCOUNT</span>
-              <h2>Welcome back</h2>
+              <h2><T>Welcome back</T></h2>
               <p>Log in to continue to your workspace.</p>
             </div>
 
             <form onSubmit={handleSubmit} className="auth-form">
               <div className="auth-field">
-                <label htmlFor="email">Email address</label>
+                <label htmlFor="email"><T>Email address</T></label>
                 <div className="auth-input-wrapper">
                   <Mail size={17} aria-hidden="true" />
                   <input
@@ -119,7 +121,7 @@ function Login() {
               </div>
 
               <div className="auth-field">
-                <label htmlFor="password">Password</label>
+                <label htmlFor="password"><T>Password</T></label>
                 <div className="auth-input-wrapper">
                   <LockKeyhole size={17} aria-hidden="true" />
                   <input
@@ -158,18 +160,18 @@ function Login() {
               )}
 
               <button type="submit" className="auth-submit" disabled={submitting}>
-                {submitting ? "Logging in..." : "Log in"}
+                <T>{submitting ? "Logging in..." : "Log in"}</T>
                 {!submitting && <ArrowRight size={17} aria-hidden="true" />}
               </button>
             </form>
 
             <p className="auth-switch">
-              <Link to="/forgot-password">Forgot your password?</Link>
+              <Link to="/forgot-password"><T>Forgot your password?</T></Link>
             </p>
             <p className="auth-switch">
-              Don&apos;t have an account? <Link to="/register">Create account</Link>
+              Don&apos;t have an account? <Link to="/register"><T>Create account</T></Link>
             </p>
-            <Link to="/" className="auth-back-home">← Back to home</Link>
+            <Link to="/" className="auth-back-home"><T>← Back to home</T></Link>
           </div>
         </section>
       </main>

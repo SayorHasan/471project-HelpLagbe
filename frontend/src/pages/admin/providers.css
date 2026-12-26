@@ -353,3 +353,6 @@
     width: 100%;
   }
 }
+
+.review-checklist { padding: 12px; border: 1px solid var(--border-hairline); border-radius: 12px; }
+.review-checklist label { display: flex; gap: 8px; margin-top: 8px; font-size: 14px; }

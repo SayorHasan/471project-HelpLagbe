@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ClipboardList, RefreshCw } from "lucide-react";
@@ -138,7 +139,7 @@ function ProviderQuotations() {
       <header className="provider-quotations-header">
         <div>
           <span className="dashboard-eyebrow">PROVIDER WORKSPACE</span>
-          <h1>My Quotations</h1>
+          <h1><T>My Quotations</T></h1>
           <p>Review customer responses and negotiate your pending offers.</p>
         </div>
         <button
@@ -148,7 +149,7 @@ function ProviderQuotations() {
           disabled={loading}
         >
           <RefreshCw size={16} />
-          Refresh
+          <T>Refresh</T>
         </button>
       </header>
 
@@ -162,9 +163,9 @@ function ProviderQuotations() {
       ) : quotations.length === 0 ? (
         <div className="provider-quotations-empty">
           <ClipboardList size={28} />
-          <h2>No quotations submitted yet</h2>
+          <h2><T>No quotations submitted yet</T></h2>
           <p>Submit an offer from the available service requests page.</p>
-          <Link to="/provider/requests">Find service requests</Link>
+          <Link to="/provider/requests"><T>Find service requests</T></Link>
         </div>
       ) : (
         <div className="provider-quotations-list">
@@ -222,7 +223,7 @@ function ProviderQuotations() {
               )}
               {quotation.status === "accepted" && quotation.request?.booking && (
                 <Link to={`/provider/bookings/${quotation.request.booking}`}>
-                  View booking
+                  <T>View booking</T>
                 </Link>
               )}
 

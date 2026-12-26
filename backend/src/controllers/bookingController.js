@@ -1,6 +1,7 @@
 
 import mongoose from "mongoose";
 
+import { JobCode, checkCode } from "../utils/jobCode.js";
 import Booking from "../models/Booking.js";
 import Quotation from "../models/Quotation.js";
 import ServiceRequest from "../models/ServiceRequest.js";
@@ -117,6 +118,7 @@ const applyBookingProgress = async ({
   }
 
   const changedAt = new Date();
+  booking.verificationRequestedAt = null;
   booking.status = status;
   booking.progressStatus = status;
   booking.statusHistory.push({ status, changedAt, changedBy });
@@ -565,6 +567,7 @@ export const getProviderBookings = async (req, res) => {
     const bookings = await Booking.find({
       provider: req.user._id,
     })
+      .select("+payout")
       .populate("customer", "name email phone")
       .populate(
         "request",
@@ -819,26 +822,8 @@ export const respondToEarlyStartRequest = async (req, res) => {
         return;
       }
 
-      if (resolvedDecision === "approved") {
-        const serviceRequest = await ServiceRequest.findById(
-          booking.request
-        ).session(session);
-        if (!serviceRequest) {
-          const error = new Error("The associated service request was not found.");
-          error.statusCode = 404;
-          throw error;
-        }
-
-        await applyBookingProgress({
-          booking,
-          serviceRequest,
-          status: "in-progress",
-          changedBy: booking.provider,
-          session,
-        });
-      } else {
-        await booking.save({ session });
-      }
+      // Approval permits early verification. Only the verified status update starts work.
+      await booking.save({ session });
       updatedBooking = booking;
     });
 
@@ -918,6 +903,7 @@ export const updateBookingStatus = async (req, res) => {
     }
 
     let updatedBooking;
+    let verificationError;
     let earlyStartExpired = false;
     await session.withTransaction(async () => {
       const booking = await Booking.findById(bookingId).session(session);
@@ -962,7 +948,7 @@ export const updateBookingStatus = async (req, res) => {
           error.statusCode = 400;
           throw error;
         }
-        if (!hasReachedScheduledStart(booking.startTime)) {
+        if (!hasReachedScheduledStart(booking.startTime) && booking.earlyStartRequest?.status !== "approved") {
           const error = new Error(
             "The customer must approve an early start before the scheduled time."
           );
@@ -988,6 +974,18 @@ export const updateBookingStatus = async (req, res) => {
       const serviceRequest = await ServiceRequest.findById(
         booking.request
       ).session(session);
+      verificationError = null;
+      if (status !== "cancelled") {
+        const record = await JobCode.findById(bookingId).session(session);
+        verificationError = checkCode(record, booking._id, status, req.body.otp);
+        if (verificationError) {
+          // Commit failed attempts before returning the verification error.
+          if (record?.isModified("attempts")) await record.save({ session });
+          return;
+        }
+      }
+      await JobCode.deleteOne({ _id: bookingId }, { session });
+      if (booking.reschedule?.status === "pending") booking.reschedule.status = "expired";
       earlyStartExpired =
         booking.earlyStartRequest?.status === "pending" &&
         ["in-progress", "cancelled"].includes(status);
@@ -1002,6 +1000,8 @@ export const updateBookingStatus = async (req, res) => {
 
       updatedBooking = booking;
     });
+
+    if (verificationError) return res.status(400).json({ success: false, message: verificationError });
 
     if (earlyStartExpired) {
       emitToUsers(

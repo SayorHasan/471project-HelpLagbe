@@ -1,3 +1,4 @@
+import { T, LanguageSwitch } from "../Language";
 import { useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -189,6 +190,7 @@ function Register() {
 
   return (
     <div className="auth-page">
+      <LanguageSwitch />
       <main className="auth-shell register-shell">
         <section className="auth-story">
           <Link to="/" className="auth-brand" aria-label="HelpLagbe home">
@@ -199,7 +201,7 @@ function Register() {
           <div className="auth-story-content">
             <span className="auth-story-kicker">LOCAL HELP, WITH MORE CLARITY</span>
             <h1>
-              One community.
+              <T>One community.</T>
               <br />
               <span>Better everyday help.</span>
             </h1>
@@ -225,7 +227,7 @@ function Register() {
           <div className="auth-card register-card">
             <div className="auth-heading">
               <span className="auth-eyebrow">CREATE YOUR ACCOUNT</span>
-              <h2>Get started with HelpLagbe</h2>
+              <h2><T>Get started with HelpLagbe</T></h2>
               <p>Choose how you want to use the marketplace.</p>
             </div>
 
@@ -237,7 +239,7 @@ function Register() {
                 aria-pressed={role === "customer"}
               >
                 <UserRound size={20} aria-hidden="true" />
-                <span>Customer</span>
+                <span><T>Customer</T></span>
                 <small>Hire local professionals</small>
               </button>
               <button
@@ -374,12 +376,12 @@ function Register() {
                 <div className="auth-form-step">
                   <div className="auth-step-heading">
                     <span>STEP 02 / 03</span>
-                    <h3>What services do you provide?</h3>
+                    <h3><T>What services do you provide?</T></h3>
                     <p>Select the work you do and areas you serve.</p>
                   </div>
 
                   <fieldset className="auth-choice-group">
-                    <legend>Service categories <span>Select all that apply</span></legend>
+                    <legend><T>Service categories</T> <span>Select all that apply</span></legend>
                     <div className="auth-choice-grid">
                       {serviceRequestCategories.map((category) => (
                         <label className="auth-choice" key={category}>
@@ -397,7 +399,7 @@ function Register() {
                   </fieldset>
 
                   <fieldset className="auth-choice-group auth-area-group">
-                    <legend>Service areas <span>Select all that apply</span></legend>
+                    <legend><T>Service areas</T> <span>Select all that apply</span></legend>
                     <div className="auth-choice-grid auth-area-grid">
                       {SERVICE_AREAS.map((serviceArea) => (
                         <label className="auth-choice" key={serviceArea}>
@@ -415,7 +417,7 @@ function Register() {
                   </fieldset>
 
                   <div className="auth-field">
-                    <label htmlFor="provider-skills">Skills</label>
+                    <label htmlFor="provider-skills"><T>Skills</T></label>
                     <textarea
                       id="provider-skills"
                       className="auth-textarea"
@@ -434,12 +436,12 @@ function Register() {
                 <div className="auth-form-step">
                   <div className="auth-step-heading">
                     <span>STEP 03 / 03</span>
-                    <h3>Experience & verification</h3>
+                    <h3><T>Experience & verification</T></h3>
                     <p>Share your experience and upload one document for admin review.</p>
                   </div>
 
                   <div className="auth-field auth-experience-field">
-                    <label htmlFor="experience-years">Years of experience</label>
+                    <label htmlFor="experience-years"><T>Years of experience</T></label>
                     <input
                       id="experience-years"
                       className="auth-plain-input"
@@ -457,7 +459,8 @@ function Register() {
                   </div>
 
                   <div className="auth-field">
-                    <label htmlFor="verification-document">Verification document</label>
+                    <label htmlFor="verification-document"><T>Verification document</T></label>
+                    <p className="auth-field-hint"><T>Include your national ID and professional certificate together in one PDF for admin review.</T></p>
                     <div className="auth-upload-card">
                       <FileCheck2 size={22} aria-hidden="true" />
                       <div>
@@ -501,13 +504,13 @@ function Register() {
                     disabled={submitting}
                   >
                     <ArrowLeft size={16} aria-hidden="true" />
-                    Back
+                    <T>Back</T>
                   </button>
                 ) : <span />}
 
                 {isProvider && step < providerSteps.length - 1 ? (
                   <button type="button" className="auth-submit" onClick={goToNextStep}>
-                    Continue
+                    <T>Continue</T>
                     <ArrowRight size={17} aria-hidden="true" />
                   </button>
                 ) : (
@@ -524,9 +527,9 @@ function Register() {
             </form>
 
             <p className="auth-switch">
-              Already have an account? <Link to="/login">Log in</Link>
+              Already have an account? <Link to="/login"><T>Log in</T></Link>
             </p>
-            <Link to="/" className="auth-back-home">← Back to home</Link>
+            <Link to="/" className="auth-back-home"><T>← Back to home</T></Link>
           </div>
         </section>
       </main>

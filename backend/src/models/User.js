@@ -124,6 +124,13 @@ const userSchema = new mongoose.Schema(
       default: null,
     },
 
+    phoneProof: {
+      type: new mongoose.Schema({
+        number: String, sid: String, sentAt: Date, verifiedAt: Date,
+      }, { _id: false }),
+      select: false,
+    },
+
     verificationDocument: {
       type: new mongoose.Schema(
         {

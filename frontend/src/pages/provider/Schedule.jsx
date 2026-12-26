@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Clock, Plus, Trash2, Save, RefreshCw } from "lucide-react";
@@ -264,7 +265,7 @@ function Schedule() {
         <div className="schedule-header">
           <div>
             <span className="schedule-eyebrow">PROVIDER WORKSPACE</span>
-            <h1>My Schedule</h1>
+            <h1><T>My Schedule</T></h1>
           </div>
         </div>
         <div className="schedule-alert error" role="alert">{error}</div>
@@ -274,7 +275,7 @@ function Schedule() {
           onClick={loadAvailability}
         >
           <RefreshCw size={17} />
-          Retry loading schedule
+          <T>Retry loading schedule</T>
         </button>
       </div>
     );
@@ -285,7 +286,7 @@ function Schedule() {
       <div className="schedule-header">
         <div>
           <span className="schedule-eyebrow">PROVIDER WORKSPACE</span>
-          <h1>My Schedule</h1>
+          <h1><T>My Schedule</T></h1>
           <p>
             Manage your working hours, holidays, and unavailable periods.
             Times use {timezone}.
@@ -303,7 +304,7 @@ function Schedule() {
           disabled={saving || loadFailed}
         >
           <Save size={18} />
-          {saving ? "Saving..." : "Save Schedule"}
+          <T>{saving ? "Saving..." : "Save Schedule"}</T>
         </button>
       </div>
 
@@ -316,7 +317,7 @@ function Schedule() {
             <Clock size={20} />
           </div>
           <div>
-            <h2>Weekly Working Hours</h2>
+            <h2><T>Weekly Working Hours</T></h2>
             <p>Choose the days and hours you are available for work.</p>
           </div>
         </div>
@@ -369,13 +370,13 @@ function Schedule() {
             <CalendarDays size={20} />
           </div>
           <div>
-            <h2>Holidays</h2>
+            <h2><T>Holidays</T></h2>
             <p>Mark full days when you will not accept bookings.</p>
           </div>
         </div>
 
         <div className="schedule-add-row">
-          <label htmlFor="schedule-holiday-date">Holiday date</label>
+          <label htmlFor="schedule-holiday-date"><T>Holiday date</T></label>
           <input
             id="schedule-holiday-date"
             type="date"
@@ -388,7 +389,7 @@ function Schedule() {
             onClick={addHoliday}
           >
             <Plus size={17} />
-            Add Holiday
+            <T>Add Holiday</T>
           </button>
         </div>
 
@@ -419,14 +420,14 @@ function Schedule() {
             <CalendarDays size={20} />
           </div>
           <div>
-            <h2>Unavailable Periods</h2>
+            <h2><T>Unavailable Periods</T></h2>
             <p>Block specific dates and times for appointments or personal work.</p>
           </div>
         </div>
 
         <div className="unavailable-form">
           <div className="schedule-form-field">
-            <label htmlFor="unavailable-title">Title</label>
+            <label htmlFor="unavailable-title"><T>Title</T></label>
             <input
               id="unavailable-title"
               type="text"
@@ -440,7 +441,7 @@ function Schedule() {
 
           <div className="schedule-form-grid">
             <div className="schedule-form-field">
-              <label htmlFor="unavailable-start">Start date and time</label>
+              <label htmlFor="unavailable-start"><T>Start date and time</T></label>
               <input
                 id="unavailable-start"
                 type="datetime-local"
@@ -452,7 +453,7 @@ function Schedule() {
             </div>
 
             <div className="schedule-form-field">
-              <label htmlFor="unavailable-end">End date and time</label>
+              <label htmlFor="unavailable-end"><T>End date and time</T></label>
               <input
                 id="unavailable-end"
                 type="datetime-local"
@@ -465,7 +466,7 @@ function Schedule() {
           </div>
 
           <div className="schedule-form-field">
-            <label htmlFor="unavailable-reason">Reason (optional)</label>
+            <label htmlFor="unavailable-reason"><T>Reason (optional)</T></label>
             <input
               id="unavailable-reason"
               type="text"
@@ -483,7 +484,7 @@ function Schedule() {
             onClick={addUnavailablePeriod}
           >
             <Plus size={17} />
-            Add Unavailable Period
+            <T>Add Unavailable Period</T>
           </button>
         </div>
 

@@ -1,3 +1,4 @@
+import { T } from "./Language";
 import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import ProtectedRoute from "./layouts/ProtectedRoute";
@@ -21,6 +22,8 @@ const Schedule = lazy(() => import("./pages/provider/Schedule"));
 const CreateRequest = lazy(() => import("./pages/customer/CreateRequest"));
 const RequestQuotations = lazy(() => import("./pages/customer/RequestQuotations"));
 const MyBookings = lazy(() => import("./pages/customer/MyBookings"));
+const Finance = lazy(() => import("./pages/admin/Finance"));
+const Earnings = lazy(() => import("./pages/provider/Earnings"));
 const ProviderBookings = lazy(() => import("./pages/provider/Bookings"));
 const FindRequests = lazy(() => import("./pages/provider/FindRequests"));
 const ProviderQuotations = lazy(() => import("./pages/provider/Quotations"));
@@ -41,7 +44,7 @@ const ReviewInsights = lazy(() => import("./pages/provider/ReviewInsights"));
 const MessageCenter = lazy(() => import("./pages/messages/MessageCenter"));
 
 function NotFound() {
-  return <h1>404 — Page Not Found</h1>;
+  return <h1><T>404 — Page Not Found</T></h1>;
 }
  
 function RouteScrollManager() {
@@ -155,6 +158,8 @@ function App() {
             />
             <Route element={<ApprovedProviderRoute />}>
               <Route
+                path="/provider/earnings" element={<Earnings />} />
+              <Route
                 path="/provider/bookings"
                 element={<ProviderBookings />}
               />
@@ -213,6 +218,7 @@ function App() {
             <Route path="/admin/users" element={<AdminQueues />} />
             <Route path="/admin/bookings" element={<AdminQueues />} />
             <Route path="/admin/complaints" element={<AdminComplaints />} />
+            <Route path="/admin/finance" element={<Finance />} />
             <Route path="/admin/audit-logs" element={<AdminAuditLogs />} />
           </Route>
         </Route>

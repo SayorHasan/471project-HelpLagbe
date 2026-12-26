@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
@@ -123,7 +124,7 @@ function AdminQueues() {
       <header className="admin-queues-heading">
         <div>
           <span className="dashboard-eyebrow">ADMINISTRATION</span>
-          <h1>{isBookings ? "Booking Queue" : "User Queue"}</h1>
+          <h1><T>{isBookings ? "Booking Queue" : "User Queue"}</T></h1>
           <p>
             {isBookings
               ? "Review recent platform bookings."
@@ -164,20 +165,20 @@ function AdminQueues() {
             <thead>
               {isBookings ? (
                 <tr>
-                  <th>Service</th>
-                  <th>Customer</th>
-                  <th>Provider</th>
-                  <th>Status</th>
-                  <th>Created</th>
+                  <th><T>Service</T></th>
+                  <th><T>Customer</T></th>
+                  <th><T>Provider</T></th>
+                  <th><T>Status</T></th>
+                  <th><T>Created</T></th>
                 </tr>
               ) : (
                 <tr>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Role</th>
-                  <th>Account status</th>
-                  <th>Joined</th>
-                  <th>Admin actions</th>
+                  <th><T>Name</T></th>
+                  <th><T>Email</T></th>
+                  <th><T>Role</T></th>
+                  <th><T>Account status</T></th>
+                  <th><T>Joined</T></th>
+                  <th><T>Admin actions</T></th>
                 </tr>
               )}
             </thead>
@@ -209,7 +210,7 @@ function AdminQueues() {
                         onClick={() => openAction("role", item)}
                         disabled={savingAction}
                       >
-                        Change role
+                        <T>Change role</T>
                       </button>
                       {item.role === "provider" &&
                         (item.isActive ? (
@@ -218,7 +219,7 @@ function AdminQueues() {
                             onClick={() => openAction("suspend", item)}
                             disabled={savingAction}
                           >
-                            Suspend
+                            <T>Suspend</T>
                           </button>
                         ) : (
                           <button
@@ -226,7 +227,7 @@ function AdminQueues() {
                             onClick={() => reactivateProvider(item)}
                             disabled={savingAction}
                           >
-                            Reactivate
+                            <T>Reactivate</T>
                           </button>
                         ))}
                     </td>

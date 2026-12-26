@@ -15,6 +15,9 @@ export const getPendingEarlyStartRequests = async () => {
   return response.data;
 };
 
+export const requestVerification = (bookingId, stage) =>
+  api.post("/bookings/" + bookingId + "/verification-request", { stage });
+
 export const requestEarlyStart = async (bookingId) => {
   const response = await api.post(
     `/bookings/${bookingId}/early-start-request`
