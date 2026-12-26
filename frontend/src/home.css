@@ -1,8 +1,8 @@
 .home-page {
-  --rose: #ce1743;
-  --ink: #142034;
-  --muted: #526172;
-  --line: #dde3e8;
+  --rose: var(--accent-primary);
+  --ink: var(--ink-primary);
+  --muted: var(--ink-secondary);
+  --line: var(--border-hairline);
   min-height: 100vh;
   background: white;
   color: var(--ink);

@@ -1,14 +1,14 @@
 :root {
   color-scheme: light;
-  --bg-canvas: #fafafb;
+  --bg-canvas: #f7f9fb;
   --bg-surface: #ffffff;
-  --ink-primary: #090d16;
-  --ink-secondary: #475569;
-  --accent-primary: #e11d48;
-  --accent-primary-hover: #be123c;
+  --ink-primary: #142034;
+  --ink-secondary: #526172;
+  --accent-primary: #ce1743;
+  --accent-primary-hover: #a81136;
   --accent-emerald: #10b981;
-  --border-hairline: rgba(15, 23, 42, 0.08);
-  --shadow-ambient: 0 12px 32px -8px rgba(15, 23, 42, 0.08);
+  --border-hairline: #dde3e8;
+  --shadow-ambient: 0 3px 12px rgba(20, 32, 52, 0.045);
   --glass-bg: rgba(255, 255, 255, 0.78);
   --glass-blur: blur(16px);
   --font-heading: "Plus Jakarta Sans", sans-serif;
@@ -16,7 +16,7 @@
   --motion-spring: cubic-bezier(0.22, 1, 0.36, 1);
 
   --bs-primary: var(--accent-primary);
-  --bs-primary-rgb: 225, 29, 72;
+  --bs-primary-rgb: 206, 23, 67;
   --bs-body-bg: var(--bg-canvas);
   --bs-body-color: var(--ink-primary);
   --bs-border-color: var(--border-hairline);
@@ -56,8 +56,8 @@ h6 {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 12px;
-  font-weight: 650;
+  border-radius: 10px;
+  font-weight: 700;
   transition:
     transform 180ms var(--motion-spring),
     box-shadow 180ms var(--motion-spring),
@@ -73,8 +73,11 @@ h6 {
 .btn:focus-visible,
 .form-control:focus-visible,
 button:focus-visible,
-a:focus-visible {
-  outline: 3px solid rgba(225, 29, 72, 0.24);
+a:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+input:focus-visible {
+  outline: 3px solid #1677af;
   outline-offset: 3px;
 }
 
@@ -123,6 +126,59 @@ a:focus-visible {
   border-radius: 20px;
   background: var(--bg-surface);
   box-shadow: 0 24px 64px -20px rgba(15, 23, 42, 0.22);
+}
+
+/* Match the public marketplace surfaces across existing page components. */
+.dashboard-layout .dashboard-header,
+.dashboard-layout .activity-status-tabs {
+  background: var(--bg-surface);
+}
+
+.dashboard-layout .dashboard-brand {
+  font-family: var(--font-heading);
+  letter-spacing: -.05em;
+}
+
+.dashboard-layout .dashboard-content :is(.customer-welcome, .provider-welcome, .admin-welcome,
+  .find-opportunity-banner, .quotations-hero, .cp-hero, .sh-hero, .ri-hero),
+.public-professional-page .pp-profile-hero {
+  padding: clamp(16px, 2.2vw, 26px);
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-ambient);
+}
+
+.dashboard-layout .dashboard-content h1,
+.professional-search-page .professional-search-hero h1,
+.public-professional-page .pp-identity-copy h1 {
+  font-size: clamp(24px, 2.35vw, 34px);
+  line-height: 1.2;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-layout .dashboard-content :is(.customer-profile-card, .customer-request-card,
+  .customer-service-card, .provider-booking-card, .provider-action-card,
+  .admin-management-card, .cp-form-card, .schedule-section, .ri-card),
+.professional-search-page .professional-result-card,
+.public-professional-page .pp-card {
+  min-width: 0;
+  border-radius: 14px;
+  border-color: var(--border-hairline);
+  box-shadow: var(--shadow-ambient);
+}
+
+.dashboard-layout .dashboard-content :is(.customer-primary-button, .request-submit-button,
+  .schedule-save-button, .find-submit-button, .bd-review-submit),
+.professional-search-page .professional-search-submit {
+  min-height: 44px;
+  max-width: 100%;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 @media (prefers-reduced-motion: reduce) {
