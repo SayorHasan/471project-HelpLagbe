@@ -70,6 +70,7 @@ export const searchAddresses = async (query) => {
       q: normalizedQuery,
       format: "jsonv2",
       addressdetails: "1",
+      "accept-language": "en",
       limit: "5",
       countrycodes: "bd",
     });
@@ -84,6 +85,7 @@ export const searchAddresses = async (query) => {
             {
               place_id: result.place_id,
               display_name: result.display_name,
+              address: result.address || {},
               lat: coordinates.lat,
               lon: coordinates.lng,
             },
@@ -103,10 +105,14 @@ export const reverseGeocode = async ({ lat, lng }) => {
       lat: String(coordinates.lat),
       lon: String(coordinates.lng),
       format: "jsonv2",
+      addressdetails: "1",
+      "accept-language": "en",
     });
     const result = await requestNominatim(
       `${NOMINATIM_URL}/reverse?${params.toString()}`
     );
-    return result.display_name ? { display_name: result.display_name } : null;
+    return result.display_name
+      ? { display_name: result.display_name, address: result.address || {} }
+      : null;
   });
 };

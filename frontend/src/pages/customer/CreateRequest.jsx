@@ -76,6 +76,7 @@ function CreateRequest() {
   const [referenceFiles, setReferenceFiles] = useState([]);
   const [draggingImages, setDraggingImages] = useState(false);
   const imageInputRef = useRef(null);
+  const manualArea = useRef(false);
   const errorRef = useRef(null);
 
   useEffect(() => {
@@ -471,13 +472,17 @@ function CreateRequest() {
                 onAddressChange={(address) =>
                   setFormData((previous) => ({ ...previous, address }))
                 }
-                onLocationChange={(coordinates, address) =>
+                previewArea={formData.area}
+                onSelectionStart={() => { manualArea.current = false; }}
+                onLocationChange={(coordinates, address, detected) => {
+                  const updateArea = coordinates && !manualArea.current;
                   setFormData((previous) => ({
                     ...previous,
                     coordinates,
+                    ...(updateArea ? { area: areaOptions.includes(detected) ? detected : "" } : {}),
                     ...(address !== null ? { address } : {}),
-                  }))
-                }
+                  }));
+                }}
               />
               <div className="request-form-field">
                 <label htmlFor="area">Service area</label>
@@ -485,7 +490,10 @@ function CreateRequest() {
                   id="area"
                   name="area"
                   value={formData.area}
-                  onChange={handleChange}
+                  onChange={(event) => {
+                    manualArea.current = true;
+                    handleChange(event);
+                  }}
                   required
                 >
                   <option value="">Select your area</option>
@@ -705,4 +713,3 @@ function CreateRequest() {
 }
  
 export default CreateRequest;
- 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   BriefcaseBusiness,
@@ -41,7 +41,11 @@ function ProviderProfile() {
   const [skillsText, setSkillsText] = useState("");
   const [experienceYears, setExperienceYears] = useState(0);
   const [serviceCategories, setServiceCategories] = useState([]);
-  const [serviceAreas, setServiceAreas] = useState([]);
+  const [selectedAreas, setSelectedAreas] = useState([]);
+  const [pinArea, setPinArea] = useState("");
+  const excludedPinAreas = useRef(new Set());
+  const serviceAreas = pinArea && !selectedAreas.includes(pinArea)
+    ? [...selectedAreas, pinArea] : selectedAreas;
   const [serviceLocationCoordinates, setServiceLocationCoordinates] = useState(null);
   const [serviceLocationAddress, setServiceLocationAddress] = useState("");
   const [charges, setCharges] = useState({});
@@ -70,7 +74,8 @@ function ProviderProfile() {
     setSkillsText((data.skills || []).join(", "));
     setExperienceYears(data.experienceYears || 0);
     setServiceCategories(data.serviceCategories || []);
-    setServiceAreas(data.serviceAreas || []);
+    setSelectedAreas(data.serviceAreas || []);
+    setPinArea("");
     setServiceLocationCoordinates(
       data.serviceLocation?.lat != null && data.serviceLocation?.lng != null
         ? {
@@ -430,7 +435,14 @@ function ProviderProfile() {
                   <input
                     type="checkbox"
                     checked={serviceAreas.includes(area)}
-                    onChange={() => setServiceAreas(toggleInList(serviceAreas, area))}
+                    onChange={() => {
+                      if (serviceAreas.includes(area)) excludedPinAreas.current.add(area);
+                      else excludedPinAreas.current.delete(area);
+                      if (area === pinArea) setPinArea("");
+                      if (area !== pinArea || selectedAreas.includes(area)) {
+                        setSelectedAreas(toggleInList(selectedAreas, area));
+                      }
+                    }}
                   />
                   {area}
                 </label>
@@ -451,10 +463,12 @@ function ProviderProfile() {
               address={serviceLocationAddress}
               coordinates={serviceLocationCoordinates}
               required={false}
-              showCurrentLocation={false}
-              helperText="This approximate pin is shared publicly with customers in your service areas."
+              previewArea={selectedAreas.at(-1)}
+              onSelectionStart={() => excludedPinAreas.current.clear()}
+              helperText="Customers can see this pin after you save. If you use GPS, move the pin to a nearby public landmark before saving."
               onAddressChange={setServiceLocationAddress}
-              onLocationChange={(coordinates, address) => {
+              onLocationChange={(coordinates, address, detected) => {
+                setPinArea(coordinates && !excludedPinAreas.current.has(detected) ? detected : "");
                 setSaveFeedback(null);
                 setServiceLocationCoordinates(coordinates);
                 if (address !== null) setServiceLocationAddress(address);
@@ -618,4 +632,3 @@ function ProviderProfile() {
 }
  
 export default ProviderProfile;
- 

@@ -9,6 +9,7 @@ import {
 import L from "leaflet";
 import { Crosshair, MapPin } from "lucide-react";
 import "leaflet/dist/leaflet.css";
+import { areaCenters, detectServiceArea } from "../../utils/detectServiceArea";
 import {
   reverseGeocode,
   searchAddresses,
@@ -45,13 +46,11 @@ function MapEvents({ onSelect }) {
   return null;
 }
 
-function MapCenter({ coordinates }) {
+function MapCenter({ position }) {
   const map = useMap();
   useEffect(() => {
-    map.setView(
-      coordinates ? [coordinates.lat, coordinates.lng] : DEFAULT_CENTER
-    );
-  }, [coordinates, map]);
+    map.setView(position);
+  }, [position, map]);
   return null;
 }
 
@@ -60,6 +59,8 @@ function LocationPicker({
   coordinates,
   onAddressChange,
   onLocationChange,
+  previewArea,
+  onSelectionStart,
   inputId = "address",
   label = "Service address",
   placeholder = "Enter the complete address where the service is needed",
@@ -76,12 +77,13 @@ function LocationPicker({
   const searchController = useRef(null);
   const geolocationRequest = useRef(0);
   const markerPosition = useMemo(
-    () => (coordinates ? [coordinates.lat, coordinates.lng] : DEFAULT_CENTER),
-    [coordinates]
+    () => coordinates ? [coordinates.lat, coordinates.lng] : areaCenters[previewArea] || DEFAULT_CENTER,
+    [coordinates, previewArea]
   );
 
   useEffect(
     () => () => {
+      geolocationRequest.current += 1;
       reverseController.current?.abort();
       searchController.current?.abort();
     },
@@ -129,11 +131,11 @@ function LocationPicker({
     setSearching(false);
     const controller = new AbortController();
     reverseController.current = controller;
-    onLocationChange(nextCoordinates, "");
+    onLocationChange(nextCoordinates, "", detectServiceArea(null, nextCoordinates));
     try {
-      const nextAddress = await reverseGeocode(nextCoordinates, controller.signal);
+      const location = await reverseGeocode(nextCoordinates, controller.signal);
       if (!controller.signal.aborted) {
-        onLocationChange(nextCoordinates, nextAddress);
+        onLocationChange(nextCoordinates, location.display_name, detectServiceArea(location, nextCoordinates));
       }
     } catch (error) {
       if (!isRequestCancelled(error)) {
@@ -146,6 +148,7 @@ function LocationPicker({
   };
 
   const selectCoordinates = async (nextCoordinates) => {
+    onSelectionStart();
     geolocationRequest.current += 1;
     setLocating(false);
     searchController.current?.abort();
@@ -158,6 +161,7 @@ function LocationPicker({
   };
 
   const selectSuggestion = (suggestion) => {
+    onSelectionStart();
     geolocationRequest.current += 1;
     setLocating(false);
     searchController.current?.abort();
@@ -165,7 +169,7 @@ function LocationPicker({
     setSearching(false);
     reverseController.current?.abort();
     const nextCoordinates = toCoordinates(suggestion.lat, suggestion.lon);
-    onLocationChange(nextCoordinates, suggestion.display_name);
+    onLocationChange(nextCoordinates, suggestion.display_name, detectServiceArea(suggestion, nextCoordinates));
     setSuggestionsOpen(false);
     setSuggestions([]);
     setLocationError("");
@@ -183,6 +187,8 @@ function LocationPicker({
       return;
     }
 
+    reverseController.current?.abort();
+    onSelectionStart();
     setLocating(true);
     const requestId = geolocationRequest.current + 1;
     geolocationRequest.current = requestId;
@@ -287,7 +293,7 @@ function LocationPicker({
         </p>
       )}
       <MapContainer
-        center={coordinates ? [coordinates.lat, coordinates.lng] : DEFAULT_CENTER}
+        center={markerPosition}
         zoom={coordinates ? 15 : 12}
         className="service-request-map"
         scrollWheelZoom
@@ -296,7 +302,7 @@ function LocationPicker({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <MapCenter coordinates={coordinates} />
+        <MapCenter position={markerPosition} />
         <MapEvents onSelect={selectCoordinates} />
         <Marker
           position={markerPosition}

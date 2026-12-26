@@ -13,5 +13,5 @@ export const reverseGeocode = async ({ lat, lng }, signal) => {
     params: { lat, lon: lng },
     signal,
   });
-  return response.data.location.display_name;
+  return response.data.location;
 };
