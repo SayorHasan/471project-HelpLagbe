@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   CalendarDays,
   LifeBuoy,
@@ -11,7 +12,8 @@ import {
   createComplaint,
   getMyComplaints,
 } from "../../services/complaintService";
-import { getMyHistory } from "../../services/historyService";
+import { getComplaintBookings } from "../../services/historyService";
+import BookingSelector from "./BookingSelector";
 import { useAuth } from "../../context/useAuth";
 import {
   categoryLabels,
@@ -22,7 +24,6 @@ import {
 import "./complaints.css";
 
 const emptyForm = {
-  bookingId: "",
   category: "service",
   subject: "",
   description: "",
@@ -33,7 +34,17 @@ function MyComplaints() {
 
   const [complaints, setComplaints] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 });
-  const [bookings, setBookings] = useState([]);
+  const [bookings, setBookings] = useState(null);
+  const [bookingError, setBookingError] = useState("");
+  const [params, setParams] = useSearchParams();
+  const bookingId = params.get("bookingId") || "";
+  const selectedBooking = bookings?.find((item) => item._id === bookingId);
+  const selectBooking = (id) => {
+    const next = new URLSearchParams(params);
+    if (id) next.set("bookingId", id);
+    else next.delete("bookingId");
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -63,23 +74,20 @@ function MyComplaints() {
   };
 
   useEffect(() => {
+    let active = true;
     const loadPage = async () => {
+      const history = getComplaintBookings();
+      const complaints = loadComplaints().finally(() => { if (active) setLoading(false); });
       try {
-        await loadComplaints();
-        const historyData = await getMyHistory();
-        setBookings([
-          ...historyData.history.ongoing,
-          ...historyData.history.completed,
-          ...historyData.history.cancelled,
-        ]);
-      } catch (err) {
-        setError(err.response?.data?.message || "Could not load complaints.");
-      } finally {
-        setLoading(false);
+        const items = await history;
+        if (active) setBookings(items);
+      } catch {
+        if (active) setBookingError("Could not load bookings. Refresh the page to retry.");
       }
+      await complaints;
     };
-
     loadPage();
+    return () => { active = false; };
   }, []);
 
   const handleChange = (event) => {
@@ -88,6 +96,7 @@ function MyComplaints() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (bookingId && !selectedBooking) return;
     setError("");
     setSuccess("");
 
@@ -98,11 +107,12 @@ function MyComplaints() {
 
     try {
       setSubmitting(true);
-      await createComplaint(form);
+      await createComplaint({ ...form, bookingId });
       setSuccess(
         "Your complaint was submitted with a 24-hour resolution target."
       );
       setForm(emptyForm);
+      if (bookingId) selectBooking("");
       await loadComplaints();
     } catch (err) {
       setError(err.response?.data?.message || "Could not submit complaint.");
@@ -110,9 +120,6 @@ function MyComplaints() {
       setSubmitting(false);
     }
   };
-
-  const otherPartyName = (booking) =>
-    user.role === "provider" ? booking.customer?.name : booking.provider?.name;
 
   return (
     <div className="cp-page">
@@ -140,22 +147,15 @@ function MyComplaints() {
             <h2>File a complaint</h2>
           </div>
 
-          <label>
-            Related booking (optional)
-            <select
-              name="bookingId"
-              value={form.bookingId}
-              onChange={handleChange}
-            >
-              <option value="">Not about a specific booking</option>
-              {bookings.map((booking) => (
-                <option key={booking._id} value={booking._id}>
-                  {booking.jobTitle || booking.request?.title || "Service"} with{" "}
-                  {otherPartyName(booking) || "Unknown"} ({booking.status})
-                </option>
-              ))}
-            </select>
-          </label>
+          <BookingSelector
+            bookings={bookings}
+            role={user.role}
+            bookingId={bookingId}
+            selected={selectedBooking}
+            onSelect={selectBooking}
+            error={bookingError}
+            disabled={submitting}
+          />
 
           <label>
             Type of complaint
@@ -194,7 +194,7 @@ function MyComplaints() {
           {error && <p className="cp-alert cp-alert-error">{error}</p>}
           {success && <p className="cp-alert cp-alert-success">{success}</p>}
 
-          <button type="submit" className="cp-button" disabled={submitting}>
+          <button type="submit" className="cp-button" disabled={submitting || Boolean(bookingId && !selectedBooking)}>
             <Send size={16} />
             {submitting ? "Submitting..." : "Submit complaint"}
           </button>

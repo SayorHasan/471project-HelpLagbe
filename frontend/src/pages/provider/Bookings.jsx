@@ -1,6 +1,7 @@
  
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import ReportProblemLink from "../complaints/ReportProblemLink";
 import {
   CalendarDays,
   Clock3,
@@ -611,6 +612,7 @@ function ProviderBookings() {
                       ID: {booking._id.slice(-8).toUpperCase()}
                     </span>
  
+                    <ReportProblemLink bookingId={booking._id} />
                     <Link
                       to={`/provider/bookings/${booking._id}`}
                       className="booking-details-link"
@@ -730,4 +732,3 @@ function ProviderBookings() {
 }
  
 export default ProviderBookings;
- 

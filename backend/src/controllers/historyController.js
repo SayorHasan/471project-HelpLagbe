@@ -11,6 +11,16 @@ export const getMyHistory = async (req, res) => {
         ? { provider: req.user._id }
         : { customer: req.user._id };
 
+    if (req.query?.view === "complaint") {
+      const bookings = await Booking.find(filter)
+        .select("jobTitle jobCategory request provider customer status startTime agreedPrice updatedAt createdAt")
+        .populate(req.user.role === "provider" ? "customer" : "provider", "name")
+        .populate("request", "title category")
+        .sort({ updatedAt: -1, createdAt: -1, _id: -1 })
+        .lean();
+      return res.status(200).json({ success: true, bookings });
+    }
+
     const bookings = await Booking.find(filter)
       .populate("customer", "name phone profileImage")
       .populate("provider", "name phone profileImage")

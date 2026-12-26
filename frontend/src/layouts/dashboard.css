@@ -3274,6 +3274,7 @@
 
 .booking-reference {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 7px;
   width: 100%;
@@ -3288,6 +3289,24 @@
 
 .booking-reference svg {
   flex-shrink: 0;
+}
+
+.booking-report-link {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.booking-report-link:hover,
+.booking-report-link:focus-visible {
+  color: var(--accent-primary);
+  text-decoration: underline;
 }
 
 .booking-reference span {

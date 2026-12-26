@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import ReportProblemLink from "../complaints/ReportProblemLink";
 import {
   ArrowRight,
   CalendarDays,
@@ -284,6 +285,7 @@ function ServiceHistory() {
                   </div>
                 )}
 
+                <ReportProblemLink bookingId={booking._id} />
                 <Link
                   className="sh-link"
                   to={`/${user.role}/bookings/${booking._id}`}

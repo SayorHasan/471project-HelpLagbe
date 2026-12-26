@@ -1,6 +1,7 @@
  
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import ReportProblemLink from "../complaints/ReportProblemLink";
 import {
   ArrowLeft,
   ArrowRight,
@@ -515,6 +516,7 @@ function MyBookings() {
                   <div className="booking-reference">
                     <Receipt size={14} />
                     <span>Booking ID: {booking._id}</span>
+                    <ReportProblemLink bookingId={booking._id} />
                     <Link
                       to={`/customer/bookings/${booking._id}`}
                       className="booking-details-link"
@@ -559,4 +561,3 @@ function MyBookings() {
 }
  
 export default MyBookings;
- 
