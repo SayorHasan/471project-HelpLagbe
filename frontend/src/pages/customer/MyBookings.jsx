@@ -25,6 +25,7 @@ import {
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import CancellationDialog from "../../components/common/CancellationDialog";
 import { downloadBookingCalendar } from "../../utils/calendar";
+import JobProgressTracker from "../../components/common/JobProgressTracker";
 import "../activity-status-tabs.css";
 import "./my-bookings.css";
  
@@ -377,22 +378,11 @@ function MyBookings() {
                     </span>
                   </div>
  
-                  {/* Active booking indicator */}
- 
-                  {booking.status === "confirmed" && (
-                    <div className="booking-active-indicator">
-                      <span className="booking-active-dot" />
-                      Your booking is confirmed
-                    </div>
-                  )}
- 
-                  {booking.status === "in-progress" && (
-                    <div className="booking-progress-indicator">
-                      <Clock3 size={15} />
-                      This service is currently in progress
-                    </div>
-                  )}
- 
+                  <JobProgressTracker
+                    status={booking.progressStatus || booking.status}
+                    history={booking.statusHistory || []}
+                  />
+
                   {/* Schedule and location */}
  
                   <div className="booking-card-details">
@@ -529,7 +519,9 @@ function MyBookings() {
                       to={`/customer/bookings/${booking._id}`}
                       className="booking-details-link"
                     >
-                      View details
+                      {["confirmed", "in-progress"].includes(booking.status)
+                        ? "Track job & chat"
+                        : "View details"}
                     </Link>
                   </div>
                 </article>

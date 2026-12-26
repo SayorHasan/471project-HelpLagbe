@@ -23,7 +23,6 @@ import {
   cancelServiceRequest,
   getMyServiceRequests,
 } from "../../services/serviceRequestService";
-import JobProgressTracker from "../../components/common/JobProgressTracker";
 import { getImageLink } from "../../services/profileService";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import CancellationDialog from "../../components/common/CancellationDialog";
@@ -36,36 +35,10 @@ const loadCustomerRequests = async () => {
   return {
     unlinkedBookingCount: data.unlinkedBookingCount || 0,
     duplicateBookingCount: data.duplicateBookingCount || 0,
-    requests: serviceRequests.map((request) => {
-      const bookingStatus = request.booking?.status;
-      const status =
-        bookingStatus === "cancelled"
-          ? "cancelled"
-          : bookingStatus === "completed"
-            ? "completed"
-            : bookingStatus === "in-progress"
-              ? "in-progress"
-              : request.booking
-                ? "hired"
-                : request.status;
-      const progressStatus =
-        bookingStatus === "cancelled"
-          ? "cancelled"
-          : bookingStatus === "in-progress" || bookingStatus === "completed"
-            ? bookingStatus
-            : bookingStatus === "confirmed"
-              ? "booked"
-              : request.progressStatus ||
-                (status === "cancelled"
-                  ? "cancelled"
-                  : status === "hired"
-                    ? "booked"
-                    : request.quotationCount > 0
-                      ? "quotation-received"
-                      : "requested");
-
-      return { ...request, status, progressStatus };
-    }),
+    // Once booked, execution and cancellation belong to My Bookings.
+    requests: serviceRequests.map((request) =>
+      request.booking?._id ? { ...request, status: "hired" } : request
+    ),
   };
 };
 
@@ -158,8 +131,6 @@ function MyRequests() {
     const labels = {
       active: "Open",
       hired: "Booked",
-      "in-progress": "In progress",
-      completed: "Completed",
       cancelled: "Cancelled",
     };
     return labels[status] || status;
@@ -228,11 +199,9 @@ function MyRequests() {
           ? {
               ...request,
               status: cancelledRequest.status,
-              progressStatus: cancelledRequest.progressStatus,
               cancelledBy: cancelledRequest.cancelledBy || request.cancelledBy,
               cancelledAt: cancelledRequest.cancelledAt,
               cancellationReason: cancelledRequest.cancellationReason,
-              statusHistory: cancelledRequest.statusHistory,
             }
           : request
       )
@@ -287,18 +256,6 @@ function MyRequests() {
       icon: Banknote,
     },
     {
-      key: "in-progress",
-      label: "In progress",
-      count: requests.filter((request) => request.status === "in-progress").length,
-      icon: Clock3,
-    },
-    {
-      key: "completed",
-      label: "Completed",
-      count: requests.filter((request) => request.status === "completed").length,
-      icon: CalendarDays,
-    },
-    {
       key: "cancelled",
       label: "Cancelled",
       count: requests.filter((request) => request.status === "cancelled").length,
@@ -321,8 +278,7 @@ function MyRequests() {
           <span className="dashboard-eyebrow">CUSTOMER WORKSPACE</span>
           <h1>My Requests</h1>
             <p>
-              Keep every request, quotation, and service update organized in
-              one place.
+              Manage requests, compare offers, and open booked jobs in My Bookings.
             </p>
             <Link to="/customer/requests/new" className="request-create-cta">
               <Plus size={17} />
@@ -534,31 +490,15 @@ function MyRequests() {
                           ))}
                         </div>
                       )}
-                      <JobProgressTracker
-                        status={request.progressStatus || request.status}
-                        history={request.statusHistory || []}
-                      />
                       {request.status === "cancelled" && (
                         <div className="request-cancellation-note">
                           <strong>Cancellation recorded</strong>
                           <span>
                             {request.cancelledBy?.name
                               ? `Cancelled by ${request.cancelledBy.name}`
-                              : request.booking?.cancelledBy?.name
-                                ? `Cancelled by ${request.booking.cancelledBy.name}`
                               : "Cancelled"}
-                            {(request.cancelledAt || request.booking?.cancelledAt)
-                              ? ` · ${formatDate(
-                                  request.cancelledAt || request.booking.cancelledAt
-                                )}`
-                              : ""}
-                            {(request.cancellationReason ||
-                              request.booking?.cancellationReason)
-                              ? ` · ${
-                                  request.cancellationReason ||
-                                  request.booking.cancellationReason
-                                }`
-                              : ""}
+                            {request.cancelledAt && ` · ${formatDate(request.cancelledAt)}`}
+                            {request.cancellationReason && ` · ${request.cancellationReason}`}
                           </span>
                         </div>
                       )}
@@ -602,7 +542,7 @@ function MyRequests() {
                             to={`/customer/bookings/${request.booking._id}`}
                             className="request-card-action"
                           >
-                            View Booking <ArrowUpRight size={16} />
+                            View Booking / Track Job <ArrowUpRight size={16} />
                           </Link>
                         )}
                       </div>
