@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useEffect, useState } from "react";
 import { Frown, Meh, MessageSquareText, Smile, Sparkles, Star } from "lucide-react";
 
@@ -55,7 +56,7 @@ function ReviewInsights() {
             <Sparkles size={14} />
             AI powered by Hugging Face
           </span>
-          <h1>Review Insights</h1>
+          <h1><T>Review Insights</T></h1>
           <p>
             Every review you receive is read by an AI model and labelled as
             positive, neutral or negative.

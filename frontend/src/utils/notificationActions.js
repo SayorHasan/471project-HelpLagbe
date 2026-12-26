@@ -1,5 +1,6 @@
 const paymentTitles = {
   due: { customer: "Service completed — payment due", provider: "Service completed — awaiting customer payment" },
+  "local-paid": { customer: "Local payment successful", provider: "Local payment received" },
   "card-paid": { customer: "Card payment successful", provider: "Card payment received" },
   "cash-requested": { customer: "Cash payment awaiting confirmation", provider: "Confirm the customer's cash payment" },
   "cash-confirmed": { customer: "Cash payment confirmed", provider: "Cash payment recorded" },

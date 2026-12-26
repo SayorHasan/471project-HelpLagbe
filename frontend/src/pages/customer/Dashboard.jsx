@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -126,7 +127,7 @@ function CustomerDashboard() {
       <section className="customer-welcome">
         <div>
           <span className="dashboard-eyebrow">CUSTOMER WORKSPACE</span>
-          <h1>Hello, {user?.name?.split(" ")[0] || "there"}</h1>
+          <h1><T>Hello,</T> {user?.name?.split(" ")[0] || "there"}</h1>
           <p>
             Find trusted professionals and get your work done without the
             hassle.
@@ -136,14 +137,14 @@ function CustomerDashboard() {
         <div className="customer-welcome-actions">
           <Link to="/professionals" className="profile-secondary-button">
             <Search size={18} />
-            Find a professional
+            <T>Find a professional</T>
           </Link>
           <Link
             to="/customer/requests/new"
             className="customer-primary-button"
           >
             <Plus size={18} />
-            Find a Service
+            <T>Find a Service</T>
           </Link>
         </div>
       </section>
@@ -151,7 +152,7 @@ function CustomerDashboard() {
       <section className="customer-services" id="available-services">
         <div className="customer-section-heading">
           <div>
-            <h2>Available home services</h2>
+            <h2><T>Available home services</T></h2>
             <p>Choose a service to tell us what you need help with.</p>
           </div>
         </div>
@@ -173,7 +174,7 @@ function CustomerDashboard() {
                   <strong>{service.name}</strong>
                   <span>{service.description}</span>
                   <span className="customer-service-action">
-                    Request service <ArrowRight size={15} />
+                    <T>Request service</T> <ArrowRight size={15} />
                   </span>
                 </span>
                 <ArrowUpRight
@@ -211,7 +212,7 @@ function CustomerDashboard() {
       <section className="customer-recent">
         <div className="customer-section-heading">
           <div>
-            <h2>Recent Requests</h2>
+            <h2><T>Recent Requests</T></h2>
             <p>Your three latest service requests.</p>
           </div>
 
@@ -219,7 +220,7 @@ function CustomerDashboard() {
             to="/customer/requests"
             className="customer-text-link"
           >
-            View All Requests <ArrowRight size={15} />
+            <T>View All Requests</T> <ArrowRight size={15} />
           </Link>
         </div>
 
@@ -229,7 +230,7 @@ function CustomerDashboard() {
           </div>
         ) : error ? (
           <div className="customer-empty-state">
-            <h3>Something went wrong</h3>
+            <h3><T>Something went wrong</T></h3>
             <p>{error}</p>
           </div>
         ) : requests.length === 0 ? (
@@ -238,7 +239,7 @@ function CustomerDashboard() {
               <BriefcaseBusiness size={30} />
             </div>
 
-            <h3>No requests yet</h3>
+            <h3><T>No requests yet</T></h3>
             <p>
               Your service requests will appear here once you create your
               first request.
@@ -248,7 +249,7 @@ function CustomerDashboard() {
               to="/customer/requests/new"
               className="empty-state-button"
             >
-              Find your first service
+              <T>Find your first service</T>
             </Link>
           </div>
         ) : (

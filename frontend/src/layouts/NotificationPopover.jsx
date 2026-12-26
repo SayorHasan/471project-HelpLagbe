@@ -1,3 +1,4 @@
+import { T } from "../Language";
 import {
   BriefcaseBusiness, CalendarDays, CheckCheck, ClipboardList, HandCoins,
   MessageCircle, MessageSquareWarning, ShieldCheck, X,
@@ -21,10 +22,10 @@ export default function NotificationPopover({
   return (
     <section className="notification-popover" id="dashboard-notifications" aria-label="Notifications">
       <div className="notification-popover-heading">
-        <h2>Notifications</h2>
+        <h2><T>Notifications</T></h2>
         {unreadCount > 0 && (
           <button type="button" className="notification-read-all" disabled={busy} onClick={onReadAll}>
-            <CheckCheck size={16} aria-hidden="true" /> Mark all as read
+            <CheckCheck size={16} aria-hidden="true" /> <T>Mark all as read</T>
           </button>
         )}
         <button type="button" className="notification-close" onClick={onClose} aria-label="Close notifications">
@@ -62,7 +63,7 @@ export default function NotificationPopover({
             )}
           </ul>
           <button type="button" className="notification-clear" onClick={onClear} disabled={busy}>
-            Clear notifications
+            <T>Clear notifications</T>
           </button>
         </>
       ) : (

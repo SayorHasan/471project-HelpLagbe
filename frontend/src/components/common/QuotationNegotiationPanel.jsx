@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Send } from "lucide-react";
 import { canUserRespondToQuotation } from "../../utils/quotationOffers";
@@ -92,7 +93,7 @@ function QuotationNegotiationPanel({
 
   return (
     <section className="quotation-negotiation" aria-label="Price negotiation">
-      <h4>Offer history</h4>
+      <h4><T>Offer history</T></h4>
       <ol className="quotation-offer-history">
         {offers.map((offer, index) => {
           const sender = offer.proposedBy;
@@ -167,7 +168,7 @@ function QuotationNegotiationPanel({
               </button>
             </div>
             <label htmlFor={`offer-message-${quotation._id}`}>
-              Message or updated terms (optional)
+              <T>Message or updated terms (optional)</T>
             </label>
             <textarea
               id={`offer-message-${quotation._id}`}
@@ -238,7 +239,7 @@ function QuotationNegotiationPanel({
             onClick={() => setShowDeclineForm(true)}
             disabled={declining || accepting}
           >
-            Decline offer
+            <T>Decline offer</T>
           </button>
         ))}
 

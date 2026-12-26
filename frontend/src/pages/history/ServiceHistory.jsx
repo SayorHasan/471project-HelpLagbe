@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import ReportProblemLink from "../complaints/ReportProblemLink";
@@ -116,7 +117,7 @@ function ServiceHistory() {
           <span className="sh-eyebrow">
             {isProvider ? "Professional dashboard" : "Customer dashboard"}
           </span>
-          <h1>Service History</h1>
+          <h1><T>Service History</T></h1>
           <p>
             Every {isProvider ? "job you have taken" : "service you have booked"}
             , kept in one place for future reference.
@@ -171,7 +172,7 @@ function ServiceHistory() {
       {!loading && !error && bookings.length === 0 && (
         <div className="sh-empty">
           <Inbox size={36} />
-          <h3>No {activeTab} bookings</h3>
+          <h3>No {activeTab} <T>bookings</T></h3>
           <p>When you have {activeTab} bookings, they will show up here.</p>
         </div>
       )}
@@ -290,7 +291,7 @@ function ServiceHistory() {
                   className="sh-link"
                   to={`/${user.role}/bookings/${booking._id}`}
                 >
-                  View details <ArrowRight size={16} />
+                  <T>View details</T> <ArrowRight size={16} />
                 </Link>
               </article>
             );

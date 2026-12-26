@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { Link } from "react-router-dom";
 import { SERVICE_AREAS } from "../../constants/serviceOptions";
 import { customerServices } from "../../services/serviceCatalog";
@@ -11,13 +12,13 @@ export default function Footer({ area }) {
       <div className="container">
         <div className="home-footer-links">
           <div>
-            <h3>Popular services</h3>
+            <h3><T>Popular services</T></h3>
             {customerServices.map(({ category }) => (
               <Link key={category} to={`/professionals?${new URLSearchParams({ category, area })}`}>{category}</Link>
             ))}
           </div>
           <div>
-            <h3>Dhaka service areas</h3>
+            <h3><T>Dhaka service areas</T></h3>
             <div className="footer-areas">
               {SERVICE_AREAS.map((name) => (
                 <Link key={name} to={`/professionals?area=${encodeURIComponent(name)}`}>{name}</Link>
@@ -25,29 +26,29 @@ export default function Footer({ area }) {
             </div>
           </div>
           <div>
-            <h3>Account links</h3>
+            <h3><T>Account links</T></h3>
             {user ? (
               <>
-                <Link to={`${workspace}/dashboard`}>My dashboard</Link>
+                <Link to={`${workspace}/dashboard`}><T>My dashboard</T></Link>
                 {user.role !== "admin" && <>
-                  <Link to={`${workspace}/profile`}>My profile</Link>
-                  <Link to={`${workspace}/bookings`}>My bookings</Link>
+                  <Link to={`${workspace}/profile`}><T>My profile</T></Link>
+                  <Link to={`${workspace}/bookings`}><T>My bookings</T></Link>
                 </>}
               </>
             ) : (
               <>
-                <Link to="/login">Log in</Link>
-                <Link to="/register?role=customer">Create an account</Link>
-                <Link to="/register?role=provider">Become a provider</Link>
+                <Link to="/login"><T>Log in</T></Link>
+                <Link to="/register?role=customer"><T>Create an account</T></Link>
+                <Link to="/register?role=provider"><T>Become a provider</T></Link>
               </>
             )}
           </div>
           <div>
-            <h3>Help & support</h3>
-            <Link to="/#how-it-works">How it works</Link>
-            <Link to="/#why-us">Trust & safety</Link>
+            <h3><T>Help & support</T></h3>
+            <Link to="/#how-it-works"><T>How it works</T></Link>
+            <Link to="/#why-us"><T>Trust & safety</T></Link>
             <Link to={user ? `${workspace}/complaints` : "/login"}>{user ? "Complaints" : "Sign in for booking support"}</Link>
-            <Link to="/forgot-password">Reset password</Link>
+            <Link to="/forgot-password"><T>Reset password</T></Link>
           </div>
         </div>
         <div className="home-copyright">

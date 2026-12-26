@@ -1,3 +1,7 @@
+import FinanceActions from "./FinanceActions";
+import { T } from "../../Language";
+import { CustomerCode, VerifyDialog } from "./Verification";
+import { BookingTools } from "./BookingTools";
 import {
   useCallback,
   useEffect,
@@ -20,6 +24,7 @@ import {
  
 import {
   getBookingById,
+  requestVerification,
   requestEarlyStart,
   updateBookingStatus,
   uploadBookingEvidence,
@@ -74,6 +79,7 @@ function BookingDetails() {
   const [reviewLoading, setReviewLoading] = useState(false);
   const [reviewError, setReviewError] = useState("");
   const [reviewSuccess, setReviewSuccess] = useState("");
+  const [target, setTarget] = useState(null);
   const [progressError, setProgressError] = useState("");
   const [progressLoading, setProgressLoading] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
@@ -178,16 +184,22 @@ function BookingDetails() {
     };
   }, [bookingId, fetchBooking, socket]);
 
-  const handleProgressUpdate = async (status, cancellationReason) => {
-    if (status === "completed" && !window.confirm("Mark this job as completed?")) {
+  const handleProgressUpdate = async (status, cancellationReason, otp) => {
+    if (!otp && status === "completed" && !window.confirm("Mark this job as completed?")) {
       return;
     }
 
+    if (status !== "cancelled" && !otp) {
+      setTarget({ status });
+      requestVerification(bookingId, status).catch(() => setProgressError("Ask the customer to open Booking Details manually."));
+      return;
+    }
     try {
       setProgressLoading(true);
       setProgressError("");
       const response = await updateBookingStatus(bookingId, {
         status,
+        otp,
         ...(cancellationReason ? { cancellationReason } : {}),
       });
       setBooking((current) => ({
@@ -317,7 +329,7 @@ function BookingDetails() {
       <div className="bd-page">
         <p className="bd-message bd-error">{error}</p>
         <Link to={backLink} className="bd-back">
-          <ArrowLeft size={15} /> Back to bookings
+          <ArrowLeft size={15} /> <T>Back to bookings</T>
         </Link>
       </div>
     );
@@ -340,7 +352,7 @@ function BookingDetails() {
     booking.customer?._id?.toString() === currentUserId?.toString();
   const isActiveBooking = ["confirmed", "in-progress"].includes(booking.status);
   const beforeScheduledStart =
-    now < new Date(booking.startTime).getTime();
+    now < new Date(booking.startTime).getTime() && booking.earlyStartRequest?.status !== "approved";
   const earlyStartStatus = booking.earlyStartRequest?.status;
   const canRequestEarlyStart =
     beforeScheduledStart && !earlyStartStatus;
@@ -349,7 +361,7 @@ function BookingDetails() {
   return (
     <div className="bd-page">
       <Link to={backLink} className="bd-back">
-        <ArrowLeft size={15} /> Back to bookings
+        <ArrowLeft size={15} /> <T>Back to bookings</T>
       </Link>
  
       <div className="bd-header">
@@ -365,15 +377,22 @@ function BookingDetails() {
           </span>
           {["confirmed", "in-progress"].includes(booking.status) && (
             <Link to={`/workspace/${booking._id}`} className="bd-workspace-button">
-              <MessageCircle size={15} /> Open full workspace
+              <MessageCircle size={15} /> <T>Open full workspace</T>
             </Link>
           )}
         </div>
       </div>
       <div className="bd-workspace-grid">
         <main className="bd-main-column">
+          {target && <VerifyDialog target={target} close={() => setTarget(null)}
+            submit={otp => handleProgressUpdate(target.status, null, otp)} />}
+          {isCustomer && isActiveBooking && (!beforeScheduledStart || booking.status === "in-progress") &&
+            <CustomerCode key={[booking._id, booking.status, booking.startTime].join()} booking={booking} />}
+          {(isAssignedProvider || isCustomer) && <BookingTools booking={booking} userId={currentUserId} refresh={fetchBooking} />}
+          {isCustomer && booking.paymentStatus === "paid" &&
+            <FinanceActions key={booking._id} job={booking} role="customer" refresh={fetchBooking} />}
           <section className="bd-section bd-description">
-            <h2>Job description</h2>
+            <h2><T>Job description</T></h2>
             <p>{jobDescription || "No description provided."}</p>
           </section>
 
@@ -388,7 +407,7 @@ function BookingDetails() {
             <section className="bd-section bd-calendar-card">
               <div className="bd-card-heading">
                 <CalendarDays size={18} />
-                <h2>Calendar sync</h2>
+                <h2><T>Calendar sync</T></h2>
               </div>
               <p>Save the scheduled booking details to your calendar.</p>
               <button
@@ -396,7 +415,7 @@ function BookingDetails() {
                 onClick={() => downloadBookingCalendar(booking)}
                 disabled={!canSyncCalendar}
               >
-                <CalendarDays size={16} /> Add to calendar
+                <CalendarDays size={16} /> <T>Add to calendar</T>
               </button>
             </section>
 
@@ -411,7 +430,7 @@ function BookingDetails() {
 
           {request.referenceImages?.length > 0 && (
             <section className="bd-section">
-              <h2>Customer reference images</h2>
+              <h2><T>Customer reference images</T></h2>
               <div className="bd-image-gallery">
                 {request.referenceImages.map((image, index) => (
                   <a
@@ -432,14 +451,14 @@ function BookingDetails() {
           )}
 
           <section className="bd-section">
-            <h2>Work evidence</h2>
+            <h2><T>Work evidence</T></h2>
             <div className="bd-evidence-columns">
               {[
                 ["Before", booking.beforeImages || []],
                 ["After", booking.afterImages || []],
               ].map(([label, images]) => (
                 <div className="bd-evidence-group" key={label}>
-                  <h3>{label} photos</h3>
+                  <h3>{label} <T>photos</T></h3>
                   {images.length ? (
                     <div className="bd-image-gallery">
                       {images.map((image, index) => (
@@ -467,7 +486,7 @@ function BookingDetails() {
 
           {(isAssignedProvider || isCustomer) && isActiveBooking && (
             <section className="bd-section bd-job-actions">
-              <h2>Manage job</h2>
+              <h2><T>Manage job</T></h2>
               {progressError && (
                 <p className="bd-action-error" role="alert">
                   {progressError}
@@ -478,7 +497,7 @@ function BookingDetails() {
                   type="button"
                   className="bd-job-action-button"
                   onClick={() =>
-                    Date.now() < new Date(booking.startTime).getTime()
+                    beforeScheduledStart
                       ? handleEarlyStartRequest()
                       : handleProgressUpdate("in-progress")
                   }
@@ -492,13 +511,13 @@ function BookingDetails() {
                   ) : (
                     <Play size={16} />
                   )}
-                  {beforeScheduledStart
+                  <T>{beforeScheduledStart
                     ? earlyStartStatus === "pending"
                       ? "Waiting for Customer"
                       : canRequestEarlyStart
                         ? "Request Early Start"
                         : "Start at Scheduled Time"
-                    : "Start Work"}
+                    : "Start Work"}</T>
                 </button>
               )}
               {isAssignedProvider && booking.status === "in-progress" && (
@@ -513,7 +532,7 @@ function BookingDetails() {
                   ) : (
                     <CheckCircle2 size={16} />
                   )}
-                  Mark Completed
+                  <T>Mark Completed</T>
                 </button>
               )}
               {isAssignedProvider && (
@@ -521,8 +540,8 @@ function BookingDetails() {
                   {["beforeImages", "afterImages"].map((category) => (
                     <div className="bd-upload-control" key={category}>
                       <label htmlFor={`upload-${category}`}>
-                        Upload{" "}
-                        {category === "beforeImages" ? "before" : "after"} photos
+                        <T>Upload</T>{" "}
+                        {category === "beforeImages" ? "before" : "after"} <T>photos</T>
                       </label>
                       <input
                         id={`upload-${category}`}
@@ -568,9 +587,9 @@ function BookingDetails() {
                             ) : (
                               <Upload size={16} />
                             )}
-                            Upload{" "}
+                            <T>Upload</T>{" "}
                             {category === "beforeImages" ? "Before" : "After"}{" "}
-                            Photos
+                            <T>Photos</T>
                           </button>
                         </>
                       )}
@@ -590,7 +609,7 @@ function BookingDetails() {
                   onClick={() => setShowCancelDialog(true)}
                   disabled={progressLoading}
                 >
-                  <XCircle size={16} /> Cancel Booking
+                  <XCircle size={16} /> <T>Cancel Booking</T>
                 </button>
               )}
             </section>
@@ -598,7 +617,7 @@ function BookingDetails() {
 
           {booking.status === "cancelled" && (
             <section className="bd-section bd-cancelled">
-              <h2>Cancellation</h2>
+              <h2><T>Cancellation</T></h2>
               <p>Reason: {booking.cancellationReason || "Not provided"}</p>
               <p>
                 Cancelled by: {booking.cancelledBy?.name || "Unknown"} on{" "}
@@ -610,7 +629,7 @@ function BookingDetails() {
 
         <aside className="bd-sidebar">
           <section className="bd-section bd-booking-summary">
-            <h2>Booking details</h2>
+            <h2><T>Booking details</T></h2>
             <div className="bd-summary-item">
               <span>Agreed price</span>
               <strong>{formatPrice(booking.agreedPrice)}</strong>
@@ -633,9 +652,9 @@ function BookingDetails() {
           </section>
 
           <section className="bd-section bd-participants">
-            <h2>People</h2>
+            <h2><T>People</T></h2>
             <div>
-              <span>Customer</span>
+              <span><T>Customer</T></span>
               <strong>{booking.customer?.name}</strong>
               <p>{booking.customer?.phone || "No phone"}</p>
               <p>{booking.customer?.email}</p>
@@ -650,7 +669,7 @@ function BookingDetails() {
 
           {quotation.proposal && (
             <section className="bd-section">
-              <h2>Professional's quotation notes</h2>
+              <h2><T>Professional's quotation notes</T></h2>
               <p>{quotation.proposal}</p>
             </section>
           )}
@@ -659,7 +678,7 @@ function BookingDetails() {
             <section className="bd-section bd-chat-card">
               <div className="bd-card-heading">
                 <MessageCircle size={18} />
-                <h2>Live workspace</h2>
+                <h2><T>Live workspace</T></h2>
               </div>
               <Workspace embedded />
             </section>
@@ -667,7 +686,7 @@ function BookingDetails() {
 
           {(isCustomer || isAssignedProvider) && booking.receivedReview && (
             <section className="bd-section bd-review">
-              <h2>Review received</h2>
+              <h2><T>Review received</T></h2>
               <p className="bd-review-existing-rating">
                 <Star size={16} fill="currentColor" />
                 <span>{booking.receivedReview.rating} out of 5</span>
@@ -678,7 +697,7 @@ function BookingDetails() {
 
           {(isCustomer || isAssignedProvider) && booking.review && (
             <section className="bd-section bd-review">
-              <h2>Your review</h2>
+              <h2><T>Your review</T></h2>
               <p className="bd-review-existing-rating">
                 {Array.from({ length: booking.review.rating }, (_, index) => (
                   <Star key={index} size={16} fill="currentColor" />

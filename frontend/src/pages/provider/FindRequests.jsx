@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -242,7 +243,7 @@ function FindRequests() {
           <div className="find-requests-state-icon">
             <RefreshCw size={26} className="find-spin" />
           </div>
-          <h3>Finding available requests</h3>
+          <h3><T>Finding available requests</T></h3>
           <p>Loading new service opportunities...</p>
         </div>
       </div>
@@ -257,7 +258,7 @@ function FindRequests() {
             <span className="dashboard-eyebrow">
               PROVIDER WORKSPACE
             </span>
-            <h1>Find Service Requests</h1>
+            <h1><T>Find Service Requests</T></h1>
             <p>
               Discover new opportunities and connect with customers.
             </p>
@@ -268,7 +269,7 @@ function FindRequests() {
           <div className="find-requests-state-icon">
             <AlertCircle size={27} />
           </div>
-          <h3>Unable to load requests</h3>
+          <h3><T>Unable to load requests</T></h3>
           <p>{error}</p>
 
           <button
@@ -276,7 +277,7 @@ function FindRequests() {
             onClick={() => fetchRequests()}
           >
             <RefreshCw size={16} />
-            Try Again
+            <T>Try Again</T>
           </button>
         </div>
       </div>
@@ -293,7 +294,7 @@ function FindRequests() {
             PROVIDER WORKSPACE
           </span>
 
-          <h1>Find Service Requests</h1>
+          <h1><T>Find Service Requests</T></h1>
 
           <p>
             Explore customer requirements and submit offers for
@@ -318,7 +319,7 @@ function FindRequests() {
         </div>
 
         <div>
-          <h2>Your next opportunity starts here.</h2>
+          <h2><T>Your next opportunity starts here.</T></h2>
           <p>
             Review service requirements, prepare a competitive
             quotation, and let customers choose your service.
@@ -339,7 +340,7 @@ function FindRequests() {
               CUSTOMER REQUIREMENTS
             </span>
 
-            <h2>Available Opportunities</h2>
+            <h2><T>Available Opportunities</T></h2>
 
             <p>
               Select a request to prepare your quotation.
@@ -379,7 +380,7 @@ function FindRequests() {
               <Search size={28} />
             </div>
 
-            <h3>No service requests available</h3>
+            <h3><T>No service requests available</T></h3>
 
             <p>
               {emptyMessage ||
@@ -395,7 +396,7 @@ function FindRequests() {
                 size={16}
                 className={refreshing ? "find-spin" : ""}
               />
-              Check Again
+              <T>Check Again</T>
             </button>
           </div>
         ) : (
@@ -580,7 +581,7 @@ function FindRequests() {
 
                         <div>
                           <span>NEW OFFER</span>
-                          <h3>Prepare Your Quotation</h3>
+                          <h3><T>Prepare Your Quotation</T></h3>
                           <p>
                             Provide your price, estimated time, and
                             a clear proposal for the customer.
@@ -592,7 +593,7 @@ function FindRequests() {
                         <div className="find-quotation-field">
                           <label htmlFor={`price-${request._id}`}>
                             <Wallet size={16} />
-                            Your Quoted Price
+                            <T>Your Quoted Price</T>
                           </label>
 
                           <div className="find-input-wrapper">
@@ -619,7 +620,7 @@ function FindRequests() {
                         <div className="find-quotation-field">
                           <label htmlFor={`duration-${request._id}`}>
                             <Clock size={16} />
-                            Estimated Completion Time
+                            <T>Estimated Completion Time</T>
                           </label>
 
                           <div className="find-input-wrapper">
@@ -651,7 +652,7 @@ function FindRequests() {
                         <div className="find-quotation-field find-quotation-proposal">
                           <label htmlFor={`proposal-${request._id}`}>
                             <FileText size={16} />
-                            Additional Notes
+                            <T>Additional Notes</T>
                           </label>
 
                           <textarea
@@ -700,7 +701,7 @@ function FindRequests() {
                             onClick={closeQuotationForm}
                             disabled={submitting}
                           >
-                            Cancel
+                            <T>Cancel</T>
                           </button>
 
                           <button
@@ -714,7 +715,7 @@ function FindRequests() {
                                   size={16}
                                   className="find-spin"
                                 />
-                                Submitting...
+                                <T>Submitting...</T>
                               </>
                             ) : (
                               <>

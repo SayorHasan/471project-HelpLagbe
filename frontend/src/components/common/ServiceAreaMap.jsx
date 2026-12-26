@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import L from "leaflet";
@@ -60,7 +61,7 @@ function ServiceAreaMap({ area, professionals }) {
     <section className="service-area-map-section">
       <div className="service-area-map-heading">
         <div>
-          <h2>Professionals serving {area}</h2>
+          <h2><T>Professionals serving</T> {area}</h2>
           <p>
             Profiles show service areas rather than private map coordinates.
           </p>
@@ -98,7 +99,7 @@ function ServiceAreaMap({ area, professionals }) {
               {professional.experienceYears} years experience
               <br />
               <Link to={`/professionals/${professional._id}`}>
-                View professional
+                <T>View professional</T>
               </Link>
             </Popup>
           </Marker>

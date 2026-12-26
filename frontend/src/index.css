@@ -49,3 +49,20 @@ img {
   color: white;
   background: var(--accent-primary-hover);
 }
+
+.language-switch {
+  flex: none;
+  padding: 6px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--border-hairline);
+  background: white;
+  color: var(--accent-primary);
+  font: 700 14px/1.5 var(--font-body);
+}
+.auth-page > .language-switch { position: absolute; top: 8px; right: 12px; z-index: 2; }
+:lang(bn):is(h1,h2,h3,h4,p,button,a,span,label) { letter-spacing: normal; }
+.dashboard-heading { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .dashboard-layout .dashboard-header-actions { gap: 5px; }
+  .dashboard-layout .language-switch { font-size: 12px; padding-inline: 5px; }
+}

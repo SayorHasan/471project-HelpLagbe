@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useState } from "react";
 import "./reason-dialog.css";
 
@@ -35,7 +36,7 @@ function ReasonDialog({
         <p>{description}</p>
         {roleOptions.length > 0 && (
           <label>
-            New role
+            <T>New role</T>
             <select value={role} onChange={(event) => setRole(event.target.value)}>
               {roleOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -47,7 +48,7 @@ function ReasonDialog({
         )}
         {reasonCodes.length > 0 && (
           <label>
-            Reason category
+            <T>Reason category</T>
             <select
               value={reasonCode}
               onChange={(event) => setReasonCode(event.target.value)}
@@ -61,7 +62,7 @@ function ReasonDialog({
           </label>
         )}
         <label>
-          Reason details
+          <T>Reason details</T>
           <textarea
             value={reason}
             onChange={(event) => setReason(event.target.value)}
@@ -72,7 +73,7 @@ function ReasonDialog({
         </label>
         <div className="admin-reason-actions">
           <button type="button" onClick={onCancel} disabled={saving}>
-            Cancel
+            <T>Cancel</T>
           </button>
           <button type="submit" disabled={saving || !reason.trim()}>
             {saving ? "Saving…" : submitLabel}

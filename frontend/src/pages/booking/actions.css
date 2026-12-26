@@ -1,0 +1,33 @@
+.job-dialog {
+  margin: auto;
+  width: min(440px, 94vw);
+  border: none;
+  border-radius: 16px;
+}
+.job-dialog::backdrop { background: #14203499; }
+.job-tools {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  background: white;
+  color: var(--ink-primary);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.job-tools :is(div, form) { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.job-tools label { display: grid; gap: 6px; min-width: 0; font-weight: 600; }
+.job-tools :is(input, button) {
+  max-width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px;
+  background: white; border: 1px solid var(--border-hairline); border-radius: 10px;
+  color: var(--ink-primary); font-weight: 600;
+}
+.job-tools button { justify-self: start; }
+.job-tools button:hover { border-color: var(--accent-primary); }
+.job-tools .job-primary { background: var(--accent-primary); color: white; }
+.job-tools button:disabled { opacity: .55; cursor: default; }
+.job-tools [role=alert] { color: #a81136; }
+.job-tools video { width: 100%; max-height: 36vh; }
+.job-code { font-size: 28px; letter-spacing: .13em; font-variant-numeric: tabular-nums; }

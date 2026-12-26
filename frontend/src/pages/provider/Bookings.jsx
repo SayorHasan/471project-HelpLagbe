@@ -1,3 +1,5 @@
+import { T } from "../../Language";
+import { VerifyDialog } from "../booking/Verification";
  
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -22,6 +24,7 @@ import "../activity-status-tabs.css";
 import "./bookings.css";
 import {
   getProviderBookings,
+  requestVerification,
   requestEarlyStart,
   updateBookingStatus,
 } from "../../services/bookingService";
@@ -55,6 +58,7 @@ const sortBookings = (bookings) => {
 };
 
 function ProviderBookings() {
+  const [target, setTarget] = useState(null);
   const socket = useRealtimeSocket();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -164,8 +168,8 @@ function ProviderBookings() {
     return labels[status] || status;
   };
  
-  const handleStatusUpdate = async (bookingId, status) => {
-    if (status === "completed") {
+  const handleStatusUpdate = async (bookingId, status, otp) => {
+    if (!otp && status === "completed") {
       const confirmed = window.confirm(
         "Are you sure you want to mark this service as completed?"
       );
@@ -173,12 +177,17 @@ function ProviderBookings() {
       if (!confirmed) return;
     }
  
+    if (!otp) {
+      setTarget({ bookingId, status });
+      requestVerification(bookingId, status).catch(() => setError("Ask the customer to open Booking Details manually."));
+      return;
+    }
     try {
       setUpdatingId(bookingId);
       setError("");
  
       await updateBookingStatus(bookingId, {
-        status,
+        status, otp,
       });
  
       await fetchBookings();
@@ -193,7 +202,7 @@ function ProviderBookings() {
   };
 
   const handleStart = async (booking) => {
-    if (now >= new Date(booking.startTime).getTime()) {
+    if (booking.earlyStartRequest?.status === "approved" || now >= new Date(booking.startTime).getTime()) {
       await handleStatusUpdate(booking._id, "in-progress");
       return;
     }
@@ -327,6 +336,8 @@ function ProviderBookings() {
   return (
     <div className="provider-bookings-page">
  
+      {target && <VerifyDialog target={target} close={() => setTarget(null)}
+        submit={otp => handleStatusUpdate(target.bookingId, target.status, otp)} />}
       {/* Page Header */}
  
       <section className="provider-bookings-header">
@@ -335,7 +346,7 @@ function ProviderBookings() {
             PROVIDER WORKSPACE
           </span>
  
-          <h1>My Bookings</h1>
+          <h1><T>My Bookings</T></h1>
  
           <p>
             Manage your confirmed services and keep track of your work.
@@ -344,10 +355,10 @@ function ProviderBookings() {
  
         <div className="provider-bookings-header-actions">
           <Link to="/provider/requests" className="provider-bookings-refresh">
-            Find Requests
+            <T>Find Requests</T>
           </Link>
           <Link to="/provider/quotations" className="provider-bookings-refresh">
-            My Quotations
+            <T>My Quotations</T>
           </Link>
           <button
             className="provider-bookings-refresh"
@@ -358,7 +369,7 @@ function ProviderBookings() {
               size={17}
               className={loading ? "loading-spinner" : ""}
             />
-            Refresh
+            <T>Refresh</T>
           </button>
         </div>
       </section>
@@ -382,7 +393,7 @@ function ProviderBookings() {
               aria-pressed={isSelected}
             >
               <Icon size={16} aria-hidden="true" />
-              <span>{item.label}</span>
+              <span><T>{item.label}</T></span>
               <strong>{loading ? "—" : item.value}</strong>
             </button>
           );
@@ -430,7 +441,7 @@ function ProviderBookings() {
           <div className="provider-booking-state">
             <BriefcaseBusiness size={38} />
  
-            <h3>No bookings yet</h3>
+            <h3><T>No bookings yet</T></h3>
  
             <p>
               When a customer hires you, your assigned bookings will
@@ -441,7 +452,7 @@ function ProviderBookings() {
           <div className="provider-booking-state">
             <BriefcaseBusiness size={38} />
  
-            <h3>No {filterLabels[activeFilter].toLowerCase()} found</h3>
+            <h3>No {filterLabels[activeFilter].toLowerCase()} <T>found</T></h3>
  
             <p>
               There are no bookings in this category right now.
@@ -451,7 +462,7 @@ function ProviderBookings() {
               type="button"
               onClick={() => setActiveFilter("all")}
             >
-              View All Bookings
+              <T>View All Bookings</T>
             </button>
           </div>
         ) : (
@@ -463,7 +474,7 @@ function ProviderBookings() {
               const isUpdating = updatingId === booking._id;
  
               const beforeStart =
-                now < new Date(booking.startTime).getTime();
+                now < new Date(booking.startTime).getTime() && booking.earlyStartRequest?.status !== "approved";
               const earlyStartStatus = booking.earlyStartRequest?.status;
               const canRequestEarlyStart =
                 beforeStart && !earlyStartStatus;
@@ -553,7 +564,7 @@ function ProviderBookings() {
                     </div>
  
                     <div className="provider-booking-customer-info">
-                      <span>Customer</span>
+                      <span><T>Customer</T></span>
  
                       <strong>
                         {customer?.name || "Customer"}
@@ -617,7 +628,8 @@ function ProviderBookings() {
                       to={`/provider/bookings/${booking._id}`}
                       className="booking-details-link"
                     >
-                      View details
+                      <T>{booking.reschedule?.status === "pending" ? "Review time change"
+                        : booking.status === "completed" ? "Details & invoice" : "View details"}</T>
                     </Link>
  
                     <div className="provider-booking-actions">
@@ -632,7 +644,7 @@ function ProviderBookings() {
                             onClick={() => setCancelTarget(booking)}
                             disabled={isUpdating}
                           >
-                            Cancel
+                            <T>Cancel</T>
                           </button>
  
                           <button
@@ -681,7 +693,7 @@ function ProviderBookings() {
                             onClick={() => setCancelTarget(booking)}
                             disabled={isUpdating}
                           >
-                            Cancel
+                            <T>Cancel</T>
                           </button>
                           <button
                             type="button"
@@ -696,7 +708,7 @@ function ProviderBookings() {
                             ) : (
                               <CheckCircle2 size={17} />
                             )}
-                            Complete Service
+                            <T>Complete Service</T>
                           </button>
                         </>
                       )}

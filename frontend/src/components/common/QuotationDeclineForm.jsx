@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useState } from "react";
 import "./quotationNegotiation.css";
 
@@ -41,7 +42,7 @@ function QuotationDeclineForm({
   return (
     <form className="quotation-decline-form" onSubmit={handleSubmit}>
       <label>
-        Reason for declining
+        <T>Reason for declining</T>
         <select
           value={selectedReason}
           onChange={(event) => setSelectedReason(event.target.value)}
@@ -57,7 +58,7 @@ function QuotationDeclineForm({
       </label>
       {selectedReason === "Other" && (
         <label>
-          Your reason
+          <T>Your reason</T>
           <textarea
             value={customReason}
             onChange={(event) => setCustomReason(event.target.value)}
@@ -71,7 +72,7 @@ function QuotationDeclineForm({
       {error && <p className="quotation-negotiation-error" role="alert">{error}</p>}
       <div className="quotation-decline-actions">
         <button type="button" onClick={onCancel} disabled={submitting}>
-          Keep offer
+          <T>Keep offer</T>
         </button>
         <button type="submit" disabled={submitting}>
           {submitting ? "Declining..." : "Confirm decline"}

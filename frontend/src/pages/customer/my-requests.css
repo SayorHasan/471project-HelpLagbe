@@ -256,6 +256,8 @@
 }
 
 .my-requests-page .request-card-location {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   color: var(--ink-secondary);
   font-size: 11px;
 }
@@ -392,7 +394,7 @@
   color: #fff;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   .my-requests-page .my-requests-toolbar {
     grid-template-columns: minmax(0, 1fr);
   }

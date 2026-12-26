@@ -1,3 +1,4 @@
+import { T } from "../Language";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { forgotPassword } from "../services/authService";
@@ -34,12 +35,12 @@ export default function ForgotPassword() {
           <div className="auth-card">
             <div className="auth-heading">
               <span className="auth-eyebrow">ACCOUNT RECOVERY</span>
-              <h2>Reset your password</h2>
+              <h2><T>Reset your password</T></h2>
               <p>We’ll email a one-time reset link if the account exists.</p>
             </div>
             <form onSubmit={handleSubmit} className="auth-form">
               <div className="auth-field">
-                <label htmlFor="recovery-email">Email address</label>
+                <label htmlFor="recovery-email"><T>Email address</T></label>
                 <input
                   id="recovery-email"
                   className="auth-plain-input"
@@ -60,7 +61,7 @@ export default function ForgotPassword() {
                 {submitting ? "Sending..." : "Send reset link"}
               </button>
             </form>
-            <p className="auth-switch"><Link to="/login">Back to login</Link></p>
+            <p className="auth-switch"><Link to="/login"><T>Back to login</T></Link></p>
           </div>
         </section>
       </main>

@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Inbox, RefreshCw, Save, ShieldAlert } from "lucide-react";
 
@@ -107,7 +108,7 @@ function AdminComplaints() {
       <section className="cp-hero">
         <div>
           <span className="cp-eyebrow">Admin panel</span>
-          <h1>Complaint Management</h1>
+          <h1><T>Complaint Management</T></h1>
           <p>
             Review cases against a 24-hour resolution target, assign an admin,
             and record the outcome.
@@ -115,7 +116,7 @@ function AdminComplaints() {
         </div>
         <button type="button" className="cp-refresh" onClick={() => loadComplaints(statusFilter)}>
           <RefreshCw size={16} />
-          Refresh
+          <T>Refresh</T>
         </button>
       </section>
 

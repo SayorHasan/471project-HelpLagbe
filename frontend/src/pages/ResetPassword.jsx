@@ -1,3 +1,4 @@
+import { T } from "../Language";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { resetPassword } from "../services/authService";
@@ -45,12 +46,12 @@ export default function ResetPassword() {
           <div className="auth-card">
             <div className="auth-heading">
               <span className="auth-eyebrow">ACCOUNT RECOVERY</span>
-              <h2>Choose a new password</h2>
+              <h2><T>Choose a new password</T></h2>
               <p>Use a password between 8 and 128 characters.</p>
             </div>
             <form onSubmit={handleSubmit} className="auth-form">
               <div className="auth-field">
-                <label htmlFor="new-password">New password</label>
+                <label htmlFor="new-password"><T>New password</T></label>
                 <input
                   id="new-password"
                   className="auth-plain-input"
@@ -64,7 +65,7 @@ export default function ResetPassword() {
                 />
               </div>
               <div className="auth-field">
-                <label htmlFor="confirm-new-password">Confirm password</label>
+                <label htmlFor="confirm-new-password"><T>Confirm password</T></label>
                 <input
                   id="confirm-new-password"
                   className="auth-plain-input"
@@ -89,7 +90,7 @@ export default function ResetPassword() {
                 </button>
               )}
             </form>
-            <p className="auth-switch"><Link to="/login">Back to login</Link></p>
+            <p className="auth-switch"><Link to="/login"><T>Back to login</T></Link></p>
           </div>
         </section>
       </main>

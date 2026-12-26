@@ -1,3 +1,4 @@
+import { T, LanguageSwitch } from "../../Language";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { MapPin, Menu, X } from "lucide-react";
@@ -78,12 +79,13 @@ function Navbar({ area = "Gulshan", onAreaChange = () => {} }) {
           </label>
 
           <nav className="nav-links" aria-label="Main navigation">
-            <Link to="/#services" onClick={closeMenu}>Services</Link>
-            <Link to="/#how-it-works" onClick={closeMenu}>How it works</Link>
-            <Link to="/#why-us" onClick={closeMenu}>Top pros</Link>
+            <Link to="/#services" onClick={closeMenu}><T>Services</T></Link>
+            <Link to="/#how-it-works" onClick={closeMenu}><T>How it works</T></Link>
+            <Link to="/#why-us" onClick={closeMenu}><T>Top pros</T></Link>
           </nav>
 
           <div className="nav-actions">
+            <LanguageSwitch />
             {!loading && (
               <>
                 {user?.role !== "provider" && (
@@ -92,7 +94,7 @@ function Navbar({ area = "Gulshan", onAreaChange = () => {} }) {
                     className="nav-action-link"
                     onClick={closeMenu}
                   >
-                    {discoveryLink.label}
+                    <T>{discoveryLink.label}</T>
                   </Link>
                 )}
                 {user?.role !== "admin" && (
@@ -101,7 +103,7 @@ function Navbar({ area = "Gulshan", onAreaChange = () => {} }) {
                     className="btn btn-primary nav-register"
                     onClick={closeMenu}
                   >
-                    {action.label}
+                    <T>{action.label}</T>
                   </Link>
                 )}
                 {isAuthenticated ? (
@@ -112,19 +114,19 @@ function Navbar({ area = "Gulshan", onAreaChange = () => {} }) {
                       onClick={closeMenu}
                     >
                       <UserAvatar className="nav-user-avatar" user={user} aria-hidden="true" />
-                      <span>Dashboard</span>
+                      <span><T>Dashboard</T></span>
                     </Link>
                     <button
                       type="button"
                       className="nav-login nav-logout"
                       onClick={handleLogout}
                     >
-                      Log out
+                      <T>Log out</T>
                     </button>
                   </>
                 ) : (
                   <Link to="/login" className="nav-login" onClick={closeMenu}>
-                    Log in
+                    <T>Log in</T>
                   </Link>
                 )}
               </>

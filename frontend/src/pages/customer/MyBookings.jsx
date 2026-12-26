@@ -1,3 +1,4 @@
+import { T } from "../../Language";
  
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -221,7 +222,7 @@ function MyBookings() {
           className="bookings-back-link"
         >
           <ArrowLeft size={17} />
-          Back to Dashboard
+          <T>Back to Dashboard</T>
         </Link>
  
         <div className="bookings-heading-content">
@@ -230,14 +231,14 @@ function MyBookings() {
               CUSTOMER WORKSPACE
             </span>
  
-            <h1>My Bookings</h1>
+            <h1><T>My Bookings</T></h1>
  
             <p>
               Manage your hired professionals and keep track of
               your service bookings.
             </p>
             <Link to="/customer/requests" className="bookings-request-link">
-              View my service requests <ArrowRight size={15} />
+              <T>View my service requests</T> <ArrowRight size={15} />
             </Link>
           </div>
  
@@ -265,7 +266,7 @@ function MyBookings() {
             onClick={() => handleFilterChange(id)}
           >
             <Icon size={16} />
-            <span>{label}</span>
+            <span><T>{label}</T></span>
             <strong>{loading ? "—" : bookingCounts[id]}</strong>
           </button>
         ))}
@@ -280,7 +281,7 @@ function MyBookings() {
               YOUR SERVICE ACTIVITY
             </span>
  
-            <h2>Booking History</h2>
+            <h2><T>Booking History</T></h2>
  
             <p>
               {`Showing ${filterLabels[activeFilter].toLowerCase()}.`}
@@ -311,17 +312,17 @@ function MyBookings() {
         ) : error && bookings.length === 0 ? (
           <div className="bookings-message">
             <XCircle size={28} />
-            <h3>Something went wrong</h3>
+            <h3><T>Something went wrong</T></h3>
             <p>{error}</p>
  
             <button onClick={fetchBookings}>
-              Try Again
+              <T>Try Again</T>
             </button>
           </div>
         ) : bookings.length === 0 ? (
           <div className="bookings-message">
             <BriefcaseBusiness size={35} />
-            <h3>No bookings yet</h3>
+            <h3><T>No bookings yet</T></h3>
  
             <p>
               Once you hire a professional, your bookings will
@@ -329,7 +330,7 @@ function MyBookings() {
             </p>
  
             <Link to="/customer/requests/new">
-              Find a Service
+              <T>Find a Service</T>
               <ArrowRight size={16} />
             </Link>
           </div>
@@ -337,7 +338,7 @@ function MyBookings() {
           <div className="bookings-message">
             <BriefcaseBusiness size={35} />
  
-            <h3>No {filterLabels[activeFilter].toLowerCase()} found</h3>
+            <h3>No {filterLabels[activeFilter].toLowerCase()} <T>found</T></h3>
  
             <p>
               There are no bookings in this category right now.
@@ -347,7 +348,7 @@ function MyBookings() {
               type="button"
               onClick={() => handleFilterChange("all")}
             >
-              View All Bookings
+              <T>View All Bookings</T>
             </button>
           </div>
         ) : (
@@ -470,7 +471,7 @@ function MyBookings() {
                           onClick={() => downloadBookingCalendar(booking)}
                         >
                           <CalendarDays size={15} />
-                          Add to calendar
+                          <T>Add to calendar</T>
                         </button>
                         <button
                           type="button"
@@ -521,9 +522,12 @@ function MyBookings() {
                       to={`/customer/bookings/${booking._id}`}
                       className="booking-details-link"
                     >
-                      {["confirmed", "in-progress"].includes(booking.status)
-                        ? "Track job & chat"
-                        : "View details"}
+                      <T>{booking.reschedule?.status === "pending" ? "Review time change"
+                        : booking.status === "completed" ? "Details & invoice"
+                        : booking.status === "in-progress" || (booking.status === "confirmed" &&
+                          (booking.earlyStartRequest?.status === "approved" || new Date(booking.startTime) <= new Date()))
+                          ? "Job code & chat"
+                          : booking.status === "confirmed" ? "Track job & chat" : "View details"}</T>
                     </Link>
                   </div>
                 </article>
@@ -538,11 +542,11 @@ function MyBookings() {
       <div className="bookings-bottom-link">
         <Link to="/customer/dashboard">
           <ArrowLeft size={15} />
-          Return to dashboard
+          <T>Return to dashboard</T>
         </Link>
  
         <Link to="/customer/requests/new">
-          Find another service
+          <T>Find another service</T>
           <ArrowRight size={15} />
         </Link>
       </div>

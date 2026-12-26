@@ -1,3 +1,5 @@
+import PhoneVerification from "../PhoneVerification";
+import { T } from "../../Language";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -299,13 +301,14 @@ function ProviderProfile() {
     <div className="provider-profile-page">
       <div className="pp-header">
         <span className="pp-eyebrow">PROVIDER ACCOUNT</span>
-        <h1>My Profile</h1>
+        <h1><T>My Profile</T></h1>
         <p>Customers see your skills, services, charges and portfolio.</p>
       </div>
  
       {error && <div className="pp-alert error">{error}</div>}
       {success && <div className="pp-alert success">{success}</div>}
  
+      {profile && <PhoneVerification key={profile.phone} />}
       <section className="pp-card pp-top">
         <div className="pp-photo">
           <UserAvatar className="pp-photo-letter" user={profile} />
@@ -328,7 +331,7 @@ function ProviderProfile() {
               onClick={handlePhotoRemove}
               disabled={uploading || isSaving}
             >
-              Remove photo
+              <T>Remove photo</T>
             </button>
           )}
         </div>
@@ -342,7 +345,7 @@ function ProviderProfile() {
           {profile.providerVerification === "approved" && (
             <Link to={`/professionals/${profile._id}`} className="pp-public-link">
               <ExternalLink size={15} />
-              View my public profile
+              <T>View my public profile</T>
             </Link>
           )}
         </div>
@@ -352,16 +355,16 @@ function ProviderProfile() {
         <section className="pp-card">
           <div className="pp-card-heading">
             <UserRound size={20} />
-            <h2>Personal Information</h2>
+            <h2><T>Personal Information</T></h2>
           </div>
  
           <div className="pp-field">
-            <label htmlFor="name">Full name</label>
+            <label htmlFor="name"><T>Full name</T></label>
             <input id="name" value={name} onChange={(e) => setName(e.target.value)} required />
           </div>
  
           <div className="pp-field">
-            <label htmlFor="phone">Phone number</label>
+            <label htmlFor="phone"><T>Phone number</T></label>
             <input
               id="phone"
               placeholder="e.g. 01XXXXXXXXX"
@@ -371,7 +374,7 @@ function ProviderProfile() {
           </div>
  
           <div className="pp-field">
-            <label htmlFor="address">Address</label>
+            <label htmlFor="address"><T>Address</T></label>
             <textarea
               id="address"
               rows="2"
@@ -384,11 +387,11 @@ function ProviderProfile() {
         <section className="pp-card">
           <div className="pp-card-heading">
             <BriefcaseBusiness size={20} />
-            <h2>Work Details</h2>
+            <h2><T>Work Details</T></h2>
           </div>
  
           <div className="pp-field">
-            <label htmlFor="skills">Skills (separate with commas)</label>
+            <label htmlFor="skills"><T>Skills (separate with commas)</T></label>
             <input
               id="skills"
               placeholder="e.g. Pipe fitting, Leak repair"
@@ -398,7 +401,7 @@ function ProviderProfile() {
           </div>
  
           <div className="pp-field">
-            <label htmlFor="experienceYears">Years of experience</label>
+            <label htmlFor="experienceYears"><T>Years of experience</T></label>
             <input
               id="experienceYears"
               type="number"
@@ -410,7 +413,7 @@ function ProviderProfile() {
           </div>
  
           <div className="pp-field">
-            <label>Service categories</label>
+            <label><T>Service categories</T></label>
             <div className="pp-checkbox-grid">
               {serviceRequestCategories.map((category) => (
                 <label key={category} className="pp-checkbox">
@@ -428,7 +431,7 @@ function ProviderProfile() {
           </div>
  
           <div className="pp-field">
-            <label>Areas you serve</label>
+            <label><T>Areas you serve</T></label>
             <div className="pp-checkbox-grid">
               {SERVICE_AREAS.map((area) => (
                 <label key={area} className="pp-checkbox">
@@ -451,7 +454,7 @@ function ProviderProfile() {
           </div>
  
           <div className="pp-field">
-            <label>Approximate public service pin</label>
+            <label><T>Approximate public service pin</T></label>
             <p className="pp-muted">
               Customers searching your selected areas can see this pin. Choose
               a public landmark or service hub, not your home address.
@@ -477,7 +480,7 @@ function ProviderProfile() {
           </div>
 
           <div className="pp-field">
-            <label>Service charges (BDT)</label>
+            <label><T>Service charges (BDT)</T></label>
  
             {serviceCategories.length === 0 ? (
               <p className="pp-muted">Tick a service category first.</p>
@@ -522,7 +525,7 @@ function ProviderProfile() {
             aria-busy={isSaving}
           >
             <Save size={18} />
-            {isSaving ? "Saving..." : "Save Profile"}
+            <T>{isSaving ? "Saving..." : "Save Profile"}</T>
           </button>
         </section>
       </form>
@@ -530,7 +533,7 @@ function ProviderProfile() {
       <section className="pp-card">
         <div className="pp-card-heading">
           <Image size={20} />
-          <h2>Portfolio</h2>
+          <h2><T>Portfolio</T></h2>
         </div>
  
         <div className="pp-upload-row">
@@ -584,7 +587,7 @@ function ProviderProfile() {
       <section className="pp-card">
         <div className="pp-card-heading">
           <Star size={20} />
-          <h2>Ratings & Reviews</h2>
+          <h2><T>Ratings & Reviews</T></h2>
         </div>
         {reviewsError ? (
           <p className="pp-error">{reviewsError}</p>

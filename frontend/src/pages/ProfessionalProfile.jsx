@@ -1,3 +1,4 @@
+import { T } from "../Language";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -30,7 +31,7 @@ function ProfileState({ children, isError = false }) {
       <div className="pp-top-actions">
         <Link className="pp-back-link" to="/professionals">
           <ChevronLeft size={17} aria-hidden="true" />
-          Back to professionals
+          <T>Back to professionals</T>
         </Link>
         <DashboardReturnLink />
       </div>
@@ -90,10 +91,10 @@ export default function ProfessionalProfile() {
         <div className="pp-state-icon">
           <BriefcaseBusiness size={22} aria-hidden="true" />
         </div>
-        <h1>Profile unavailable</h1>
+        <h1><T>Profile unavailable</T></h1>
         <p>{error}</p>
         <Link className="pp-primary-link" to="/professionals">
-          Browse professionals
+          <T>Browse professionals</T>
         </Link>
       </ProfileState>
     );
@@ -103,7 +104,7 @@ export default function ProfessionalProfile() {
     return (
       <ProfileState>
         <span className="pp-loading-mark" aria-hidden="true" />
-        <h1>Loading professional profile</h1>
+        <h1><T>Loading professional profile</T></h1>
         <p>Getting their services, experience, and work samples ready.</p>
       </ProfileState>
     );
@@ -126,7 +127,7 @@ export default function ProfessionalProfile() {
       <div className="pp-top-actions">
         <Link className="pp-back-link" to="/professionals">
           <ChevronLeft size={17} aria-hidden="true" />
-          Back to professionals
+          <T>Back to professionals</T>
         </Link>
         <DashboardReturnLink />
       </div>
@@ -204,7 +205,7 @@ export default function ProfessionalProfile() {
             <div className="pp-section-heading">
               <span className="pp-section-icon"><Wrench size={18} /></span>
               <div>
-                <h2>Services offered</h2>
+                <h2><T>Services offered</T></h2>
                 <p>Explore the work this professional can help with.</p>
               </div>
             </div>
@@ -246,7 +247,7 @@ export default function ProfessionalProfile() {
             <div className="pp-section-heading">
               <span className="pp-section-icon"><ImageIcon size={18} /></span>
               <div>
-                <h2>Recent work</h2>
+                <h2><T>Recent work</T></h2>
                 <p>A look at projects from this professional’s portfolio.</p>
               </div>
             </div>
@@ -284,7 +285,7 @@ export default function ProfessionalProfile() {
             <div className="pp-section-heading">
               <span className="pp-section-icon"><Star size={18} /></span>
               <div>
-                <h2>Customer reviews</h2>
+                <h2><T>Customer reviews</T></h2>
                 <p>{reviewCount ? `${averageRating.toFixed(1)} / 5 · ${reviewCount} reviews` : "No reviews yet"}</p>
               </div>
             </div>
@@ -309,7 +310,7 @@ export default function ProfessionalProfile() {
             <div className="pp-section-heading">
               <span className="pp-section-icon"><Wallet size={18} /></span>
               <div>
-                <h2>Service rates</h2>
+                <h2><T>Service rates</T></h2>
                 <p>Pricing shared by the professional.</p>
               </div>
             </div>
@@ -336,7 +337,7 @@ export default function ProfessionalProfile() {
             </p>
             {isCustomer && <ProfessionalContactActions provider={pro} activeBookings={activeBookings} />}
             <Link className="pp-primary-link" to="/professionals">
-              Explore more professionals
+              <T>Explore more professionals</T>
             </Link>
           </section>
 
@@ -344,7 +345,7 @@ export default function ProfessionalProfile() {
             <div className="pp-section-heading">
               <span className="pp-section-icon"><MapPin size={18} /></span>
               <div>
-                <h2>Service areas</h2>
+                <h2><T>Service areas</T></h2>
                 <p>Areas this professional serves.</p>
               </div>
             </div>

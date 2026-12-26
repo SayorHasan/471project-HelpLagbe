@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Clock3, LoaderCircle, Star, X } from "lucide-react";
@@ -122,8 +123,8 @@ function LiveBidPopup() {
       <div className="live-bid-panel">
         <div className="live-bid-header">
           <div>
-            <h2>New offers</h2>
-            <p>{bids.length} professional{bids.length > 1 ? "s" : ""} sent you a price</p>
+            <h2><T>New offers</T></h2>
+            <p>{bids.length} <T>professional</T>{bids.length > 1 ? "s" : ""} sent you a price</p>
           </div>
           <button type="button" className="live-bid-close" onClick={closePopup} aria-label="Close">
             <X size={18} />
@@ -173,7 +174,7 @@ function LiveBidPopup() {
                     onClick={() => setDeclineFormId(quotation._id)}
                     disabled={Boolean(acceptingId || decliningId)}
                   >
-                    Decline
+                    <T>Decline</T>
                   </button>
                   <button
                     type="button"
@@ -197,7 +198,7 @@ function LiveBidPopup() {
         </div>
 
         <button type="button" className="live-bid-view-all" onClick={viewAllOffers}>
-          Compare all offers
+          <T>Compare all offers</T>
         </button>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 
 import { useEffect, useState } from "react";
 import {
@@ -115,6 +116,7 @@ function Providers() {
     };
   }, []);
 
+  const [checks, setChecks] = useState({});
   const handleDecision = async (providerId, status) => {
     if (status === "rejected") {
       setRejectionTarget(
@@ -123,6 +125,10 @@ function Providers() {
       return;
     }
 
+    if (!checks[providerId]?.identity || !checks[providerId]?.certificate) {
+      setError("Review the national ID and professional certificate before approval.");
+      return;
+    }
     const confirmed = window.confirm("Are you sure you want to approve this provider?");
     if (!confirmed) return;
 
@@ -130,7 +136,7 @@ function Providers() {
       setProcessingId(providerId);
       setError("");
 
-      await updateProviderStatus(providerId, status);
+      await updateProviderStatus(providerId, status, { checks: checks[providerId] });
 
       setProviders((currentProviders) =>
         currentProviders.filter(
@@ -243,7 +249,7 @@ function Providers() {
           <span className="dashboard-eyebrow">
             ADMINISTRATION
           </span>
-          <h1>Provider Verification</h1>
+          <h1><T>Provider Verification</T></h1>
           <p>
             Review provider applications and manage account verification.
           </p>
@@ -255,7 +261,7 @@ function Providers() {
           disabled={loading}
         >
           <RefreshCw size={16} />
-          Refresh
+          <T>Refresh</T>
         </button>
       </section>
 
@@ -284,7 +290,7 @@ function Providers() {
           <div className="providers-empty-icon">
             <ShieldCheck size={32} />
           </div>
-          <h2>No pending applications</h2>
+          <h2><T>No pending applications</T></h2>
           <p>
             New provider applications will appear here when
             providers register on HelpLagbe.
@@ -336,7 +342,7 @@ function Providers() {
                   <strong>{provider.experienceYears} years</strong>
                 </div>
                 <div>
-                  <span>Service areas</span>
+                  <span><T>Service areas</T></span>
                   <strong>{provider.serviceAreas?.join(", ") || "Not provided"}</strong>
                 </div>
                 <div>
@@ -344,11 +350,22 @@ function Providers() {
                   <strong>{provider.serviceCategories?.join(", ") || "Not provided"}</strong>
                 </div>
                 <div>
-                  <span>Skills</span>
+                  <span><T>Skills</T></span>
                   <strong>{provider.skills?.join(", ") || "Not provided"}</strong>
                 </div>
               </div>
 
+              <fieldset className="review-checklist">
+                <legend><T>Application review</T></legend>
+                {["identity", "certificate"].map(key => <label key={key}>
+                  <input type="checkbox" disabled={!provider.verificationDocument}
+                    checked={Boolean(checks[provider._id]?.[key])}
+                    onChange={event => setChecks(prev => ({ ...prev,
+                      [provider._id]: { ...prev[provider._id], [key]: event.target.checked },
+                    }))} />
+                  <T>{key === "identity" ? "National ID reviewed" : "Professional certificate reviewed"}</T>
+                </label>)}
+              </fieldset>
               <div className="provider-document-row">
                 {provider.verificationDocument ? (
                   <>
@@ -419,7 +436,7 @@ function Providers() {
                         disabled={processingId === provider._id}
                       >
                         <X size={16} />
-                        Reject
+                        <T>Reject</T>
                       </button>
                       <button
                         type="button"
@@ -430,7 +447,7 @@ function Providers() {
                         disabled={processingId === provider._id}
                       >
                         <Check size={16} />
-                        Approve
+                        <T>Approve</T>
                       </button>
                     </div>
                   </div>
@@ -454,7 +471,7 @@ function Providers() {
                       disabled={processingId === provider._id}
                     >
                       <X size={16} />
-                      Reject
+                      <T>Reject</T>
                     </button>
 
                     <button
@@ -466,7 +483,7 @@ function Providers() {
                       disabled={processingId === provider._id}
                     >
                       <Check size={16} />
-                      Approve
+                      <T>Approve</T>
                     </button>
                   </div>
                 )}

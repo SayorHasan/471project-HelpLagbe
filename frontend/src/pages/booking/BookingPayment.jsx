@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
@@ -52,7 +53,7 @@ export default function BookingPayment() {
 
   return (
     <main className="bd-page booking-payment-page">
-      <Link to={backLink} className="bd-back"><ArrowLeft size={16} /> Booking details</Link>
+      <Link to={backLink} className="bd-back"><ArrowLeft size={16} /> <T>Booking details</T></Link>
       {error ? <p className="bd-message bd-error" role="alert">{error}</p> : !current ? (
         <p className="bd-message" role="status">Loading payment…</p>
       ) : (
