@@ -48,3 +48,21 @@ Use Service catalogue and announcements to add, archive or restore options, or p
 Use a separate demo backend and database. Set `SKIP_EMAIL_VERIFICATION=true` on that backend and restart it. New registrations sign in immediately without sending a verification message. The registration limit is 20 attempts per IP per hour in demo mode. Existing unverified users can sign in with the correct password while the flag is enabled. Provider approval and account suspensions still apply.
 
 For normal operation set `SKIP_EMAIL_VERIFICATION=false` or remove it and restart. The standard limit of five registration attempts per IP per hour returns. Accounts created in demo mode remain verified and issued sessions keep their normal lifetime. Keep the demo database separate from production.
+
+## Admin workspace rollout
+
+Deploy the API and frontend together. Sign in again to load current permissions. Review existing admins before giving staff access. Legacy admins without an assigned level retain Super Admin access. Newly promoted admins start in Support.
+
+| Level | Responsibilities |
+| --- | --- |
+| Support | Investigate accounts, bookings, requests and complaints. |
+| Operations | Support duties plus provider reviews, suspensions, appeals, matching and activity reports. |
+| Finance | Investigate bookings and payment references, reconcile payments, handle refunds and withdrawals, and export financial reports. |
+| Super Admin | All duties plus staff access, platform settings and audit logs. |
+
+A Super Admin can search for another admin, open their account, choose a level and enter a reason. Changing access records an audit entry and invalidates the affected sessions. Keep at least one trusted Super Admin.
+
+- Needs Attention shows queues allowed by the signed-in role. Repeated cancellations means at least three cancellations by the same account in 30 days. Investigate before acting.
+- Unmatched requests are active requests with a future start and zero quotations after two hours. The queue filter accepts 1–168 hours for that view only.
+- Booking timelines use stored events. Detailed reschedule history starts with this release.
+- Reports cover 7, 30 or 90 Dhaka calendar days including today. Registrations count current customers and providers by account creation date. Financial figures group refunds and commissions with the original payment date. This means earlier totals can change. Export CSV or PDF from Business reports.
