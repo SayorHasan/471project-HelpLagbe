@@ -1,3 +1,4 @@
+import { can } from "../utils/adminAccess.js";
 import { getMessageLengthError } from "../utils/messageValidation.js";
 import mongoose from "mongoose";
 import path from "node:path";
@@ -62,7 +63,7 @@ const loadWorkspaceBooking = async (req, res) => {
 
   const userId = req.user._id.toString();
   const isParticipant =
-    req.user.role === "admin" ||
+    can(req.user,"cases") ||
     booking.customer?._id.toString() === userId ||
     booking.provider?._id.toString() === userId;
 

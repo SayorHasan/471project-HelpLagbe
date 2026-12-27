@@ -14,3 +14,19 @@
 .income-tiles span, .income-summary small { font-size:13px; line-height:1.5; color:#46586e; }
 .income-tiles strong { font-size:clamp(18px,2vw,26px); overflow-wrap:anywhere; }
 @media(max-width:680px){ .income-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); } .income-tiles div { padding:12px; } }
+
+.earnings { grid-template-columns:minmax(0,1fr); gap:var(--section-space); }
+.earnings h2 { font:700 19px/1.4 var(--font-heading); letter-spacing:-.025em; margin:0; }
+.earnings .income-tiles div,.earnings .job-tools { box-shadow:var(--shadow-ambient); }
+.earnings .income-tiles div { align-content:space-between; font-variant-numeric:tabular-nums; }
+.earnings .job-tools > p,.earnings small { color:var(--ink-secondary); margin:0; line-height:1.6; }
+.earnings article { border-top:1px solid var(--border-hairline); padding-top:16px; }
+.earnings .job-tools > a { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 12px; padding:14px 8px; transition:background .18s ease; }
+.earnings a small { grid-row:2; font-size:13px; }
+.earnings a strong { grid-column:2; grid-row:1/3; align-self:center; }
+.earnings a span { font-weight:600; }
+.earnings a:hover { background:#fff5f7; }
+@media(max-width:540px) {
+  .earnings .job-tools > a { grid-template-columns:minmax(0,1fr); }
+  .earnings a strong { grid-area:auto; color:var(--accent-primary); }
+}

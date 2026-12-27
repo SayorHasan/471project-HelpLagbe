@@ -1,0 +1,28 @@
+.desk-search,.desk-search form,.desk-search a,.desk-actions,.desk-photos {
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px;
+}
+.desk-search form { flex:1 1 300px; background:white; border:1px solid var(--ma-line); border-radius:14px; padding:6px 6px 6px 16px; }
+.market-admin .desk-search input { flex:1; border:0; padding-inline:2px; }
+.market-admin .desk-search button,.market-admin .desk-actions button:last-child { background:var(--ma-accent);color:white; }
+.market-admin .desk-search a { padding:12px; }
+.desk-counts,.desk-columns,.desk-stack { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); align-items:start; }
+.desk-columns { grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr)); }
+.desk-counts { grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); }
+.market-admin .desk-counts a {
+  display:grid; align-items:center; grid-template-columns:auto 1fr auto; gap:9px; padding:12px;
+  border:1px solid var(--ma-line); border-radius:12px; color:var(--ma-ink); font-size:13px;
+}
+.desk-counts a:hover { box-shadow:var(--shadow-raised); border-color:#e99bb0; }
+.desk-counts b { padding:4px 9px; background:#edf4f6; border-radius:8px; }
+.desk-counts .desk-count { background:#ffedf2; color:#ad123a; }
+.desk-row { display:grid; gap:5px; border-top:1px solid var(--ma-line); padding-top:12px; }
+.desk-row span,.desk-row div { font-size:13px; }
+.desk-timeline { list-style:none; padding:0 0 0 6px; margin:0; }
+.desk-timeline li { padding:0 0 20px 17px; position:relative; border-left:2px solid #cbe3e1; }
+.desk-timeline li::before { content:""; position:absolute; left:-6px; top:5px; width:10px; height:10px; background:#08776e; border-radius:50%; }
+.desk-timeline b { text-transform:capitalize; }
+.desk-photos img { width:76px; height:76px; object-fit:cover; border-radius:10px; }
+.desk-table { overflow:auto; max-height:65vh; }
+.desk-table :is(td,th) { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.desk-table tbody tr:first-child { font-weight:700; color:#06766c; }
+.desk-actions input[name=hours] { width:86px; }

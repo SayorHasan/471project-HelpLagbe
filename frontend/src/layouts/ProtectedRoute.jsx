@@ -1,3 +1,4 @@
+import { adminPage } from "../utils/adminAccess";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 
@@ -19,6 +20,7 @@ function ProtectedRoute({ allowedRoles }) {
     );
   }
 
+  if (user.role === "admin" && !adminPage(user, location.pathname)) return <Navigate to="/admin/dashboard" replace />;
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return <Navigate to="/" replace />;
   }

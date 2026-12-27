@@ -1,3 +1,4 @@
+import { adminPage } from "../utils/adminAccess";
 import { Announcement, PushSettings } from "../components/WorkspaceTools";
 import { T, LanguageSwitch } from "../Language";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
@@ -66,6 +67,10 @@ const navigation = {
   ],
   admin: [
     { label: "Overview", path: "/admin/dashboard", icon: LayoutDashboard },
+    { label: "Global Search", path: "/admin/search", icon: Search },
+    { label: "Needs Attention", path: "/admin/attention", icon: MessageSquareWarning },
+    { label: "Unmatched Requests", path: "/admin/unmatched", icon: ClipboardList },
+    { label: "Business Reports", path: "/admin/reports", icon: HandCoins },
     { label: "Provider Verification", path: "/admin/providers", icon: ShieldCheck },
     { label: "User Queue", path: "/admin/users", icon: Users },
     { label: "Booking Queue", path: "/admin/bookings", icon: BriefcaseBusiness },
@@ -146,7 +151,7 @@ function DashboardLayout() {
   const [unreadMessageCount, setUnreadMessageCount] = useState(0);
   const [sidebarCounts, setSidebarCounts] = useState({});
 
-  const menuItems = navigation[user.role] || [];
+  const menuItems = (navigation[user.role] || []).filter(item => user.role !== "admin" || adminPage(user,item.path));
   const activeMenuItem = menuItems.find(
     (item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
   );

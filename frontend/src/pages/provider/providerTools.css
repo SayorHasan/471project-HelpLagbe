@@ -6,3 +6,62 @@
 .work-calendar div { min-height:44px; border:1px solid #dde5eb; border-radius:8px; padding:6px 1px; }
 .work-calendar .closed-day { color:#586880; background:#edf1f6; }
 .work-calendar div b { display:block; color:#c20c43; background:#fff0f4; border-radius:8px; }
+
+.pro-kit.visit-panel {
+  min-width:0;
+  grid-template-columns:minmax(0,1fr);
+  padding:var(--card-inset);
+  border-radius:var(--card-radius);
+  box-shadow:var(--shadow-ambient);
+  gap:16px;
+}
+.pro-heading, .pro-month, .pro-progress, .pro-missing {
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px;
+}
+.pro-heading { font:700 17px/1.4 var(--font-heading); letter-spacing:-.025em; margin-right:auto; }
+.pro-heading svg { color:var(--accent-primary); }
+.pro-kit small { font-size:13px; color:var(--ink-secondary); line-height:1.6; }
+.pro-kit :is(button,input,a) { min-height:42px; max-width:100%; min-width:0; transition:background .18s ease,box-shadow .18s ease; }
+.pro-kit :is(button,input,a):focus-visible { outline:3px solid #ee96ac; outline-offset:2px; }
+.pro-kit .visit-actions button { white-space:normal; cursor:pointer; }
+.pro-kit button:disabled { opacity:.58; cursor:not-allowed; }
+.pro-kit .visit-actions button[role=switch] {
+  display:flex; align-items:center; gap:8px; color:#475569; background:#f1f5f9; border:0; border-radius:24px;
+}
+.pro-kit button[role=switch]::before {
+  content:""; width:32px; height:18px; border-radius:12px; background:radial-gradient(circle at 9px center,white 6px,transparent 7px) #64748b;
+}
+.pro-kit .visit-actions button[aria-checked=true] { background:#e2f8ef; color:#06634d; }
+.pro-kit button[aria-checked=true]::before { background:radial-gradient(circle at 23px center,white 6px,transparent 7px) #098565; }
+.pro-kit .tool-grid > * { align-content:space-between; color:var(--ink-secondary); font-size:13px; font-weight:600; padding:16px; }
+.tool-grid b { font-family:var(--font-heading); color:var(--ink-primary); font-variant-numeric:tabular-nums; }
+.pro-kit .tool-grid input { width:100%; font-size:16px; }
+.pro-progress { border-top:1px solid var(--border-hairline); padding-top:14px; font-weight:650; color:var(--accent-primary); }
+.pro-progress progress { flex:1; min-width:44px; height:10px; accent-color:#098565; }
+.pro-missing span { border-radius:8px; background:#fff5e5; color:#87470b; padding:4px 9px; }
+.pro-kit .pro-feedback { padding:10px 14px; background:#e2f8ef; color:#06634d; border-radius:10px; }
+.pro-kit .pro-feedback[role=alert] { background:#fff1f3; color:#aa143a; }
+.pro-calendar-body { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:20px; }
+.pro-calendar .work-calendar { gap:5px; margin-bottom:10px; }
+.work-calendar > b { color:var(--ink-secondary); font-size:12px; padding-block:5px; }
+.work-calendar > div { font-weight:600; position:relative; min-height:54px; }
+.work-calendar div[aria-current=date] { border-color:var(--accent-primary); box-shadow:inset 0 0 0 1px var(--accent-primary); }
+.work-calendar div b { width:fit-content; min-width:22px; margin:auto; font-size:11px; }
+.work-calendar div span { position:absolute; right:2px; top:0; color:#b45309; }
+.pro-agenda { display:grid; align-content:start; gap:10px; padding:14px; border-radius:12px; background:var(--bg-canvas); max-height:390px; overflow:auto; }
+.pro-agenda a { display:grid; gap:4px; border-radius:10px; padding:12px; background:white; color:var(--ink-primary); box-shadow:var(--shadow-ambient); }
+.pro-agenda a span { color:#06725b; font-size:12px; text-transform:capitalize; font-weight:600; }
+.pro-agenda p { color:var(--ink-secondary); }
+.pro-kit .visit-actions :is(input,button:first-child) { flex:1 1 145px; }
+.pro-kit .visit-actions button[role=switch] { flex:none; }
+.pro-template button:first-child { text-align:left; }
+.pro-template button:last-child { border:0; background:transparent; }
+.pro-kit .visit-actions button:enabled:hover, .pro-agenda a:hover { box-shadow:var(--shadow-raised); }
+@media(max-width:800px) {
+  .pro-calendar-body { grid-template-columns:minmax(0,1fr); }
+  .pro-month input,.pro-templates .visit-actions:not(.pro-template) button { width:100%; }
+  .pro-kit .visit-actions a { width:100%; text-align:center; }
+  .pro-kit .tool-grid > * { padding:12px; }
+}
+.pro-template-name { display:grid; gap:5px; flex:1 1 160px; min-width:0; }
+.pro-templates .visit-actions:not(.pro-template) { align-items:end; }

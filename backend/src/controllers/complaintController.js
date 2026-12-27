@@ -1,3 +1,4 @@
+import { eligibleAdmins } from "../utils/adminAccess.js";
 import mongoose from "mongoose";
 import Complaint from "../models/Complaint.js";
 import Booking from "../models/Booking.js";
@@ -176,6 +177,12 @@ export const getAllComplaints = async (req, res) => {
 
     const filter = {};
 
+    if (req.query.complaintId !== undefined) {
+      if (!mongoose.isObjectIdOrHexString(req.query.complaintId)) {
+        return res.status(400).json({ message: "Invalid complaint ID." });
+      }
+      filter._id = req.query.complaintId;
+    }
     if (req.query.status !== undefined && !STATUSES.includes(req.query.status)) {
       return res.status(400).json({
         success: false,
@@ -297,8 +304,7 @@ export const updateComplaintStatus = async (req, res) => {
       } else {
         const adminAssignee = await User.findOne({
           _id: submittedAssignee,
-          role: "admin",
-          isActive: true,
+          ...eligibleAdmins("cases"),
         }).select("_id");
         if (!adminAssignee) {
           return res.status(400).json({

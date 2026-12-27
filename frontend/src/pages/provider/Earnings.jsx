@@ -40,8 +40,8 @@ export default function Earnings() {
       socket?.off("connect", load);
     };
   }, [socket, revision]);
-  if (error) return <p role="alert">Could not load earnings.</p>;
-  if (!jobs) return <p>Loading earnings…</p>;
+  if (error) return <div className="job-tools" role="alert"><T>Could not load earnings.</T><button onClick={() => {setError(false); setRevision(v => v + 1);}}><T>Retry</T></button></div>;
+  if (!jobs) return <p className="workspace-skeleton" role="status"><T>Loading earnings…</T></p>;
   const { daily, monthly, available, paid, due, refunded, payouts, fees, months } = earningsSummary(jobs, today);
   return <div className="earnings">
     <section className="income-summary">
@@ -81,6 +81,8 @@ export default function Earnings() {
           <strong>{job.jobTitle} · {money(amountOf(job))} · #{job._id.slice(-8)}</strong>
           <FinanceActions job={job} role="provider" refresh={() => setRevision(value => value + 1)} />
         </article>)}
+    </section>
+    <section className="job-tools">
       <h2><T>Transaction history</T></h2>
       {!jobs.length && <p><T>No completed jobs yet.</T></p>}
       {jobs.map(job => <Link key={job._id} to={"/provider/bookings/" + job._id}>

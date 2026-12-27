@@ -1,3 +1,4 @@
+import { requireAccess } from "../utils/adminAccess.js";
 import mongoose from "mongoose";
 import { matches, outcomes } from "../services/providerMatches.js";
 import { Router } from "express";
@@ -16,7 +17,7 @@ const Preferences = mongoose.model("CustomerPreferences", new mongoose.Schema({
   addresses: { home: pin, office: pin, family: pin },
 }));
 const router = Router();
-router.get("/outcomes", protect, authorizeRoles("admin"), outcomes);
+router.get("/outcomes", protect, authorizeRoles("admin"), requireAccess("matching"), outcomes);
 router.use(protect, authorizeRoles("customer"));
 router.get("/matches/:id", matches);
 const active = { role: "provider", providerVerification: "approved", isActive: true };

@@ -1,3 +1,4 @@
+import { CalendarDays, SlidersHorizontal, Files, ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../../services/api";
@@ -16,10 +17,12 @@ export function ProviderTools({ edit = false }) {
   useEffect(() => {
     api.get("/availability/tools").then(r => setData(r.data)).catch(() => setMessage("Could not load job preferences."));
   }, []);
-  if (!data) return <p role="status">{message}</p>;
+  if (!data) return message ? <p className="visit-panel" role="alert"><T>{message}</T></p> :
+    <div className="workspace-skeleton" role="status"><T>Job preferences</T>…</div>;
   const { checklist, stats, settings } = data;
   const missing = Object.keys(checklist).filter(k => !checklist[k]);
   async function save(next) {
+    setMessage("");
     setBusy(true);
     try {
       const response = await api.put("/availability/tools", next);
@@ -29,9 +32,10 @@ export function ProviderTools({ edit = false }) {
     } catch (e) { setMessage(e.response?.data?.message || "Could not save job preferences."); }
     finally { setBusy(false); }
   }
-  return <section className="visit-panel">
+  const progress = Math.round(100 * (1 - missing.length / (Object.keys(checklist).length || 1)));
+  return <section className="visit-panel pro-kit">
     <div className="visit-actions">
-      <strong><T>Job preferences</T></strong>
+      <strong className="pro-heading"><SlidersHorizontal size={19}/><T>Job preferences</T></strong>
       <button type="button" role="switch" aria-label="Accept new work" aria-checked={settings.online}
         className={settings.online ? "visit-primary" : ""} disabled={busy}
         onClick={() => save({ ...settings, online: !settings.online })}>
@@ -50,7 +54,7 @@ export function ProviderTools({ edit = false }) {
           </label>)}
       </div>
       <small><T>Zero disables a limit. Distance is measured from your public service pin. Daily limits use Dhaka time.</T></small>
-      <div className="visit-actions"><button type="button" disabled={busy} onClick={() => save(settings)}><T>Save job preferences</T></button></div>
+      <div className="visit-actions"><button className="visit-primary" type="button" disabled={busy} onClick={() => save(settings)}><T>Save job preferences</T></button></div>
     </> : <>
       <div className="tool-grid">
         <div><T>Completion rate</T><b>{stats.jobs ? Math.round(stats.completion * 100) + "% (" + stats.completed + "/" + stats.jobs + ")" : "—"}</b></div>
@@ -58,10 +62,11 @@ export function ProviderTools({ edit = false }) {
         <div><T>Customer rating</T><b>{stats.rating ? stats.rating.toFixed(1) + " / 5" : "—"}</b></div>
       </div>
       <small><T>Completion includes all closed jobs. Quote time starts when the customer posts.</T></small>
-      <Link to="/provider/profile"><T>Profile completion</T> · {Math.round(100 * (1 - missing.length / Object.keys(checklist).length))}%</Link>
-      {!!missing.length && <div><T>Still to add</T> · {missing.map(k => <span key={k}><T>{k}</T> · </span>)}</div>}
+      <Link className="pro-progress" to="/provider/profile"><T>Profile completion</T>
+        <progress aria-label="Profile completion" value={progress} max="100"/>{progress}% <ArrowRight size={16}/></Link>
+      {!!missing.length && <div className="pro-missing"><T>Still to add</T>{missing.map(k => <span key={k}><T>{k}</T></span>)}</div>}
     </>}
-    <small role="status"><T>{message}</T></small>
+    {message && <small className="pro-feedback" role={["Saved","Removed"].includes(message) ? "status" : "alert"}><T>{message}</T></small>}
   </section>;
 }
 
@@ -91,9 +96,12 @@ export function Calendar({ holidays, days, periods }) {
   }, [socket]);
   const [y,m] = month.split("-").map(Number);
   const dates = Array.from({ length: new Date(Date.UTC(y,m,0)).getUTCDate() }, (_,i) => month + "-" + String(i+1).padStart(2,"0"));
-  return <section className="visit-panel">
-    <label><T>Booking calendar</T> · Dhaka <input type="month" value={month} onChange={e => { if (e.target.value) setMonth(e.target.value); }} /></label>
-    {jobs === false && <p role="alert">Could not load bookings.</p>}
+  const monthJobs = jobs && jobs.filter(b => dayKey(b.startTime).startsWith(month));
+  const today = dayKey(new Date());
+  return <section className="visit-panel pro-kit pro-calendar">
+    <label className="pro-month"><strong className="pro-heading"><CalendarDays size={19}/><T>Booking calendar</T> · Dhaka</strong><input type="month" value={month} onChange={e => { if (e.target.value) setMonth(e.target.value); }} /></label>
+    {jobs === false && <p role="alert"><T>Could not load bookings.</T></p>}
+    <div className="pro-calendar-body"><div>
     <div className="work-calendar">
       {["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d => <b key={d}>{d}</b>)}
       {dates.map((date,i) => {
@@ -101,15 +109,21 @@ export function Calendar({ holidays, days, periods }) {
         const off = holidays.includes(date) || !days.find(d => d.day === day)?.isWorking;
         const count = jobs && jobs.filter(b => dayKey(b.startTime) === date).length;
         const blocked = periods.some(p => p.startDate.slice(0,10) <= date && p.endDate.slice(0,10) >= date);
-        return <div key={date} style={{ gridColumnStart: i ? undefined : day+1 }} className={off ? "closed-day" : ""}>
+        return <div key={date} aria-current={date === today ? "date" : undefined} style={{ gridColumnStart: i ? undefined : day+1 }} className={off ? "closed-day" : ""}>
           {i+1}{!!count && <b>{count}</b>}{blocked && <span title="Unavailable period"> •</span>}
         </div>;
       })}
     </div>
     <small><T>Grey days are off. Dots mark unavailable periods. Numbers in red show bookings.</T></small>
-    {jobs && jobs.filter(b => dayKey(b.startTime).startsWith(month)).map(b =>
-      <Link key={b._id} to={"/provider/bookings/" + b._id}>{new Date(b.startTime).toLocaleString("en-GB",
-        { timeZone:"Asia/Dhaka", dateStyle:"medium", timeStyle:"short" })} · {b.jobTitle} · {b.status}</Link>)}
+    </div>
+    <div className="pro-agenda">
+    <strong><T>My Bookings</T>{monthJobs && " (" + monthJobs.length + ")"}</strong>
+    {jobs === null && <div className="workspace-skeleton" role="status"><T>Loading…</T></div>}
+    {monthJobs?.length === 0 && <p><T>No bookings this month.</T></p>}
+    {monthJobs && monthJobs.map(b =>
+      <Link key={b._id} to={"/provider/bookings/" + b._id}><small>{new Date(b.startTime).toLocaleString("en-GB",
+        { timeZone:"Asia/Dhaka", dateStyle:"medium", timeStyle:"short" })}</small><strong>{b.jobTitle}</strong><span>{b.status.replaceAll("-"," ")}</span></Link>)}
+    </div></div>
   </section>;
 }
 
@@ -123,6 +137,7 @@ export function Templates({ form, apply }) {
       .catch(() => setMessage("Could not load templates."));
   }, []);
   async function update(id) {
+    setMessage("");
     setBusy(true);
     try {
       if (id) {
@@ -140,17 +155,17 @@ export function Templates({ form, apply }) {
     } catch (e) { setMessage(e.response?.data?.message || "Could not update templates."); }
     finally { setBusy(false); }
   }
-  return <div className="visit-panel">
-    <strong><T>Quote templates</T></strong>
+  return <div className="visit-panel pro-kit pro-templates">
+    <strong className="pro-heading"><Files size={19}/><T>Quote templates</T></strong>
     {templates.map(({ _id, label, price, proposal, estimatedDurationMinutes, warrantyDays }) =>
-      <div className="visit-actions" key={_id}>
+      <div className="visit-actions pro-template" key={_id}>
         <button type="button" onClick={() => apply({ price, proposal, estimatedDurationMinutes, warrantyDays })}>{label} · ৳{price}</button>
         <button type="button" disabled={busy} onClick={() => update(_id)}><T>Remove</T></button>
       </div>)}
     <div className="visit-actions">
-      <input aria-label="Template name" placeholder="Template name" value={name} maxLength={60} onChange={e => setName(e.target.value)} />
-      <button type="button" disabled={busy || !name.trim()} onClick={() => update()}><T>Save current quote as template</T></button>
+      <label className="pro-template-name"><T>Template name</T><input value={name} maxLength={60} onChange={e => setName(e.target.value)} /></label>
+      <button className="visit-primary" type="button" disabled={busy || !name.trim()} onClick={() => update()}><T>Save current quote as template</T></button>
     </div>
-    <small role="status"><T>{message}</T></small>
+    {message && <small className="pro-feedback" role={["Saved","Removed"].includes(message) ? "status" : "alert"}><T>{message}</T></small>}
   </div>;
 }

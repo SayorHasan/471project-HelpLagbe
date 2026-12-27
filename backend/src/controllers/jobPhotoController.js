@@ -1,3 +1,4 @@
+import { can } from "../utils/adminAccess.js";
 import path from "node:path";
 import Booking from "../models/Booking.js";
 import ServiceRequest from "../models/ServiceRequest.js";
@@ -9,7 +10,7 @@ const PHOTO_FILENAME =
 // Request photos: the customer who made the request, admins, the hired
 // provider, and approved providers while the request is open to them.
 export const canViewRequestPhoto = async (user, imageUrl) => {
-  if (user.role === "admin") {
+  if (can(user,"cases")) {
     return Boolean(await ServiceRequest.exists({ referenceImages: imageUrl }));
   }
 
@@ -47,7 +48,7 @@ export const canViewEvidencePhoto = async (user, imageUrl) => {
   };
   if (user.role === "customer") filter.customer = user._id;
   else if (user.role === "provider") filter.provider = user._id;
-  else if (user.role !== "admin") return false;
+  else if (!can(user,"cases")) return false;
 
   return Boolean(await Booking.exists(filter));
 };

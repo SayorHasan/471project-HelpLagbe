@@ -69,6 +69,7 @@ async function changeTime(booking, user, body, session) {
     }
     proposal.status = { accept: "accepted", decline: "declined", withdraw: "withdrawn" }[action];
   }
+  booking.scheduleLog.push({at:new Date(),action:booking.reschedule.status,actor:user.role,start:booking.reschedule.startTime});
   await booking.save({ session });
 }
 

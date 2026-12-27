@@ -1,3 +1,6 @@
+import { Link } from "react-router-dom";
+import { useAuth } from "../../context/useAuth";
+import { hasAccess } from "../../utils/adminAccess";
 import { T } from "../../Language";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
@@ -27,6 +30,7 @@ const SUSPENSION_REASON_LABELS = {
 };
 
 function AdminQueues() {
+  const { user } = useAuth();
   const { pathname } = useLocation();
   const isBookings = pathname.endsWith("/bookings");
   const [filter, setFilter] = useState("");
@@ -186,7 +190,7 @@ function AdminQueues() {
               {items.map((item) =>
                 isBookings ? (
                   <tr key={item._id}>
-                    <td>{item.jobTitle || item.jobCategory || "Service booking"}</td>
+                    <td><Link to={"/admin/jobs/"+item._id}>{item.jobTitle || item.jobCategory || "Service booking"}</Link></td>
                     <td>{item.customer?.name || "Unknown"}</td>
                     <td>{item.provider?.name || "Unknown"}</td>
                     <td>{item.status}</td>
@@ -194,9 +198,9 @@ function AdminQueues() {
                   </tr>
                 ) : (
                   <tr key={item._id}>
-                    <td>{item.name}</td>
+                    <td><Link to={"/admin/people/"+item._id}>{item.name}</Link></td>
                     <td>{item.email}</td>
-                    <td>{item.role}</td>
+                    <td>{item.role === "admin" ? (item.adminLevel || "super")+" admin" : item.role}</td>
                     <td>
                       {item.isActive ? "Active" : "Inactive"}
                       {item.role === "provider" && item.providerVerification
@@ -205,14 +209,15 @@ function AdminQueues() {
                     </td>
                     <td>{new Date(item.createdAt).toLocaleDateString()}</td>
                     <td className="admin-queues-actions">
-                      <button
+                      <Link to={"/admin/people/"+item._id}>Investigate</Link>
+                      {hasAccess(user,"roles") && <button
                         type="button"
                         onClick={() => openAction("role", item)}
                         disabled={savingAction}
                       >
                         <T>Change role</T>
-                      </button>
-                      {item.role === "provider" &&
+                      </button>}
+                      {hasAccess(user,"providers") && item.role === "provider" &&
                         (item.isActive ? (
                           <button
                             type="button"

@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { T } from "../../Language";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Inbox, RefreshCw, Save, ShieldAlert } from "lucide-react";
@@ -19,6 +20,8 @@ const filters = ["", "open", "in-review", "resolved", "rejected"];
 
 function AdminComplaints() {
   const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const complaintId = params.get("complaintId");
   const currentAdminId = user.id || user._id;
   const [complaints, setComplaints] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 });
@@ -32,7 +35,7 @@ function AdminComplaints() {
   const loadComplaints = useCallback(async (filter, page = 1, append = false) => {
     try {
       if (append) setLoadingMore(true);
-      const data = await getAllComplaints(filter, { page, limit: 20 });
+      const data = await getAllComplaints(complaintId ? "" : filter, { page, limit: 20, complaintId });
       setComplaints((current) =>
         append ? [...current, ...data.complaints] : data.complaints
       );
@@ -59,7 +62,7 @@ function AdminComplaints() {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, []);
+  }, [complaintId]);
 
   useEffect(() => {
     const loadOnFilterChange = async () => {
@@ -121,7 +124,7 @@ function AdminComplaints() {
       </section>
 
       <div className="cp-filters">
-        {filters.map((filter) => (
+        {complaintId ? <button className="cp-filter" onClick={() => { setStatusFilter(""); setParams({}); }}>All cases</button> : filters.map((filter) => (
           <button
             key={filter || "all"}
             type="button"

@@ -90,6 +90,7 @@ const userSchema = new mongoose.Schema(
       default: 0,
     },
 
+    adminLevel: { type:String, enum:["super","operations","support","finance"] },
     role: {
       type: String,
       enum: ["customer", "provider", "admin"],

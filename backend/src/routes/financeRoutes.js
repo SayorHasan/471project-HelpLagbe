@@ -1,3 +1,4 @@
+import { requireAccess } from "../utils/adminAccess.js";
 import express from "express";
 import mongoose from "mongoose";
 import Booking from "../models/Booking.js";
@@ -6,7 +7,7 @@ import { emitToUsers } from "../realtime.js";
 import { createAdministrativeNotifications } from "../utils/administrativeNotifications.js";
 
 const router = express.Router();
-router.use(protect);
+router.use(protect, requireAccess("finance"));
 
 router.get("/", authorizeRoles("admin"), async (req, res) => {
   const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);

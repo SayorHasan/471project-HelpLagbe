@@ -1,3 +1,5 @@
+import { adminPage } from "../../utils/adminAccess";
+import { Attention, SearchBox } from "./Desk";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Users, ShieldCheck, Clock3, RefreshCw, ClipboardList, CheckCircle2, ArrowUpRight } from "lucide-react";
@@ -44,6 +46,7 @@ export default function AdminDashboard() {
       }}><RefreshCw size={15} /><T>{loading ? "Refreshing…" : "Refresh"}</T></button>
     </header>
     {error && <p role="alert">{error}</p>}
+    <SearchBox />
     <section className="ma-metrics" aria-label="Platform totals" aria-busy={loading}>
       {metrics.map(([key,label,Icon,path]) => {
         const body = <>
@@ -52,9 +55,10 @@ export default function AdminDashboard() {
           <span><T>{label}</T></span>
           {path && <ArrowUpRight size={15} className="ma-arrow" />}
         </>;
-        return path ? <Link key={key} to={"/admin/"+path}>{body}</Link> : <div key={key}>{body}</div>;
+        return path && adminPage(user,"/admin/"+path) ? <Link key={key} to={"/admin/"+path}>{body}</Link> : <div key={key}>{body}</div>;
       })}
     </section>
+    <Attention key={revision} />
     <Operations refreshVersion={revision} pending={summary?.pendingVerifications} />
   </div>;
 }

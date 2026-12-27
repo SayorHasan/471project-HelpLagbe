@@ -476,6 +476,67 @@ const {
       const reference = "pi_fixture_" + digital.id;
       await Booking.updateOne({_id:digital._id},{$set:{stripePaymentIntentId:reference}});
       await assert.rejects(Booking.updateOne({_id:booking._id},{$set:{stripePaymentIntentId:reference}}), {code:11000});
+      // Exercise permissions through the API with real tokens for every staff level.
+      const staff = {};
+      for (const adminLevel of ["support","operations","finance"]) {
+        const account = { _id:id(), role:"admin", adminLevel, name:"Staff "+adminLevel, isActive:true,
+          tokenVersion:0, email:adminLevel+"@example.test" };
+        await User.collection.insertOne(account);
+        staff[adminLevel] = account;
+      }
+      const desk = "admin/desk/";
+      const { support, operations, finance } = staff;
+      await api(c,desk+"attention",undefined,403);
+      await api(support,"admin/providers/pending",undefined,403);
+      await api(support,"finance",undefined,403);
+      await api(support,"admin/audit-logs",undefined,403);
+      await api(support,"admin/users/"+p._id+"/role",{role:"admin",reason:"Not permitted"},403,"PATCH");
+      await api(operations,"admin/providers/pending");
+      await api(operations,"operations/payments",undefined,403);
+      await api(finance,"admin/users",undefined,403);
+      await api(finance,"complaints",undefined,403);
+      await api(finance,desk+"users/"+c._id,undefined,403);
+      await api(finance,desk+"attention?kind=verification",undefined,403);
+      assert.equal((await api(support,"operations/dashboard")).money,null);
+      const userPanel = await api(support,desk+"users/"+c._id);
+      assert.ok(userPanel.jobs.length);
+      assert.equal(userPanel.user.password,undefined);
+      assert.equal(userPanel.totals.completed > 0,true);
+      const history = await api(support,desk+"bookings/"+booking.id);
+      assert.ok(history.timeline.some(e=>e.title==="Work submitted"));
+      assert.ok(history.timeline.some(e=>e.title==="Reschedule · accepted"));
+      assert.equal(history.job.payout,undefined);
+      const payment = await api(finance,desk+"bookings/"+digital.id);
+      assert.equal(payment.job.payout.commission,25);
+      assert.equal(payment.job.beforeImages,undefined);
+      assert.equal((await api(finance,desk+"search?q="+reference)).jobs[0]._id,digital.id);
+      assert.equal((await api(support,desk+"search?q="+reference)).jobs.length,0);
+      assert.equal((await api(admin,desk+"search?q="+booking.id)).jobs[0]._id,booking.id);
+      assert.equal((await api(operations,desk+"search?q=01712345678")).users.length>0,true);
+      const waiting = await m.model("ServiceRequest").create({
+        customer:c._id, category:"Cleaning", title:"Waiting job", description:"Clean room",
+        address:"Badda", area:"Badda",preferredStart:new Date(Date.now()+86400000),
+        createdAt:new Date(Date.now()-3*3600000),
+      });
+      const attention = await api(operations,desk+"attention");
+      assert.equal(attention.counts.unmatched,1);
+      assert.equal(attention.counts.refunds,undefined);
+      assert.equal((await api(operations,desk+"attention?kind=unmatched")).rows[0]._id,waiting.id);
+      assert.equal((await api(operations,desk+"attention?kind=unmatched&hours=4")).rows.length,0);
+      await m.model("Quotation").collection.insertOne({request:waiting._id,provider:p._id,price:500});
+      assert.equal((await api(operations,desk+"attention")).counts.unmatched,0);
+      await api(support,desk+"reports",undefined,403);
+      assert.equal((await api(operations,desk+"reports?days=7")).rows[0].gross,undefined);
+      const reportRows = (await api(finance,desk+"reports?days=7")).rows;
+      assert.equal(reportRows.length,7);
+      assert.equal(reportRows.at(-1).commission,25);
+      const assign = {level:"operations",reason:"Cover verification queue"};
+      await api(support,desk+"users/"+finance._id+"/access",assign,403,"PATCH");
+      await api(admin,desk+"users/"+admin._id+"/access",assign,400,"PATCH");
+      await api(admin,desk+"users/"+support._id+"/access",assign,204,"PATCH");
+      await api(support,"admin/providers/pending",undefined,401);
+      support.tokenVersion++;
+      await api(support,"admin/providers/pending");
       // Round-trip actual BSON documents and indexes to a separate disposable database.
       const source = m.connection.db;
       const restored = m.connection.getClient().db("restore_check");

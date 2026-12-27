@@ -1,3 +1,5 @@
+import { useAuth } from "../../context/useAuth";
+import { hasAccess, adminPage } from "../../utils/adminAccess";
 import { useEffect, useState } from "react";
 import { ArrowRight, CircleDollarSign, ShieldCheck, MessageSquareWarning, UserRoundCog, Wallet,
   ChartNoAxesColumn, MapPin, Settings2, Landmark, CalendarDays, ScrollText } from "lucide-react";
@@ -69,6 +71,7 @@ function Ledger({ refreshVersion }) {
 }
 
 export default function Operations({ refreshVersion, pending }) {
+  const { user } = useAuth();
   const [days,setDays] = useState(30);
   const [revision,reload] = useState(0);
   const [data,setData] = useState(null);
@@ -117,22 +120,26 @@ export default function Operations({ refreshVersion, pending }) {
             </select>
           </label>
         </div>
+{money && <>
         <div className="ma-money" aria-busy={data.period !== days}>
           <span><CircleDollarSign size={17} /> <T>Payments received</T></span>
           <strong>{taka(money.gross)}</strong>
           <div><span><T>After refunds</T><b>{taka((money.gross||0)-(money.refunded||0))}</b></span>
             <span><T>Platform commissions</T><b>{taka(money.commission)}</b></span></div>
         </div>
+</>}
         <div className="ma-growth">
           {[[count(growth,"customer"),"New customers"],[count(growth,"provider"),"New providers"],
             [total(cancellations),"Cancellations"]].map(([n,label]) =>
               <div key={label}><b>{n.toLocaleString("en-BD")}</b><T>{label}</T></div>)}
         </div>
+{money && <>
         <small>Refunds and commissions apply to payments received in this period.</small>
+</>}
       </section>
       <section className="ma-card ma-queue">
         <h2><T>Admin shortcuts</T></h2>
-        {queues.map(([name,path,Icon,note]) => <Link key={path} to={"/admin/"+path}>
+        {queues.filter(([,path]) => adminPage(user,"/admin/"+path)).map(([name,path,Icon,note]) => <Link key={path} to={"/admin/"+path}>
           <span className="ma-icon"><Icon size={18}/></span>
           <span><T>{name}</T><small>{note}</small></span><ArrowRight size={16}/>
         </Link>)}
@@ -184,6 +191,7 @@ export default function Operations({ refreshVersion, pending }) {
         </div>
       </section>
     </div>
+{hasAccess(user,"cases") && <>
     <h2 className="ma-section"><T>Support and trust</T></h2>
     <div className="ma-split">
       <section className="ma-card">
@@ -197,6 +205,8 @@ export default function Operations({ refreshVersion, pending }) {
         {flags.map(f => <article key={f._id}><b>{f.name} · {f.count} cancellations</b><small>{f._id}</small></article>)}
       </section>
     </div>
+</>}
+{hasAccess(user,"providers") && <>
     <section className="ma-card">
       <div className="ma-title"><h3><T>Suspension appeals</T></h3><span className="ma-pill">{appeals.length} listed</span></div>
       {!appeals.length && <p>No appeals awaiting a decision.</p>}
@@ -210,9 +220,13 @@ export default function Operations({ refreshVersion, pending }) {
           <button disabled={busy} value="decline">Decline</button><button disabled={busy} value="approve">Restore access</button>
         </form></article>)}
     </section>
+</>}
+{hasAccess(user,"finance") || hasAccess(user,"matching") && <>
     <h2 className="ma-section"><T>Reports and settings</T></h2>
-    <Ledger refreshVersion={refreshVersion} />
-    <Outcomes key={refreshVersion} />
+</>}
+    {hasAccess(user,"finance") && <Ledger refreshVersion={refreshVersion} />}
+    {hasAccess(user,"matching") && <Outcomes key={refreshVersion} />}
+{config && <>
     <details className="ops-box">
       <summary><Settings2 size={19}/> <T>Service catalogue and announcements</T></summary>
       <h3><T>Workspace announcement</T></h3>
@@ -230,6 +244,7 @@ export default function Operations({ refreshVersion, pending }) {
           </form></div>;
       })}</div>
     </details>
+</>}
     {message && <div className="ma-feedback" role="status">{message}<button onClick={() => setMessage("")}>Dismiss</button></div>}
   </section>;
 }

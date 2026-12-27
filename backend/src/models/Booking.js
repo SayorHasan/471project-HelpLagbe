@@ -214,6 +214,7 @@ quotation: {
     warrantyDays: { type: Number, default: 0, min: 0, max: 365 },
     warrantyUntil: Date,
     verificationRequestedAt: { type: Date, select: false },
+    scheduleLog: [{ at:Date, action:String, actor:String, start:Date }],
     reschedule: {
       type: new mongoose.Schema({
         proposedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },

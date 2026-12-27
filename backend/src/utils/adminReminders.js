@@ -1,3 +1,4 @@
+import { eligibleAdmins } from "../utils/adminAccess.js";
 import Complaint from "../models/Complaint.js";
 import User from "../models/User.js";
 import { createAdministrativeNotifications } from "./administrativeNotifications.js";
@@ -116,8 +117,7 @@ const sendComplaintReminder = async (reminder, now) => {
   if (assignedId) {
     const admin = await User.findOne({
       _id: assignedId,
-      role: "admin",
-      isActive: true,
+      ...eligibleAdmins("cases"),
     })
       .select("_id")
       .lean();

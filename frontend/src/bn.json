@@ -1,4 +1,12 @@
 {
+  "No bookings this month.": "এই মাসে কোনো বুকিং নেই।",
+  "Retry": "আবার চেষ্টা করুন",
+  "Loading\u2026": "লোড হচ্ছে…",
+  "Loading earnings\u2026": "আয়ের তথ্য লোড হচ্ছে…",
+  "Could not load earnings.": "আয়ের তথ্য লোড করা যায়নি।",
+  "Could not load bookings.": "বুকিং লোড করা যায়নি।",
+  "Could not load job preferences.": "কাজের পছন্দ লোড করা যায়নি।",
+  "Template name": "টেমপ্লেটের নাম",
   "Review completed work": "সম্পন্ন কাজ দেখুন",
   "Provider has arrived": "সেবাদাতা পৌঁছেছেন",
   "Provider on the way": "সেবাদাতা পথে আছেন",

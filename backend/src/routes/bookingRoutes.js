@@ -1,3 +1,4 @@
+import { requireAccess } from "../utils/adminAccess.js";
 import { advanceVisit } from "../services/bookingJourney.js";
 import { bookingAction, requestVerification } from "../controllers/bookingActions.js";
 import express from "express";
@@ -63,6 +64,7 @@ router.get(
 router.get(
   "/:bookingId",
   authorizeRoles("customer", "provider", "admin"),
+  requireAccess("cases"),
   getBookingById
 );
 

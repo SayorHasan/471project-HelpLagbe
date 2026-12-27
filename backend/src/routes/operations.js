@@ -1,3 +1,4 @@
+import { requireAccess, can } from "../utils/adminAccess.js";
 import { Router } from "express";
 import mongoose from "mongoose";
 import { rateLimit } from "express-rate-limit";
@@ -40,7 +41,7 @@ const audit = (req, action, targetId, reason) => writeAdminAuditLog({
   actorId: req.user._id, action, targetId, targetType: "operations", reason,
 });
 
-router.patch("/controls", async (req, res) => {
+router.patch("/controls", requireAccess("controls"), async (req, res) => {
   const { kind, value, archive, version } = req.body || {};
   const config = await refreshCatalogue();
   if (typeof value !== "string" || typeof archive !== "boolean" && archive !== undefined || version !== config.version)
@@ -63,7 +64,7 @@ router.patch("/controls", async (req, res) => {
   res.json(await refreshCatalogue());
 });
 
-router.patch("/appeals/:providerId", async (req, res) => {
+router.patch("/appeals/:providerId", requireAccess("providers"), async (req, res) => {
   const { reason, approve } = req.body || {};
   const id = req.params.providerId;
   if (!mongoose.isObjectIdOrHexString(id) || typeof reason !== "string" || reason.trim().length < 10 ||
@@ -108,12 +109,16 @@ router.get("/dashboard", async (req,res) => {
     User.aggregate([{ $match:{ role:"provider", providerVerification:"approved", isActive:true } },
       { $unwind:"$serviceAreas" }, { $group:{ _id:"$serviceAreas", count:{ $sum:1 } } }]),
   ]);
-  res.json({ growth, demand, popular, cancellations, money: money[0] || {}, deadlines, appeals, flags, coverage,
-    config: await refreshCatalogue() });
+  res.json({ growth, demand, popular, cancellations, coverage,
+    money: can(req.user,"finance") ? money[0] || {} : null,
+    deadlines: can(req.user,"cases") ? deadlines : [],
+    appeals: can(req.user,"providers") ? appeals : [],
+    flags: can(req.user,"users") ? flags : [],
+    config: can(req.user,"controls") ? await refreshCatalogue() : null });
 });
 
 // A statement check records evidence in the audit trail without changing settlement state.
-router.post("/payments/:id/check", async (req,res) => {
+router.post("/payments/:id/check", requireAccess("finance"), async (req,res) => {
   const { amount, reference } = req.body || {};
   if (!mongoose.isObjectIdOrHexString(req.params.id) || !Number.isFinite(amount) || amount < 0 ||
       !Number.isSafeInteger(Math.round(amount * 100)) || Math.abs(amount*100-Math.round(amount*100)) > 0.00001 ||
@@ -133,7 +138,7 @@ router.post("/payments/:id/check", async (req,res) => {
   res.json({ reason });
 });
 
-router.get("/payments", async (req,res) => {
+router.get("/payments", requireAccess("finance"), async (req,res) => {
   const page = Number(req.query.page || 1);
   const q = String(req.query.q || "").trim();
   if (!Number.isInteger(page) || page < 1 || page > 10000 || q.length > 120) return res.sendStatus(400);

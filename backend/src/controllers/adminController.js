@@ -147,7 +147,7 @@ export const getAdminUsers = async (req, res) => {
 
     const [users, total] = await Promise.all([
       User.find(filter)
-        .select("name email phone role isActive providerVerification createdAt")
+        .select("name email phone role adminLevel isActive providerVerification createdAt")
         .sort({ createdAt: -1, _id: -1 })
         .skip(pagination.skip)
         .limit(pagination.limit)
@@ -639,7 +639,7 @@ export const changeUserRole = async (req, res) => {
     const updatedUser = await User.findOneAndUpdate(
       { _id: userId, role: currentUser.role },
       {
-        $set: { role },
+        $set: { role, adminLevel:role === "admin" ? "support" : null },
         $inc: { tokenVersion: 1 },
         $push: {
           lifecycleHistory: {

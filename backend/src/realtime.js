@@ -1,3 +1,4 @@
+import { can } from "./utils/adminAccess.js";
 import { sendPush } from "./services/push.js";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
@@ -96,7 +97,7 @@ export const initializeRealtime = async (httpServer) => {
 
     try {
       const user = await User.findById(decoded.id).select(
-        "_id role isActive providerVerification serviceAreas serviceCategories tokenVersion"
+        "_id role adminLevel isActive providerVerification serviceAreas serviceCategories tokenVersion"
       );
 
       if (
@@ -108,6 +109,7 @@ export const initializeRealtime = async (httpServer) => {
       }
 
       socket.data.userId = user._id.toString();
+      socket.data.canInvestigate = can(user,"cases");
       socket.data.role = user.role;
       socket.data.providerApproved =
         user.role === "provider" &&
@@ -150,7 +152,7 @@ export const initializeRealtime = async (httpServer) => {
 
         const userId = socket.data.userId;
         const isParticipant =
-          socket.data.role === "admin" ||
+          socket.data.canInvestigate ||
           booking.customer?.toString() === userId ||
           booking.provider?.toString() === userId;
         if (!isParticipant) {

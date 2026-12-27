@@ -1,3 +1,4 @@
+import { can } from "../utils/adminAccess.js";
 import { conflicts } from "../utils/jobFit.js";
 import { getProviderBusyBookings } from "../utils/providerAvailability.js";
 import { validateSearchFilters } from "../utils/searchFilterValidation.js";
@@ -301,7 +302,7 @@ export const getProfessionalById = async (req, res) => {
     }
 
     const canViewPhone =
-      req.user?.role === "admin" ||
+      (req.user && can(req.user,"users")) ||
       professional._id.toString() === req.user?._id?.toString() ||
       (req.user?.role === "customer" &&
         Boolean(

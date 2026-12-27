@@ -1,3 +1,4 @@
+import { requireAccess } from "../utils/adminAccess.js";
 import express from "express";
 import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
 import {
@@ -9,7 +10,7 @@ import {
 
 const router = express.Router();
 
-router.use(protect);
+router.use(protect, requireAccess("cases"));
 
 router.post("/", authorizeRoles("customer", "provider"), createComplaint);
 
