@@ -116,9 +116,21 @@ export async function bookingAction(req, res) {
       // Serialize issuance against cancellation, progress and time changes.
       await Booking.updateOne({ _id: bookingId }, { $inc: { __v: 1 } }, { session, timestamps: false });
       await JobCode.replaceOne({ _id: bookingId }, record, { session, upsert: true });
-      return { code: value, expiresAt: record.expiresAt, stage };
+      return { code: value, issuedAt: record.issuedAt, expiresAt: record.expiresAt, stage,
+        provider: booking.provider };
     });
-    if (issue) return res.set("Cache-Control", "no-store").json(result);
+    if (issue) {
+      const { provider, ...issued } = result;
+      // Refresh the provider list and invalidate older customer tabs without sending the secret.
+      try {
+        emitToUsers([provider, req.user._id], "booking:code-issued", {
+          bookingId, stage: issued.stage, issuedAt: issued.issuedAt,
+        });
+      } catch (error) {
+        console.error("Code status refresh failed", error.message);
+      }
+      return res.set("Cache-Control", "no-store").json({ ...issued, serverTime: Date.now() });
+    }
     const { booking, customer } = result;
     try {
       emitToUsers([booking.customer, booking.provider], "booking:updated",

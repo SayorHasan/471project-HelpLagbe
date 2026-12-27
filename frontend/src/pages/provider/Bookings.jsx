@@ -57,6 +57,13 @@ const sortBookings = (bookings) => {
   return sortedBookings;
 };
 
+function displayBookings(data) {
+  const offset = Date.now() - (data.serverTime ?? Date.now());
+  return sortBookings((data.bookings || []).map(job => ({
+    ...job, codeReadyUntil: job.codeExpiresAt ? Date.parse(job.codeExpiresAt) + offset : 0,
+  })));
+}
+
 function ProviderBookings() {
   const [target, setTarget] = useState(null);
   const socket = useRealtimeSocket();
@@ -73,7 +80,7 @@ function ProviderBookings() {
   const fetchBookings = useCallback(async () => {
     try {
       const data = await getProviderBookings();
-      setBookings(sortBookings(data.bookings || []));
+      setBookings(displayBookings(data));
       setError("");
     } catch (err) {
       setError(
@@ -95,7 +102,7 @@ function ProviderBookings() {
     getProviderBookings()
       .then((data) => {
         if (active) {
-          setBookings(sortBookings(data.bookings || []));
+          setBookings(displayBookings(data));
           setError("");
         }
       })
@@ -123,11 +130,13 @@ function ProviderBookings() {
     socket.on("connect", refresh);
     socket.on("booking:created", refresh);
     socket.on("booking:updated", refresh);
+    socket.on("booking:code-issued", refresh);
 
     return () => {
       socket.off("connect", refresh);
       socket.off("booking:created", refresh);
       socket.off("booking:updated", refresh);
+    socket.off("booking:code-issued", refresh);
     };
   }, [fetchBookings, socket]);
  
@@ -178,7 +187,10 @@ function ProviderBookings() {
     }
  
     if (!otp) {
-      setTarget({ bookingId, status });
+      setError("");
+      const job = bookings.find(item => item._id === bookingId);
+      setTarget({ bookingId, status, customer: job?.customer?.name });
+      if (job?.codeReadyUntil > now) return;
       requestVerification(bookingId, status).catch(() => setError("Ask the customer to open Booking Details manually."));
       return;
     }
@@ -192,10 +204,7 @@ function ProviderBookings() {
  
       await fetchBookings();
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Failed to update booking status."
-      );
+      throw new Error(err.response?.data?.message || "Failed to update booking status.", { cause: err });
     } finally {
       setUpdatingId(null);
     }
@@ -496,8 +505,13 @@ function ProviderBookings() {
                       </span>
  
                       <h3>
-                        {request?.title || "Service request"}
+                        {request?.title || booking.jobTitle || "Service request"}
                       </h3>
+                      <small>#{booking._id.slice(-8).toUpperCase()}</small>
+                      {booking.codeReadyUntil > now && (
+                        <strong className="job-code-ready"><T>{booking.status === "confirmed"
+                          ? "Start code ready" : "Completion code ready"}</T></strong>
+                      )}
                     </div>
  
                     <span

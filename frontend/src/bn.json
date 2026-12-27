@@ -1,4 +1,9 @@
 {
+  "Booking ID": "বুকিং নম্বর",
+  "Start code ready": "কাজ শুরুর কোড প্রস্তুত",
+  "Completion code ready": "কাজ শেষের কোড প্রস্তুত",
+  "Match this booking ID with the customer before verifying.": "যাচাইয়ের আগে গ্রাহকের সঙ্গে বুকিং নম্বর মিলিয়ে নিন।",
+  "A newer code was generated. Use the latest code.": "নতুন কোড তৈরি হয়েছে। সর্বশেষ কোডটি ব্যবহার করুন।",
   "Resume local checkout": "স্থানীয় পেমেন্ট চালিয়ে যান",
   "Overview": "সংক্ষিপ্ত বিবরণ",
   "My Requests": "আমার অনুরোধ",

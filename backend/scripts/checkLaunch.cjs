@@ -185,6 +185,18 @@ const {
       const end = await call(c, 'code', {
         stage: "completed"
       });
+      // A provider can have multiple in-progress jobs with the same title.
+      const other = await Booking.create({
+        provider: p._id, customer: c._id, request: id(), quotation: id(),
+        startTime: booking.startTime, endTime: booking.endTime, agreedPrice: 500, status: "in-progress"
+      });
+      const list = (await api(p, "bookings/provider")).bookings;
+      assert.equal(list.find(row => row._id === booking.id).codeExpiresAt, end.expiresAt);
+      assert.equal(list.find(row => row._id === other.id).codeExpiresAt, null);
+      const wrongJob = await api(p, "bookings/" + other.id + "/status",
+        { status: "completed", otp: end.code }, 400, "PATCH");
+      assert.ok(wrongJob.message.includes(other.id.slice(-8).toUpperCase()));
+      assert.equal((await Booking.findById(other.id)).status, "in-progress");
       await call(p, 'status', {
         status: "completed",
         otp: end.code
@@ -194,7 +206,7 @@ const {
       await api(p, 'payments/bookings/' + booking.id + '/cash/confirm', {
         received: true
       });
-      assert.equal((await api(p, 'bookings/provider')).bookings[0].paymentStatus, 'paid');
+      assert.equal((await api(p, 'bookings/provider')).bookings.find(job => job._id === booking.id).paymentStatus, 'paid');
       const cancel = await Booking.create({
         provider: p._id,
         customer: c._id,

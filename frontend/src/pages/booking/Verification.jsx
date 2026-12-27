@@ -1,5 +1,6 @@
 import { T } from "../../Language";
 import { useEffect, useRef, useState } from "react";
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import api from "../../services/api";
 import "./actions.css";
 
@@ -43,6 +44,7 @@ function Scanner({ onCode, onError }) {
 
 export function VerifyDialog({ target, close, submit }) {
   const dialog = useRef(null);
+  const [pending, setPending] = useState(false);
   const [code, setCode] = useState("");
   const [scan, setScan] = useState(false);
   const [error, setError] = useState("");
@@ -52,31 +54,52 @@ export function VerifyDialog({ target, close, submit }) {
     return () => node.close();
   }, []);
   return <dialog ref={dialog} className="job-dialog" onCancel={close} aria-labelledby="verify-title">
-    <form className="job-tools" onSubmit={e => {
+    <form className="job-tools" onSubmit={async e => {
       e.preventDefault();
-      close();
-      submit(code);
+      if (pending) return;
+      setPending(true);
+      try {
+        await submit(code);
+        close();
+      } catch (err) {
+        setError(err.message);
+        setScan(false);
+        setCode("");
+        setPending(false);
+      }
     }}>
       <h2 id="verify-title"><T>{target.status === "completed" ? "Verify completion" : "Verify job start"}</T></h2>
+      <strong>{target.customer} · #{target.bookingId.slice(-8).toUpperCase()}</strong>
+      <p><T>Match this booking ID with the customer before verifying.</T></p>
       <p><T>Ask the customer to open Booking Details and generate a code.</T></p>
       <label><T>Customer code</T>
-        <input required autoFocus inputMode="numeric" autoComplete="off" maxLength={6}
+        <input disabled={pending} required autoFocus inputMode="numeric" autoComplete="off" maxLength={6}
           pattern="[0-9]{6}" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} />
       </label>
       {scan && !error && !code && <Scanner onCode={setCode} onError={setError} />}
       {error && <p role="alert">{error}</p>}
       <div>
-        <button type="button" onClick={() => { setScan(!scan || Boolean(code || error)); setCode(""); setError(""); }}>
+        <button disabled={pending} type="button" onClick={() => { setScan(!scan || Boolean(code || error)); setCode(""); setError(""); }}>
           <T>{scan && !code && !error ? "Stop camera" : "Scan QR code"}</T>
         </button>
         <button type="button" onClick={close}><T>Cancel</T></button>
-        <button className="job-primary" disabled={code.length !== 6}><T>Verify</T></button>
+        <button className="job-primary" disabled={pending || code.length !== 6}><T>Verify</T></button>
       </div>
     </form>
   </dialog>;
 }
 
 export function CustomerCode({ booking }) {
+  const socket = useRealtimeSocket();
+  const [latest, setLatest] = useState(0);
+  useEffect(() => {
+    function refresh(event) {
+      if (event.bookingId === booking._id)
+        setLatest(prev => Math.max(prev, Date.parse(event.issuedAt)));
+    }
+    socket?.on("booking:code-issued", refresh);
+    return () => socket?.off("booking:code-issued", refresh);
+  }, [booking._id, socket]);
   const [issued, setIssued] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -86,16 +109,21 @@ export function CustomerCode({ booking }) {
     return () => clearInterval(timer);
   }, []);
   const start = booking.status === "confirmed";
-  const seconds = issued && Math.ceil((Date.parse(issued.expiresAt) - now) / 1000);
+  const replaced = issued && latest > Date.parse(issued.issuedAt);
+  const seconds = issued && Math.ceil((issued.deadline - now) / 1000);
   async function issue() {
     setBusy(true);
     setError("");
     try {
+      const requestedAt = Date.now();
       const { data } = await api.post("/bookings/" + booking._id + "/code",
         { stage: start ? "in-progress" : "completed" });
-      setIssued(data);
+      // Measure the server's remaining lifetime against a local baseline, allowing for request latency.
+      const deadline = requestedAt + Date.parse(data.expiresAt) - (data.serverTime ?? requestedAt);
+      setNow(Date.now());
+      setIssued({ ...data, deadline });
       const qr = await import("qrcode").then(m => m.default.toDataURL(data.code, { width: 180 })).catch(() => null);
-      setIssued({ ...data, qr });
+      setIssued({ ...data, deadline, qr });
     } catch (err) {
       setError(err.response?.data?.message || "Unable to generate code.");
     } finally { setBusy(false); }
@@ -103,12 +131,14 @@ export function CustomerCode({ booking }) {
   return <section className="job-tools">
     <h2><T>{start ? "Job start code" : "Completion code"}</T></h2>
     <p><T>{start ? "Share only when your provider arrives." : "Share only when the work is complete."}</T></p>
-    {seconds > 0 && <div>
+    <strong><T>Booking ID</T> #{booking._id.slice(-8).toUpperCase()}</strong>
+    {replaced && <p role="alert"><T>A newer code was generated. Use the latest code.</T></p>}
+    {!replaced && seconds > 0 && <div>
       <strong className="job-code">{issued.code}</strong>
       {issued.qr && <img src={issued.qr} alt="Job verification QR code" />}
       <span>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")} <T>remaining</T></span>
     </div>}
-    {issued && seconds <= 0 && <p><T>Code expired</T></p>}
+    {issued && !replaced && seconds <= 0 && <p><T>Code expired</T></p>}
     <button className="job-primary" disabled={busy} onClick={issue}><T>{issued ? "Regenerate code" : "Generate code"}</T></button>
     {error && <p role="alert">{error}</p>}
   </section>;

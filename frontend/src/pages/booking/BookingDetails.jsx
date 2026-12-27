@@ -190,7 +190,8 @@ function BookingDetails() {
     }
 
     if (status !== "cancelled" && !otp) {
-      setTarget({ status });
+      setProgressError("");
+      setTarget({ status, bookingId, customer: booking.customer?.name });
       requestVerification(bookingId, status).catch(() => setProgressError("Ask the customer to open Booking Details manually."));
       return;
     }
@@ -218,9 +219,7 @@ function BookingDetails() {
       if (status === "cancelled") setShowCancelDialog(false);
     } catch (updateError) {
       if (status === "cancelled") throw updateError;
-      setProgressError(
-        updateError.response?.data?.message || "Unable to update job progress."
-      );
+      throw new Error(updateError.response?.data?.message || "Unable to update job progress.", { cause: updateError });
     } finally {
       setProgressLoading(false);
     }
@@ -384,7 +383,7 @@ function BookingDetails() {
       </div>
       <div className="bd-workspace-grid">
         <main className="bd-main-column">
-          {target && <VerifyDialog target={target} close={() => setTarget(null)}
+          {target?.bookingId === bookingId && <VerifyDialog target={target} close={() => setTarget(null)}
             submit={otp => handleProgressUpdate(target.status, null, otp)} />}
           {isCustomer && isActiveBooking && (!beforeScheduledStart || booking.status === "in-progress") &&
             <CustomerCode key={[booking._id, booking.status, booking.startTime].join()} booking={booking} />}

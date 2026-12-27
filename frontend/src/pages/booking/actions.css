@@ -31,3 +31,10 @@
 .job-tools [role=alert] { color: #a81136; }
 .job-tools video { width: 100%; max-height: 36vh; }
 .job-code { font-size: 28px; letter-spacing: .13em; font-variant-numeric: tabular-nums; }
+
+.job-code-ready {
+  display: block;
+  margin-top: 5px;
+  color: #047857;
+  font-size: 14px;
+}

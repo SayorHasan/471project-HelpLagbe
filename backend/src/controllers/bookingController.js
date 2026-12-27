@@ -577,10 +577,23 @@ export const getProviderBookings = async (req, res) => {
       .populate("cancelledBy", "name role")
       .sort({ startTime: 1 });
 
+    // A provider may have several similar jobs. Only expose readiness, never code material.
+    const activeIds = bookings.filter(job => ["confirmed", "in-progress"].includes(job.status))
+      .map(job => job._id);
+    const records = activeIds.length ? await JobCode.find({
+      _id: { $in: activeIds }, attempts: { $lt: 5 }, expiresAt: { $gt: new Date() },
+    }).select("_id stage expiresAt").lean() : [];
+    const ready = new Map(records.map(row => [String(row._id), row]));
+    const serverTime = Date.now();
     return res.status(200).json({
       success: true,
       count: bookings.length,
-      bookings,
+      serverTime,
+      bookings: bookings.map(job => {
+        const code = ready.get(job.id);
+        const stage = job.status === "confirmed" ? "in-progress" : "completed";
+        return { ...job.toObject(), codeExpiresAt: code?.stage === stage ? code.expiresAt : null };
+      }),
     });
   } catch (error) {
     console.error("Get provider bookings error:", error);

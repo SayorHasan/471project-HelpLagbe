@@ -7,7 +7,7 @@ import { SERVICE_AREAS } from "../../constants/serviceOptions";
 import UserAvatar from "./UserAvatar";
 
 function Navbar({ area = "Gulshan", onAreaChange = () => {} }) {
-  const { user, loading, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -86,50 +86,47 @@ function Navbar({ area = "Gulshan", onAreaChange = () => {} }) {
 
           <div className="nav-actions">
             <LanguageSwitch />
-            {!loading && (
+            {/* Public links stay usable while the session check is pending. */}
+            {user?.role !== "provider" && (
+              <Link
+                to={discoveryLink.to}
+                className="nav-action-link"
+                onClick={closeMenu}
+              >
+                <T>{discoveryLink.label}</T>
+              </Link>
+            )}
+            {user?.role !== "admin" && (
+              <Link
+                to={action.to}
+                className="btn btn-primary nav-register"
+                onClick={closeMenu}
+              >
+                <T>{action.label}</T>
+              </Link>
+            )}
+            {isAuthenticated ? (
               <>
-                {user?.role !== "provider" && (
-                  <Link
-                    to={discoveryLink.to}
-                    className="nav-action-link"
-                    onClick={closeMenu}
-                  >
-                    <T>{discoveryLink.label}</T>
-                  </Link>
-                )}
-                {user?.role !== "admin" && (
-                  <Link
-                    to={action.to}
-                    className="btn btn-primary nav-register"
-                    onClick={closeMenu}
-                  >
-                    <T>{action.label}</T>
-                  </Link>
-                )}
-                {isAuthenticated ? (
-                  <>
-                    <Link
-                      to={dashboardPath}
-                      className="nav-dashboard-link"
-                      onClick={closeMenu}
-                    >
-                      <UserAvatar className="nav-user-avatar" user={user} aria-hidden="true" />
-                      <span><T>Dashboard</T></span>
-                    </Link>
-                    <button
-                      type="button"
-                      className="nav-login nav-logout"
-                      onClick={handleLogout}
-                    >
-                      <T>Log out</T>
-                    </button>
-                  </>
-                ) : (
-                  <Link to="/login" className="nav-login" onClick={closeMenu}>
-                    <T>Log in</T>
-                  </Link>
-                )}
+                <Link
+                  to={dashboardPath}
+                  className="nav-dashboard-link"
+                  onClick={closeMenu}
+                >
+                  <UserAvatar className="nav-user-avatar" user={user} aria-hidden="true" />
+                  <span><T>Dashboard</T></span>
+                </Link>
+                <button
+                  type="button"
+                  className="nav-login nav-logout"
+                  onClick={handleLogout}
+                >
+                  <T>Log out</T>
+                </button>
               </>
+            ) : (
+              <Link to="/login" className="nav-login" onClick={closeMenu}>
+                <T>Log in</T>
+              </Link>
             )}
           </div>
         </div>

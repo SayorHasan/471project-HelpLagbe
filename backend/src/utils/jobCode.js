@@ -24,8 +24,11 @@ export function newCode(id, stage, now = Date.now()) {
 }
 
 export function checkCode(record, id, stage, value, now = Date.now()) {
-  if (!record || record.stage !== stage || record.expiresAt <= now || record.attempts >= 5)
-    return "Ask the customer to generate a new code in Booking Details.";
+  if (!record) return "No active code for booking #" + String(id).slice(-8).toUpperCase() +
+    ". Check the booking ID with the customer. If it matches, request a new code.";
+  if (record.stage !== stage) return "This code is for a different job stage. Refresh the booking.";
+  if (record.expiresAt <= now) return "Code expired. Ask the customer to regenerate it.";
+  if (record.attempts >= 5) return "Code locked after five incorrect attempts. Ask for a new code.";
   if (typeof value !== "string" || !/^\d{6}$/.test(value) ||
       !timingSafeEqual(record.digest, digest(id, stage, value))) {
     record.attempts += 1;
