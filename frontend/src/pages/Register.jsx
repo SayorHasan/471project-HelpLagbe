@@ -1,3 +1,4 @@
+import { useCatalogue } from "../services/catalogue";
 import { T, LanguageSwitch } from "../Language";
 import { useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -38,6 +39,7 @@ function AuthField({ label, id, icon: Icon, children }) {
 }
 
 function Register() {
+  useCatalogue();
   const { register, getAuthErrorMessage } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();

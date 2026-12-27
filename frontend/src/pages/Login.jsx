@@ -1,3 +1,4 @@
+import api from "../services/api";
 import { T, LanguageSwitch } from "../Language";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -13,6 +14,17 @@ function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [appeal, setAppeal] = useState(null);
+  const [appealStatus, setAppealStatus] = useState("");
+  const sendAppeal = async () => {
+    setSubmitting(true);
+    try {
+      const { data } = await api.post("/operations/appeal", { email, password, message:appeal });
+      setAppealStatus(data.message);
+      setAppeal(null);
+    } catch (e) { setAppealStatus(e.response?.data?.message || "Check your email and password."); }
+    finally { setSubmitting(false); }
+  };
   const [unverifiedEmail, setUnverifiedEmail] = useState("");
   const [resendingVerification, setResendingVerification] = useState(false);
   const [resendMessage, setResendMessage] = useState("");
@@ -33,6 +45,7 @@ function Login() {
       };
       navigate(dashboardPaths[data.user.role] || "/");
     } catch (loginError) {
+      setAppeal(loginError.response?.data?.code === "PROVIDER_SUSPENDED" ? "" : null);
       if (loginError.response?.data?.code === "EMAIL_NOT_VERIFIED") {
         setUnverifiedEmail(email.trim());
       }
@@ -137,6 +150,12 @@ function Login() {
               </div>
 
               {error && <p className="auth-error" role="alert">{error}</p>}
+              {appeal !== null && <div>
+                <label htmlFor="appeal">Appeal suspension</label>
+                <textarea id="appeal" maxLength={1000} value={appeal} onChange={e => setAppeal(e.target.value)} />
+                <button type="button" disabled={submitting || !appeal.trim()} onClick={sendAppeal}>Submit appeal</button>
+              </div>}
+              <p role="status">{appealStatus}</p>
               {unverifiedEmail && (
                 <>
                   <p className="auth-switch">

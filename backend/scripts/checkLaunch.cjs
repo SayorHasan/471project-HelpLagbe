@@ -440,6 +440,62 @@ const {
           certificate: true
         }
       }, 200, 'PATCH');
+      await api(c, "operations/dashboard", undefined, 403);
+      const report = await api(admin, "operations/dashboard?days=30");
+      assert.equal(report.money.commission, 25);
+      const ledger = await api(admin, "operations/payments?q=" + digital.id);
+      assert.equal(ledger.rows[0].paid, 500);
+      const compare = "operations/payments/" + digital.id + "/check";
+      assert.equal(ledger.rows[0].reference,(await Booking.findById(digital.id)).localTransaction);
+      const line = { amount:500, reference:ledger.rows[0].reference };
+      await api(c,compare,line,403);
+      assert.equal((await api(admin,compare,{...line,amount:400})).reason,"Statement discrepancy");
+      assert.equal((await api(admin,compare,line)).reason,"Statement matched");
+      assert.equal((await api(admin,"operations/payments?q="+digital.id)).rows[0].statement,"Statement matched");
+      await api(admin, "operations/dashboard?days=5000", undefined, 400);
+      const config = await api(admin, "operations/controls", {
+        kind:"categories", value:"Bike repair", version:report.config.version,
+      },200,"PATCH");
+      assert.ok((await api(c,"operations/catalogue")).categories.includes("Bike repair"));
+      await api(admin, "operations/controls", {
+        kind:"categories", value:"Bike repair", archive:true, version:config.version,
+      },200,"PATCH");
+      assert.ok(!(await api(c,"operations/catalogue")).categories.includes("Bike repair"));
+      const secret = "local-appeal-test";
+      const bcrypt = require("bcryptjs");
+      const email = "appeal@example.test";
+      await User.updateOne({_id:applicant._id},{$set:{isActive:false,email,password:await bcrypt.hash(secret,4)}});
+      const appeal = { email, password:secret, message:"Please review my suspension." };
+      await api(applicant,"operations/appeal",appeal);
+      await api(applicant,"operations/appeal",appeal,409);
+      const appeals = (await api(admin,"operations/dashboard")).appeals;
+      assert.equal(appeals[0].appeal.message,appeal.message);
+      await api(admin,"operations/appeals/"+applicant._id,{approve:true,reason:"Identity rechecked by reviewer."},200,"PATCH");
+      assert.equal((await User.findById(applicant._id)).isActive,true);
+      assert.equal((await api(c,"health/ready")).status,"ready");
+      const reference = "pi_fixture_" + digital.id;
+      await Booking.updateOne({_id:digital._id},{$set:{stripePaymentIntentId:reference}});
+      await assert.rejects(Booking.updateOne({_id:booking._id},{$set:{stripePaymentIntentId:reference}}), {code:11000});
+      // Round-trip actual BSON documents and indexes to a separate disposable database.
+      const source = m.connection.db;
+      const restored = m.connection.getClient().db("restore_check");
+      const { BSON } = m.mongo;
+      for (const { name } of await source.listCollections().toArray()) {
+        if (name.startsWith("system.")) continue;
+        const original = source.collection(name);
+        const docs = await original.find().sort({_id:1}).toArray();
+        const backup = BSON.serialize({ docs, indexes:await original.indexes() });
+        const copy = BSON.deserialize(backup);
+        const target = await restored.createCollection(name);
+        for (const index of copy.indexes) {
+          if (index.name === "_id_") continue;
+          const { key, v, ...options } = index;
+          await target.createIndex(key,options);
+        }
+        if (copy.docs.length) await target.insertMany(copy.docs);
+        assert.deepEqual(await target.find().sort({_id:1}).toArray(),docs);
+        assert.equal((await target.indexes()).length,copy.indexes.length);
+      }
       console.log("Launch workflow checks passed.");
     } finally {
       await rt.closeRealtime();

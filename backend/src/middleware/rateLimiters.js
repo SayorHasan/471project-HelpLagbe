@@ -1,3 +1,4 @@
+import { skipEmailVerification } from "../utils/emailVerification.js";
 import { rateLimit } from "express-rate-limit";
 
 const createLimiter = (windowMs, limit, message) =>
@@ -20,7 +21,7 @@ export const loginLimiter = createLoginLimiter();
 
 export const registrationLimiter = createLimiter(
   60 * 60 * 1000,
-  5,
+  () => skipEmailVerification() ? 20 : 5,
   "Too many registration attempts. Please try again later."
 );
 

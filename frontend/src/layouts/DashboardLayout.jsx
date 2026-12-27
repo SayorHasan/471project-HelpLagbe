@@ -1,3 +1,4 @@
+import { Announcement, PushSettings } from "../components/WorkspaceTools";
 import { T, LanguageSwitch } from "../Language";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -591,6 +592,7 @@ function DashboardLayout() {
   };
 
   const updateAllNotifications = async (clear) => {
+    if (clear && !window.confirm("Clear all notifications? This cannot be undone.")) return;
     if (bulkPending || pendingReads.current.size) return;
     const previous = notificationPagination;
     const affected = new Set(notifications.filter((item) => !item.isRead).map((item) => item.id));
@@ -748,10 +750,17 @@ function DashboardLayout() {
         </header>
 
         <section className="dashboard-content">
+          <Announcement />
           <Outlet />
+          {location.pathname.endsWith("/profile") && <PushSettings />}
         </section>
       </main>
 
+      {user.role !== "admin" && !location.pathname.includes("/messages") &&
+        <nav className="workspace-dock" aria-label="Quick navigation">
+          {menuItems.filter(item => ["Overview","My Requests","Find Requests","My Bookings","Messages","My Profile"].includes(item.label))
+            .map(({ path,label,icon:Icon }) => <NavLink key={path} to={path}><Icon size={19} /><span><T>{label}</T></span></NavLink>)}
+        </nav>}
       {quotationToast && user.role === "customer" && (
         <div className="quotation-live-toast" role="status" aria-live="polite">
           <span className="quotation-live-toast-icon">

@@ -163,6 +163,16 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     try {
+      if (user && navigator.serviceWorker && "PushManager" in window) {
+        try {
+          const worker = await navigator.serviceWorker.getRegistration();
+          const subscription = await worker?.pushManager.getSubscription();
+          if (subscription) {
+            await subscription.unsubscribe();
+            await api.delete("/push",{ data:{ endpoint:subscription.endpoint } });
+          }
+        } catch { /* Session revocation must proceed even if push is offline. */ }
+      }
       if (user) await logoutUser();
     } catch (error) {
       console.error("Server-side session revocation failed during logout:", error);

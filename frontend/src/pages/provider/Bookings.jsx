@@ -1,3 +1,5 @@
+import { BookingFilters } from "../../components/WorkspaceTools";
+import { matchesBooking, taka } from "../../components/workspaceFormat";
 import { T } from "../../Language";
 import { VerifyDialog } from "../booking/Verification";
  
@@ -75,6 +77,7 @@ function ProviderBookings() {
   const [now, setNow] = useState(() => Date.now());
  
   // Booking filter
+  const [filters,setFilters] = useState({ q:"", from:"", to:"" });
   const [activeFilter, setActiveFilter] = useState("all");
  
   const fetchBookings = useCallback(async () => {
@@ -160,10 +163,6 @@ function ProviderBookings() {
       hour12: true,
       timeZone: "Asia/Dhaka",
     });
-  };
- 
-  const formatPrice = (price) => {
-    return `৳${Number(price || 0).toLocaleString("en-BD")}`;
   };
  
   const getStatusLabel = (status) => {
@@ -314,7 +313,7 @@ function ProviderBookings() {
  
   // Filter bookings according to selected summary card
  
-  const filteredBookings = bookings.filter((booking) => {
+  const filteredBookings = bookings.filter(job => matchesBooking(job, filters)).filter((booking) => {
     switch (activeFilter) {
       case "upcoming":
         return booking.status === "confirmed";
@@ -385,6 +384,7 @@ function ProviderBookings() {
  
       {/* Clickable Booking Statistics */}
  
+      <BookingFilters value={filters} change={setFilters} />
       <nav
         className="activity-status-tabs activity-status-tabs--provider-bookings"
         aria-label="Filter bookings by status"
@@ -444,7 +444,7 @@ function ProviderBookings() {
               className="loading-spinner"
               size={30}
             />
-            <p>Loading your bookings...</p>
+            <p className="workspace-skeleton" role="status">Loading your bookings...</p>
           </div>
         ) : bookings.length === 0 ? (
           <div className="provider-booking-state">
@@ -464,12 +464,12 @@ function ProviderBookings() {
             <h3>No {filterLabels[activeFilter].toLowerCase()} <T>found</T></h3>
  
             <p>
-              There are no bookings in this category right now.
+              Try another status or reset your search and date filters.
             </p>
  
             <button
               type="button"
-              onClick={() => setActiveFilter("all")}
+              onClick={() => { setFilters({ q:"",from:"",to:"" }); setActiveFilter("all"); }}
             >
               <T>View All Bookings</T>
             </button>
@@ -564,7 +564,7 @@ function ProviderBookings() {
                       <div>
                         <span>Agreed payment</span>
                         <strong>
-                          {formatPrice(booking.agreedPrice)}
+                          {taka(booking.agreedPrice)}
                         </strong>
                       </div>
                     </div>

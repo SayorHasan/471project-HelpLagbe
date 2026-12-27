@@ -1,3 +1,4 @@
+import { When } from "../components/WorkspaceTools";
 import { T } from "../Language";
 import {
   BriefcaseBusiness, CalendarDays, CheckCheck, ClipboardList, HandCoins,
@@ -45,9 +46,7 @@ export default function NotificationPopover({
                   <span className="notification-item-copy">
                     <strong>{item.title}</strong>
                     {item.message && item.message !== item.title && <span>{item.message}</span>}
-                    <time>{item.createdAt.toLocaleString([], {
-                      month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
-                    })}</time>
+                    <When value={item.createdAt} />
                     {item.actionLabel && <span className="notification-action-label">{item.actionLabel}</span>}
                   </span>
                   {!item.isRead && <span className="notification-dot" role="img" aria-label="Unread" />}

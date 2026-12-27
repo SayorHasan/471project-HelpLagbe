@@ -1,3 +1,5 @@
+import { BookingFilters } from "../../components/WorkspaceTools";
+import { matchesBooking, taka } from "../../components/workspaceFormat";
 import { T } from "../../Language";
  
 import { useCallback, useEffect, useState } from "react";
@@ -42,6 +44,7 @@ function MyBookings() {
   const [cancelTarget, setCancelTarget] = useState(null);
  
   // Booking filter
+  const [filters,setFilters] = useState({ q:"", from:"", to:"" });
   const [activeFilter, setActiveFilter] = useState("upcoming");
  
   const fetchBookings = useCallback(async () => {
@@ -117,10 +120,6 @@ function MyBookings() {
     });
   };
  
-  const formatPrice = (price) => {
-    return `৳${Number(price).toLocaleString("en-BD")}`;
-  };
- 
   const getStatusLabel = (status) => {
     const labels = {
       confirmed: "Confirmed",
@@ -174,7 +173,7 @@ function MyBookings() {
     cancelled: bookings.filter((booking) => booking.status === "cancelled").length,
   };
 
-  const filteredBookings = bookings
+  const filteredBookings = bookings.filter(job => matchesBooking(job, filters))
     .filter((booking) => {
       switch (activeFilter) {
         case "upcoming":
@@ -248,6 +247,7 @@ function MyBookings() {
         </div>
       </div>
  
+      <BookingFilters value={filters} change={setFilters} />
       <nav
         className="activity-status-tabs activity-status-tabs--bookings"
         aria-label="Filter bookings by status"
@@ -307,7 +307,7 @@ function MyBookings() {
         {loading ? (
           <div className="bookings-message">
             <LoaderCircle size={27} />
-            <p>Loading your bookings...</p>
+            <p className="workspace-skeleton" role="status">Loading your bookings...</p>
           </div>
         ) : error && bookings.length === 0 ? (
           <div className="bookings-message">
@@ -341,12 +341,12 @@ function MyBookings() {
             <h3>No {filterLabels[activeFilter].toLowerCase()} <T>found</T></h3>
  
             <p>
-              There are no bookings in this category right now.
+              Try another status or reset your search and date filters.
             </p>
  
             <button
               type="button"
-              onClick={() => handleFilterChange("all")}
+              onClick={() => { setFilters({ q:"",from:"",to:"" }); handleFilterChange("all"); }}
             >
               <T>View All Bookings</T>
             </button>
@@ -459,7 +459,7 @@ function MyBookings() {
                     <div className="booking-price">
                       <span>Agreed Price</span>
                       <strong>
-                        {formatPrice(booking.agreedPrice)}
+                        {taka(booking.agreedPrice)}
                       </strong>
                     </div>
  

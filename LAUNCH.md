@@ -23,3 +23,28 @@ Set credentials on the backend only. See [backend/.env.example](backend/.env.exa
 - Customers can request one full refund per paid booking. Administrators approve or decline in Refunds & payouts. Record the refund reference only after returning the money externally.
 - Providers can request one withdrawal per paid online booking in Earnings. Cash goes directly to the provider. Pending refunds block payout. Administrators enter the actual commission in BDT and record a transfer reference after sending the money. A refund after payout requires separate reconciliation. The original payment remains in history.
 - The app tracks external transfers. It does not initiate bank transfers or gateway refunds.
+
+## Operations dashboard
+
+Choose a 7, 30 or 90 day window in Admin → Overview. Payments are grouped by receipt date and include confirmed cash. Refunds and commissions describe that payment cohort. Customer and provider counts are new registrations during the window. Coverage counts active approved providers listing each area. It does not guarantee an available appointment. Map circles use known area centres. Areas without centres appear in the list.
+
+The support section lists the next ten open complaint deadlines and the oldest twenty pending appeals. Three or more cancellations by the same account in the window are flagged for review. These flags do not automatically suspend users. A suspended provider can sign in with their existing credentials to access the appeal form. An approved appeal restores account access. A declined appeal shows the decision on the next login attempt.
+
+In Payment reconciliation, look up a booking ID or gateway reference and compare the recorded payment with a gateway statement. Enter the statement reference and amount in BDT to record the result in the admin audit log. This check does not move money or change payment status. Review discrepancies with the gateway before recording any refund or payout. Never enter a card number or payment credential.
+
+Use Service catalogue and announcements to add, archive or restore options, or publish a workspace notice. Clear the notice by publishing a blank message. Archived names remain valid on historic records. Active workspaces refresh the catalogue on focus and periodically.
+
+## Deployment checks
+
+- Run `npm ci` in each app. Run `npm test` and the isolated launch check above in the backend. Run `npm run lint`, `npm run build` and `node --test test/earnings.test.js` in the frontend.
+- Check existing Stripe checkout session and payment intent identifiers for duplicates before deploying the unique partial indexes. Resolve duplicates against gateway statements without deleting booking history. Verify the indexes were built in the target database.
+- Monitor `/api/health/live` and `/api/health/ready`. Investigate repeated 503 responses, request latency and structured `http.error` events by request ID. Monitor the reminder worker and push delivery errors separately. An API process must stay running for the reminder timers.
+- The isolated launch check serializes test collections to BSON and restores documents and indexes to a second disposable database. Separately restore an actual backup into an isolated staging environment with external delivery disabled. Verify booking counts, paid totals, access to protected uploads, indexes and recovery time before launch. Never point the drill at the live database.
+- Serve the built frontend at the HTTPS origin root, including `/sw.js`, `/manifest.webmanifest` and the PNG icons. Exclude these paths from HTML fallback rewrites. The offline screen requires a reconnect for private data and payments.
+- Optional push uses a dedicated VAPID pair. Run `npx web-push generate-vapid-keys` in the backend once, store the results in `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in the deployment secret store, and set `VAPID_SUBJECT` to a monitored mailto contact. Keep the private key off the frontend. Restart the API. In My Profile, enable push on a supported device, trigger a notification from another account, and verify opt-out and logout. Push contains a generic message. In-app notifications work without VAPID.
+
+## Presentation accounts
+
+Use a separate demo backend and database. Set `SKIP_EMAIL_VERIFICATION=true` on that backend and restart it. New registrations sign in immediately without sending a verification message. The registration limit is 20 attempts per IP per hour in demo mode. Existing unverified users can sign in with the correct password while the flag is enabled. Provider approval and account suspensions still apply.
+
+For normal operation set `SKIP_EMAIL_VERIFICATION=false` or remove it and restart. The standard limit of five registration attempts per IP per hour returns. Accounts created in demo mode remain verified and issued sessions keep their normal lifetime. Keep the demo database separate from production.

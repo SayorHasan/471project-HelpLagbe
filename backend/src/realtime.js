@@ -1,3 +1,4 @@
+import { sendPush } from "./services/push.js";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import { Server } from "socket.io";
@@ -219,6 +220,7 @@ export const emitToUsers = (userIds, event, payload) => {
     throw new Error("Realtime server has not been initialized.");
   }
 
+  if (event === "notification:new") sendPush(userIds).catch(() => console.warn("Push queue unavailable"));
   publishToUsers(io, userIds, event, payload);
 };
 

@@ -2,7 +2,7 @@ import { T } from "../../Language";
 import { useState } from "react";
 import api from "../../services/api";
 
-async function invoice(booking) {
+async function invoice(booking, receipt) {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF();
   // Browser text shaping keeps Bengali names and service titles legible.
@@ -20,7 +20,7 @@ async function invoice(booking) {
   }
   const paid = booking.paymentStatus === "paid";
   text("HelpLagbe", 140, 60, "#ce1743");
-  text("Service invoice   /   HL-" + booking._id, 225);
+  text((receipt ? "Payment receipt" : "Service invoice") + "   /   HL-" + booking._id, 225);
   const rows = [
     ["Customer", booking.customer.name], ["Provider", booking.provider.name],
     ["Service", booking.jobTitle || booking.request?.title || booking.jobCategory],
@@ -30,13 +30,14 @@ async function invoice(booking) {
     ["Payment status", booking.refund?.status === "refunded" ? "Refunded in full" : booking.paymentStatus || "unpaid"],
     ["Amount received", "BDT " + (paid && booking.refund?.status !== "refunded" ? booking.paymentAmount ?? booking.agreedPrice : 0)],
   ];
+  if (receipt && booking.paymentPaidAt) rows.push(["Paid (Dhaka)", new Date(booking.paymentPaidAt).toLocaleString("en-GB",{timeZone:"Asia/Dhaka"})]);
   rows.forEach(([label, value], i) => {
     text(label, 360 + i * 145, 26, "#526172");
     text(value, 410 + i * 145);
   });
   text("Generated " + new Date().toLocaleString("en-GB", { timeZone: "Asia/Dhaka" }) + " (Dhaka)", 1600, 26);
   doc.addImage(canvas, "PNG", 0, 0, 210, 297, undefined, "FAST");
-  doc.save("HL-" + booking._id + ".pdf");
+  doc.save((receipt ? "Receipt-HL-" : "HL-") + booking._id + ".pdf");
 }
 
 export function BookingTools({ booking, userId, refresh }) {
@@ -48,7 +49,7 @@ export function BookingTools({ booking, userId, refresh }) {
     setBusy(true);
     setError("");
     try {
-      if (action === "invoice") return await invoice(booking);
+      if (action === "invoice" || action === "receipt") return await invoice(booking, action === "receipt");
       await api.post("/bookings/" + booking._id + "/reschedule", {
         action, proposalId: proposal?._id,
         startTime: action === "propose" ? date + ":00+06:00" : undefined,
@@ -62,7 +63,8 @@ export function BookingTools({ booking, userId, refresh }) {
   if (!["confirmed", "completed"].includes(booking.status)) return null;
   return <section className="job-tools">
     {booking.status === "completed" ?
-      <button disabled={busy} onClick={() => act("invoice")}><T>Download invoice (PDF)</T></button> :
+      <><button disabled={busy} onClick={() => act("invoice")}><T>Download invoice (PDF)</T></button>
+        {booking.paymentStatus === "paid" && <button disabled={busy} onClick={() => act("receipt")}><T>Download receipt (PDF)</T></button>}</> :
       <>
         <h2><T>Reschedule booking</T></h2>
         {proposal && <p><T>Proposed time</T> • {new Date(proposal.startTime).toLocaleString("en-GB", {

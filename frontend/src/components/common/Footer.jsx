@@ -1,3 +1,4 @@
+import { useCatalogue } from "../../services/catalogue";
 import { T } from "../../Language";
 import { Link } from "react-router-dom";
 import { SERVICE_AREAS } from "../../constants/serviceOptions";
@@ -5,6 +6,7 @@ import { customerServices } from "../../services/serviceCatalog";
 import { useAuth } from "../../context/useAuth";
 
 export default function Footer({ area }) {
+  useCatalogue();
   const { user } = useAuth();
   const workspace = user ? `/${user.role}` : "";
   return (

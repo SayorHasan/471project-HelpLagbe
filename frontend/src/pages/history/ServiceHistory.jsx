@@ -1,3 +1,5 @@
+import { BookingFilters, When } from "../../components/WorkspaceTools";
+import { matchesBooking, taka as formatPrice } from "../../components/workspaceFormat";
 import { BookAgain } from "../../components/customer/CustomerTools";
 import { T } from "../../Language";
 import { useEffect, useState } from "react";
@@ -33,22 +35,6 @@ const statusLabels = {
   completed: "Completed",
   cancelled: "Cancelled",
 };
-
-const formatDateTime = (date) => {
-  if (!date) return "Not set";
-
-  return new Date(date).toLocaleString("en-GB", {
-    timeZone: "Asia/Dhaka",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
-};
-
-const formatPrice = (price) => `৳${Number(price || 0).toLocaleString("en-BD")}`;
 
 function ServiceHistory() {
   const { user } = useAuth();
@@ -88,7 +74,8 @@ function ServiceHistory() {
 
   const isProvider = user.role === "provider";
   const otherPartyLabel = isProvider ? "Customer" : "Professional";
-  const bookings = history[activeTab];
+  const [filters,setFilters] = useState({ q:"",from:"",to:"" });
+  const bookings = history[activeTab].filter(job => matchesBooking(job,filters));
 
   const paidTotal = [...history.ongoing, ...history.completed, ...history.cancelled]
     .filter((booking) => booking.paymentStatus === "paid")
@@ -147,6 +134,7 @@ function ServiceHistory() {
         })}
       </section>
 
+      <BookingFilters value={filters} change={setFilters} />
       <div className="sh-tabs">
         {tabs.map((tab) => {
           const Icon = tab.icon;
@@ -166,7 +154,7 @@ function ServiceHistory() {
         })}
       </div>
 
-      {loading && <div className="sh-empty">Loading your history...</div>}
+      {loading && <div className="sh-empty workspace-skeleton">Loading your history...</div>}
 
       {!loading && error && <div className="sh-empty sh-error">{error}</div>}
 
@@ -174,7 +162,7 @@ function ServiceHistory() {
         <div className="sh-empty">
           <Inbox size={36} />
           <h3>No {activeTab} <T>bookings</T></h3>
-          <p>When you have {activeTab} bookings, they will show up here.</p>
+          <p>Try another status or reset your search and date filters.</p>
         </div>
       )}
 
@@ -223,7 +211,7 @@ function ServiceHistory() {
                 <ul className="sh-details">
                   <li>
                     <CalendarDays size={16} />
-                    {formatDateTime(booking.startTime)}
+                    <When value={booking.startTime} />
                   </li>
                   <li>
                     <Wallet size={16} />
@@ -240,7 +228,7 @@ function ServiceHistory() {
                   {booking.paymentStatus === "paid" ? "Paid" : booking.paymentStatus === "pending" ? "Pending" : "Unpaid"}
                   {booking.cashReceiptStatus === "not-received" && <p>Cash not received</p>}
                   {booking.paymentStatus === "paid" && (
-                    <p>{formatPrice(booking.paymentAmount ?? booking.agreedPrice)} · {formatDateTime(booking.paymentPaidAt)}</p>
+                    <p>{formatPrice(booking.paymentAmount ?? booking.agreedPrice)} · <When value={booking.paymentPaidAt} /></p>
                   )}
                 </div>
 

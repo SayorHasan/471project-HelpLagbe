@@ -1,3 +1,4 @@
+import { useCatalogue } from "../../services/catalogue";
 import { T, LanguageSwitch } from "../../Language";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -7,6 +8,7 @@ import { SERVICE_AREAS } from "../../constants/serviceOptions";
 import UserAvatar from "./UserAvatar";
 
 function Navbar({ area = "Gulshan", onAreaChange = () => {} }) {
+  useCatalogue();
   const { user, isAuthenticated, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();

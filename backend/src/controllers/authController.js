@@ -1,4 +1,5 @@
 
+import { skipEmailVerification } from "../utils/emailVerification.js";
 import { serializeAuthUser } from "../utils/authUser.js";
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
@@ -63,6 +64,19 @@ const dispatchVerificationEmail = (user, token) => {
       );
     });
 };
+
+function startSession(req, res, user) {
+  const token = generateAccessToken(user);
+  const existingCsrfToken = readCookie(
+    req.headers?.cookie,
+    CSRF_COOKIE_NAME
+  );
+  const csrfToken = isValidAccountToken(existingCsrfToken)
+    ? existingCsrfToken
+    : createAccountToken();
+  setAuthCookies(res, token, csrfToken);
+  return csrfToken;
+}
 
 export const register = async (req, res) => {
   const uploadedFile = req.file;
@@ -216,8 +230,12 @@ export const register = async (req, res) => {
       }
     }
 
+    const demo = skipEmailVerification();
+    if (demo && !process.env.JWT_SECRET?.trim()) {
+      return rejectRegistration(res, uploadedFile, 503, "Login is unavailable because JWT_SECRET is not configured.");
+    }
     const hashedPassword = await bcrypt.hash(password, 12);
-    const verificationToken = createAccountToken();
+    const verificationToken = demo ? null : createAccountToken();
     const originalName = uploadedFile
       ? String(uploadedFile.originalname).split(/[\\/]/).pop()
         .replace(/[\u0000-\u001f\u007f]/g, "")
@@ -228,9 +246,11 @@ export const register = async (req, res) => {
       name: name.trim(),
       email: normalizedEmail,
       password: hashedPassword,
-      emailVerified: false,
-      emailVerificationTokenHash: hashAccountToken(verificationToken),
-      emailVerificationExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      emailVerified: demo,
+      ...(!demo && {
+        emailVerificationTokenHash: hashAccountToken(verificationToken),
+        emailVerificationExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      }),
       role: userRole,
       phone: typeof phone === "string" ? phone.trim() : "",
       address: typeof body.address === "string" ? body.address.trim() : "",
@@ -261,6 +281,19 @@ export const register = async (req, res) => {
       } catch (error) {
         console.error("Could not notify admins about a new provider.", error);
       }
+    }
+
+    if (demo) {
+      const csrfToken = startSession(req, res, createdUser);
+      return res.status(201).json({
+        success: true,
+        message: "Account created.",
+        requiresEmailVerification: false,
+        emailSent: false,
+        email: createdUser.email,
+        csrfToken,
+        user: serializeAuthUser(createdUser),
+      });
     }
 
     dispatchVerificationEmail(createdUser, verificationToken);
@@ -311,19 +344,12 @@ export const login = async (req, res) => {
 
     const user = await User.findOne({
       email: email.trim().toLowerCase(),
-    }).select("+password");
+    }).select("+password +appeal");
 
     if (!user) {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password",
-      });
-    }
-
-    if (!user.isActive) {
-      return res.status(403).json({
-        success: false,
-        message: "Your account has been deactivated",
       });
     }
 
@@ -339,7 +365,15 @@ export const login = async (req, res) => {
       });
     }
 
-    if (user.emailVerified === false) {
+    if (!user.isActive) {
+      return res.status(403).json({
+        success: false,
+        code: user.role === "provider" ? "PROVIDER_SUSPENDED" : "INACTIVE",
+        message: user.appeal?.decision || "Your account has been deactivated",
+      });
+    }
+
+    if (user.emailVerified === false && !skipEmailVerification()) {
       return res.status(403).json({
         success: false,
         code: "EMAIL_NOT_VERIFIED",
@@ -362,15 +396,7 @@ export const login = async (req, res) => {
       user.tokenVersion = 0;
     }
 
-    const token = generateAccessToken(user);
-    const existingCsrfToken = readCookie(
-      req.headers.cookie,
-      CSRF_COOKIE_NAME
-    );
-    const csrfToken = isValidAccountToken(existingCsrfToken)
-      ? existingCsrfToken
-      : createAccountToken();
-    setAuthCookies(res, token, csrfToken);
+    const csrfToken = startSession(req, res, user);
 
     return res.status(200).json({
       success: true,
@@ -557,7 +583,7 @@ export const resendVerification = async (req, res) => {
     }
 
     const user = await User.findOne({ email });
-    if (!user || user.emailVerified !== false) {
+    if (skipEmailVerification() || !user || user.emailVerified !== false) {
       return res.status(200).json(genericResponse);
     }
 

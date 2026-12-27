@@ -509,5 +509,12 @@
   "Save current quote as template": "বর্তমান দরপ্রস্তাব টেমপ্লেট হিসেবে সেভ করুন",
   "Available professionals for this request": "এই কাজের জন্য উপলব্ধ সেবাদাতা",
   "Based on skills, distance, ratings, completion, response time and budget. Includes new professionals.": "দক্ষতা, দূরত্ব, রেটিং, কাজ সম্পন্নের হার, সাড়া দেওয়ার সময় ও বাজেট অনুযায়ী নতুন ও অভিজ্ঞ সেবাদাতা।",
-  "Provider matching outcomes": "সেবাদাতা বাছাইয়ের ফলাফল"
+  "Provider matching outcomes": "সেবাদাতা বাছাইয়ের ফলাফল",
+  "Download receipt (PDF)": "রসিদ ডাউনলোড (পিডিএফ)",
+  "Search bookings": "বুকিং খুঁজুন",
+  "From": "থেকে",
+  "To": "পর্যন্ত",
+  "Reset": "রিসেট",
+  "Enable push notifications": "পুশ নোটিফিকেশন চালু করুন",
+  "Disable push notifications": "পুশ নোটিফিকেশন বন্ধ করুন"
 }

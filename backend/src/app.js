@@ -2,6 +2,9 @@ import express from "express";
 import cors from "cors";
 import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
+import operations from "./routes/operations.js";
+import { refreshCatalogue } from "./services/catalogue.js";
+import pushRoutes from "./routes/push.js";
 import authRoutes from "./routes/authRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import availabilityRoutes from "./routes/availabilityRoutes.js";
@@ -109,6 +112,12 @@ app.get("/api/health/ready", (req, res) => {
   });
 });
 
+app.use("/api", async (_req, _res, next) => {
+  if (mongoose.connection.readyState === 1) await refreshCatalogue();
+  next();
+});
+app.use("/api/push", pushRoutes);
+app.use("/api/operations", operations);
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/availability", availabilityRoutes);

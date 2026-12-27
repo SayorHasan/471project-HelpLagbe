@@ -1,3 +1,4 @@
+import { useCatalogue } from "../../services/catalogue";
 import { SavedPlaces, PriceRange } from "../../components/customer/CustomerTools";
 import { T } from "../../Language";
 import { useEffect, useRef, useState } from "react";
@@ -59,6 +60,7 @@ const emptyForm = (service) => ({
 });
  
 function CreateRequest() {
+  useCatalogue();
   const navigate = useNavigate();
   const { requestId } = useParams();
   const isEditing = Boolean(requestId);

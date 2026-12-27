@@ -263,6 +263,12 @@ bookingSchema.index({ status: 1, createdAt: -1, _id: -1 });
 bookingSchema.index({ status: 1, startTime: 1 });
 bookingSchema.index({ localTransaction: 1 }, { unique: true, sparse: true });
 
+bookingSchema.index({ status: 1, cancelledAt: -1 });
+bookingSchema.index({ paymentStatus: 1, paymentPaidAt: -1 });
+// Many unpaid jobs have null references. Only actual payment identifiers must be unique.
+for (const field of ["stripePaymentIntentId", "stripeCheckoutSessionId"]) {
+  bookingSchema.index({ [field]:1 }, { unique:true, partialFilterExpression:{ [field]:{ $type:"string" } } });
+}
 const Booking = mongoose.model("Booking", bookingSchema);
  
 export default Booking;

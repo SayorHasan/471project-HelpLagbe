@@ -146,6 +146,9 @@ const userSchema = new mongoose.Schema(
       default: undefined,
     },
 
+    appeal: { type: new mongoose.Schema({
+      message: String, submittedAt: Date, decision: String, decidedAt: Date,
+    }, { _id: false }), select: false },
     isActive: {
       type: Boolean,
       default: true,
@@ -178,12 +181,12 @@ const userSchema = new mongoose.Schema(
     },
 
     serviceCategories: {
-      type: [{ type: String, enum: SERVICE_CATEGORIES }],
+      type: [{ type: String, validate: value => SERVICE_CATEGORIES.includes(value) }],
       default: [],
     },
 
     serviceAreas: {
-      type: [{ type: String, enum: SERVICE_AREAS }],
+      type: [{ type: String, validate: value => SERVICE_AREAS.includes(value) }],
       default: [],
     },
 
@@ -195,7 +198,7 @@ const userSchema = new mongoose.Schema(
     serviceCharges: {
       type: [
         {
-          category: { type: String, enum: SERVICE_CATEGORIES, required: true },
+          category: { type: String, validate: value => SERVICE_CATEGORIES.includes(value), required: true },
           amount: { type: Number, min: 0, required: true },
           unit: { type: String, enum: CHARGE_UNITS, default: "per job" },
         },
@@ -243,6 +246,7 @@ userSchema.index({ role: 1, providerVerification: 1, createdAt: -1, _id: -1 });
 userSchema.index({ role: 1, createdAt: -1, _id: -1 });
 userSchema.index({ createdAt: -1, _id: -1 });
 
+userSchema.index({ createdAt: -1, role: 1 });
 const User = mongoose.model("User", userSchema);
 
 export default User;

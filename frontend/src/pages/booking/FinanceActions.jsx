@@ -22,6 +22,8 @@ export default function FinanceActions({ job, role, refresh }) {
   if (!refund && !payout && !withdraw && !request) return null;
 
   async function act(action) {
+    if (["approve-refund","decline-refund","decline-payout"].includes(action) &&
+        !window.confirm("Confirm this financial decision?")) return;
     if (action.startsWith("record-") && !window.confirm("Confirm the external transfer has already been completed?")) return;
     setBusy(true);
     setError("");

@@ -54,7 +54,7 @@ const serviceRequestSchema = new mongoose.Schema(
 
     area: {
       type: String,
-      enum: SERVICE_AREAS,
+      validate: value => SERVICE_AREAS.includes(value),
     },
     customArea: { type: String, trim: true, maxlength: 100 },
 
@@ -198,6 +198,7 @@ serviceRequestSchema.index({
   createdAt: -1,
 });
 
+serviceRequestSchema.index({ createdAt: -1, area: 1, category: 1 });
 const ServiceRequest = mongoose.model(
   "ServiceRequest",
   serviceRequestSchema

@@ -35,11 +35,12 @@ const aliases = {
 const normalize = (text) => text.normalize("NFKC").toLowerCase()
   .replace(/[\u200c\u200d]/g, "").replace(/[^\p{L}\p{M}]+/gu, " ").trim();
 
-const names = new Map(SERVICE_AREAS.flatMap((area) =>
-  [area, ...aliases[area]].map((name) => [normalize(name), area])
+const getNames = () => new Map(SERVICE_AREAS.flatMap((area) =>
+  [area, ...(aliases[area] || [])].map((name) => [normalize(name), area])
 ));
 
 export function detectServiceArea(location, coordinates) {
+  const names = getNames();
   const address = location?.address || {};
   const fields = [address.neighbourhood, address.quarter, address.suburb,
     address.city_district, address.district, address.town, address.village,
@@ -65,6 +66,7 @@ export function detectServiceArea(location, coordinates) {
   let nearest = "";
   let limit = 5;
   for (const area of SERVICE_AREAS) {
+    if (!Array.isArray(areaCenters[area])) continue;
     const [y, x] = areaCenters[area];
     const distance = 111.195 * Math.hypot(lat - y, (lng - x) * Math.cos(lat * Math.PI / 180));
     if (distance <= limit) {

@@ -1,3 +1,4 @@
+import { useCatalogue } from "../../services/catalogue";
 import { T } from "../../Language";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -52,6 +53,7 @@ const createInitialFilters = () => {
 };
 
 export default function FindProfessionals() {
+  useCatalogue();
   const { isCustomer, activeBookings } = useActiveProfessionalBookings();
   const [filters, setFilters] = useState(createInitialFilters);
   const [results, setResults] = useState([]);

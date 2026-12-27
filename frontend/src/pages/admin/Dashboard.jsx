@@ -1,3 +1,5 @@
+import Operations from "./Operations";
+import { useCatalogue } from "../../services/catalogue";
 import { Outcomes } from "../Matches";
 import { T } from "../../Language";
 
@@ -21,6 +23,7 @@ import { serviceRequestCategories } from "../../services/serviceCatalog";
 import "./dashboard.css";
 
 function AdminDashboard() {
+  useCatalogue();
   const { user } = useAuth();
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -120,6 +123,7 @@ function AdminDashboard() {
 
       {error && <p className="admin-dashboard-error" role="alert">{error}</p>}
 
+      <Operations />
       <Outcomes />
       <section className="admin-verification">
         <div className="admin-section-heading">

@@ -1,3 +1,4 @@
+import { acceptsNewJob } from "../services/catalogue.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import mongoose from "mongoose";
@@ -312,6 +313,7 @@ export const createServiceRequest = async (req, res) => {
     const data = pickRequestFields(body);
     if (body.urgent !== undefined && typeof body.urgent !== "boolean")
       return res.status(400).json({ message: "Urgency must be true or false." });
+    if (!acceptsNewJob(data)) return res.status(400).json({ message: "Choose an active area and service category." });
     data.urgent = body.urgent === true;
     if (
       data.referenceImages !== undefined &&

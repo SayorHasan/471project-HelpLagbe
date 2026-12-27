@@ -1,0 +1,158 @@
+import { Router } from "express";
+import mongoose from "mongoose";
+import { rateLimit } from "express-rate-limit";
+import bcrypt from "bcryptjs";
+import AdminAuditLog from "../models/AdminAuditLog.js";
+import User from "../models/User.js";
+import Booking from "../models/Booking.js";
+import ServiceRequest from "../models/ServiceRequest.js";
+import Complaint from "../models/Complaint.js";
+import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
+import { loginLimiter } from "../middleware/rateLimiters.js";
+import { writeAdminAuditLog } from "../utils/adminAudit.js";
+import { Config, invalidateCatalogue, refreshCatalogue } from "../services/catalogue.js";
+import { setProviderSuspension } from "../controllers/adminController.js";
+
+const router = Router();
+router.get("/catalogue", async (_, res) => {
+  const config = await refreshCatalogue();
+  res.set("Cache-Control", "no-store").json({
+    areas: config.areas.filter(a => !config.archivedAreas.includes(a)),
+    categories: config.categories.filter(c => !config.archivedCategories.includes(c)),
+    announcement: config.announcement || "",
+  });
+});
+
+router.post("/appeal", loginLimiter, async (req, res) => {
+  const { email, password, message } = req.body || {};
+  if (![email,password,message].every(v => typeof v === "string" && v.trim() && v.length <= 1000))
+    return res.status(400).json({ message: "Enter login details and up to 1,000 characters." });
+  const provider = await User.findOne({ email: email.trim().toLowerCase(), role: "provider", isActive: false }).select("+password");
+  if (!provider || !await bcrypt.compare(password, provider.password)) return res.sendStatus(401);
+  const result = await User.updateOne({ _id: provider._id, isActive: false, appeal: null },
+    { $set: { appeal: { message: message.trim(), submittedAt: new Date() } } });
+  if (!result.modifiedCount) return res.status(409).json({ message: "An appeal was already submitted for this suspension." });
+  res.json({ message: "Appeal sent for admin review." });
+});
+
+router.use(protect, authorizeRoles("admin"), rateLimit({ windowMs:60000, limit:90, keyGenerator:req => String(req.user._id) }));
+const audit = (req, action, targetId, reason) => writeAdminAuditLog({
+  actorId: req.user._id, action, targetId, targetType: "operations", reason,
+});
+
+router.patch("/controls", async (req, res) => {
+  const { kind, value, archive, version } = req.body || {};
+  const config = await refreshCatalogue();
+  if (typeof value !== "string" || typeof archive !== "boolean" && archive !== undefined || version !== config.version)
+    return res.status(409).json({ message: "Reload the dashboard to see current settings." });
+  const name = value.trim();
+  let change;
+  if (kind === "announcement" && name.length <= 500) change = { $set: { announcement: name } };
+  else if (["areas","categories"].includes(kind) && /^[\p{L}\p{N}][\p{L}\p{M}\p{N} &().'-]{0,59}$/u.test(name)) {
+    if (["__proto__","constructor","prototype"].includes(name)) return res.sendStatus(400);
+    const known = config[kind].find(v => v.toLowerCase() === name.toLowerCase());
+    const key = kind === "areas" ? "archivedAreas" : "archivedCategories";
+    if (known && known !== name || !known && archive || archive && config[kind].length - config[key].length <= 1)
+      return res.status(400).json({ message: "Check the name and keep at least one active option." });
+    change = !known ? { $addToSet: { [kind]: name } } : { [archive ? "$addToSet" : "$pull"]: { [key]: name } };
+  } else return res.status(400).json({ message: "Check the name or announcement length." });
+  const updated = await Config.updateOne({ _id: config._id, version }, { ...change, $inc: { version: 1 } });
+  invalidateCatalogue();
+  if (!updated.modifiedCount) return res.status(409).json({ message: "Settings changed. Reload to review." });
+  await audit(req, "marketplace." + kind, config._id, (archive ? "Archived " : "Published ") + (name || "announcement removal"));
+  res.json(await refreshCatalogue());
+});
+
+router.patch("/appeals/:providerId", async (req, res) => {
+  const { reason, approve } = req.body || {};
+  const id = req.params.providerId;
+  if (!mongoose.isObjectIdOrHexString(id) || typeof reason !== "string" || reason.trim().length < 10 ||
+      reason.length > 500 || typeof approve !== "boolean") return res.status(400).json({ message: "Provide a reason of 10–500 characters." });
+  const filter = { _id: id, role: "provider", isActive: false, "appeal.submittedAt": { $exists: true }, "appeal.decision": null };
+  if (approve) {
+    if (!await User.exists(filter)) return res.sendStatus(409);
+    req.body = { suspended: false, reason };
+    req.appealReview = true;
+    return setProviderSuspension(req,res);
+  }
+  const result = await User.updateOne(filter, { $set: { "appeal.decision": reason.trim(), "appeal.decidedAt": new Date() } });
+  if (!result.modifiedCount) return res.sendStatus(409);
+  await audit(req, "appeal.declined", id, reason);
+  res.sendStatus(204);
+});
+
+const dateKey = field => ({ $dateToString: { date: "$" + field, format: "%Y-%m-%d", timezone: "Asia/Dhaka" } });
+router.get("/dashboard", async (req,res) => {
+  const days = Number(req.query.days || 30);
+  if (![7,30,90].includes(days)) return res.sendStatus(400);
+  const since = new Date(Date.now() - days * 86400000);
+  const recent = { createdAt: { $gte: since } };
+  const tally = field => ServiceRequest.aggregate([{ $match: recent },
+    { $group: { _id: "$" + field, count: { $sum: 1 } } }, { $sort: { count: -1 } }]);
+  const [growth, demand, popular, cancellations, money, deadlines, appeals, flags, coverage] = await Promise.all([
+    User.aggregate([{ $match: recent }, { $group: { _id: "$role", count: { $sum: 1 } } }]),
+    tally("area"), tally("category"),
+    Booking.aggregate([{ $match: { status:"cancelled", cancelledAt:{ $gte:since } } },
+      { $group: { _id:dateKey("cancelledAt"), count:{ $sum:1 } } }, { $sort:{ _id:1 } }]),
+    Booking.aggregate([{ $match: { paymentStatus:"paid", paymentPaidAt:{ $gte:since } } },
+      { $group: { _id:null, gross:{ $sum:{ $ifNull:["$paymentAmount","$agreedPrice"] } },
+        refunded:{ $sum:{ $cond:[{ $eq:["$refund.status","refunded"] },{ $ifNull:["$paymentAmount","$agreedPrice"] },0] } },
+        commission:{ $sum:{ $ifNull:["$payout.commission",0] } } } }]),
+    Complaint.find({ status:{ $in:["open","in-review"] } }).sort({slaDueAt:1}).limit(10).select("subject slaDueAt status").lean(),
+    User.find({ isActive:false, role:"provider", "appeal.submittedAt":{ $exists:true }, "appeal.decision":null })
+      .select("name +appeal").sort({"appeal.submittedAt":1}).limit(20).lean(),
+    Booking.aggregate([{ $match:{ status:"cancelled", cancelledAt:{ $gte:since }, cancelledBy:{ $ne:null } } },
+      { $group:{ _id:"$cancelledBy", count:{ $sum:1 } } }, { $match:{ count:{ $gte:3 } } }, { $sort:{count:-1} }, { $limit:20 },
+      { $lookup:{ from:User.collection.name, localField:"_id", foreignField:"_id", as:"person" } },
+      { $project:{ count:1, name:{ $first:"$person.name" } } }]),
+    User.aggregate([{ $match:{ role:"provider", providerVerification:"approved", isActive:true } },
+      { $unwind:"$serviceAreas" }, { $group:{ _id:"$serviceAreas", count:{ $sum:1 } } }]),
+  ]);
+  res.json({ growth, demand, popular, cancellations, money: money[0] || {}, deadlines, appeals, flags, coverage,
+    config: await refreshCatalogue() });
+});
+
+// A statement check records evidence in the audit trail without changing settlement state.
+router.post("/payments/:id/check", async (req,res) => {
+  const { amount, reference } = req.body || {};
+  if (!mongoose.isObjectIdOrHexString(req.params.id) || !Number.isFinite(amount) || amount < 0 ||
+      !Number.isSafeInteger(Math.round(amount * 100)) || Math.abs(amount*100-Math.round(amount*100)) > 0.00001 ||
+      typeof reference !== "string" || !reference.trim() || reference.length > 120)
+    return res.status(400).json({ message:"Enter the statement reference and amount in taka." });
+  const payment = await Booking.findById(req.params.id)
+    .select("paymentMethod paymentStatus paymentAmount stripePaymentIntentId stripeCheckoutSessionId localTransaction").lean();
+  if (!payment || payment.paymentStatus !== "paid" || payment.paymentMethod === "cash")
+    return res.status(409).json({message:"Only paid online bookings can be checked against statements."});
+  const expected = payment.paymentMethod === "sslcommerz" ? [payment.localTransaction] :
+    [payment.stripePaymentIntentId,payment.stripeCheckoutSessionId];
+  const matched = expected.includes(reference.trim()) && payment.paymentAmount != null &&
+    Math.round(payment.paymentAmount*100) === Math.round(amount*100);
+  const reason = matched ? "Statement matched" : "Statement discrepancy";
+  await writeAdminAuditLog({ actorId:req.user._id, action:"payment.reconciled", targetId:payment._id,
+    targetType:"booking", reason, metadata:{ amount, reference:reference.trim(), matched } });
+  res.json({ reason });
+});
+
+router.get("/payments", async (req,res) => {
+  const page = Number(req.query.page || 1);
+  const q = String(req.query.q || "").trim();
+  if (!Number.isInteger(page) || page < 1 || page > 10000 || q.length > 120) return res.sendStatus(400);
+  const filter = { paymentStatus:{ $in:["paid","pending"] } };
+  if (q) filter.$or = [{ stripePaymentIntentId:q }, { localTransaction:q }, { stripeCheckoutSessionId:q },
+    ...(mongoose.isObjectIdOrHexString(q) ? [{_id:q}] : [])];
+  const rows = await Booking.find(filter).sort({updatedAt:-1,_id:-1}).skip((page-1)*15).limit(16)
+    .select("jobTitle paymentStatus paymentAmount paymentMethod paymentPaidAt agreedPrice cashReceiptStatus stripePaymentIntentId stripeCheckoutSessionId localTransaction refund +payout updatedAt").lean();
+  const checks = await AdminAuditLog.aggregate([
+    { $match:{targetType:"booking",targetId:{$in:rows.map(row => row._id)},action:"payment.reconciled"} },
+    { $sort:{timestamp:-1,_id:-1} }, { $group:{_id:"$targetId",reason:{$first:"$reason"}} },
+  ]);
+  res.json({ more:rows.length > 15, rows:rows.slice(0,15).map(b => {
+    const reference = b.paymentMethod === "sslcommerz" ? b.localTransaction : b.stripePaymentIntentId || b.stripeCheckoutSessionId;
+    const check = b.paymentStatus !== "paid" ? "Pending" : b.paymentAmount == null || Math.round(b.paymentAmount*100) !== Math.round(b.agreedPrice*100)
+      ? "Check amount" : (b.paymentMethod === "cash" ? b.cashReceiptStatus !== "received" : !reference)
+        ? "Check reference" : "Matched";
+    return { id:b._id, statement:checks.find(c => c._id.equals(b._id))?.reason, job:b.jobTitle, method:b.paymentMethod, at:b.paymentPaidAt || b.updatedAt, reference, check,
+      paid:b.paymentAmount, agreed:b.agreedPrice, refund:b.refund?.status, payout:b.payout?.status };
+  }) });
+});
+export default router;

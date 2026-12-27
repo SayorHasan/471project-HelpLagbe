@@ -1,3 +1,4 @@
+import { useCatalogue } from "../../services/catalogue";
 import PhoneVerification from "../PhoneVerification";
 import { T } from "../../Language";
 import { useEffect, useRef, useState } from "react";
@@ -32,6 +33,7 @@ import LocationPicker from "../../components/customer/LocationPicker";
 import "./profile.css";
  
 function ProviderProfile() {
+  useCatalogue();
   const { updateUser } = useAuth();
  
   const [profile, setProfile] = useState(null);

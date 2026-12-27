@@ -1,3 +1,4 @@
+import { useCatalogue } from "../../services/catalogue";
 import { T } from "../../Language";
 import { useState } from "react";
 import { MapPin, Search } from "lucide-react";
@@ -6,6 +7,7 @@ import ProfessionalKeywordInput from "../common/ProfessionalKeywordInput";
 import photo from "../../assets/home-service.jpg";
 
 export default function Hero({ area, onAreaChange, onSearch }) {
+  useCatalogue();
   const [query, setQuery] = useState("");
   return (
     <section className="home-hero" id="home">

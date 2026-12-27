@@ -1,0 +1,13 @@
+.ops { display:grid; gap:16px; min-width:0; color:#162840; font-size:14px; line-height:1.6; }
+.ops-box { border:1px solid #dce4ed; background:white; border-radius:16px; padding:clamp(14px,2vw,24px); min-width:0; overflow-wrap:anywhere; }
+.ops-box :is(summary,label,h3) { font-size:17px; font-weight:700; margin-bottom:12px; cursor:pointer; }
+.ops-box :is(p,form,h4) { margin:10px 0; }
+.ops-box :is(button,select,input,textarea) { font:inherit; border:1px solid #d2dce8; padding:8px 12px; border-radius:10px; color:inherit; background:white; max-width:100%; }
+.ops-box input { width:min(100%,340px); }
+.ops-box button { cursor:pointer; margin:4px; color:#a20b37; }
+.ops-box button:disabled { opacity:.6; }
+.ops-box textarea { width:100%; }
+.ops-box article { border-top:1px solid #dee6ec; padding:12px 0; }
+.ops-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr)); gap:12px; margin:14px 0; }
+.ops-grid > div { background:#f4f7fa; padding:14px; border-radius:12px; max-height:290px; overflow:auto; }
+.ops-grid b { display:block; font-size:22px; }

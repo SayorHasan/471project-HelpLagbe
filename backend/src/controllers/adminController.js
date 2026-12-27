@@ -524,10 +524,12 @@ export const setProviderSuspension = async (req, res) => {
       {
         _id: providerId,
         role: "provider",
+        ...(req.appealReview && { "appeal.submittedAt": { $exists: true }, "appeal.decision": null }),
         isActive: currentProvider.isActive,
       },
       {
         $set: { isActive: !suspended },
+        $unset: { appeal: 1 },
         $inc: { tokenVersion: 1 },
         $push: {
           lifecycleHistory: {
