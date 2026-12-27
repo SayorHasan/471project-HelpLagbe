@@ -62,3 +62,14 @@
 .phone-verification input { width:100%; font-size:16px; letter-spacing:.15em; }
 .phone-verification button { min-height:44px; }
 @media(max-width:540px) { .phone-verification button:first-child { width:100%; } }
+
+.job-tools .booking-documents { align-items:stretch; }
+.booking-documents button {
+  flex:1 1 230px;
+  display:grid;
+  gap:5px;
+  text-align:left;
+  white-space:normal;
+  padding:14px;
+}
+.booking-documents small { font-size:13px; font-weight:400; color:var(--ink-secondary); }
