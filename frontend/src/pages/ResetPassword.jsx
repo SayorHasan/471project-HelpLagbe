@@ -1,3 +1,4 @@
+import { AccountHeader, PasswordInput } from "./AuthControls";
 import { T } from "../Language";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -44,18 +45,18 @@ export default function ResetPassword() {
       <main className="auth-shell auth-single-column">
         <section className="auth-panel">
           <div className="auth-card">
+            <AccountHeader />
             <div className="auth-heading">
-              <span className="auth-eyebrow">ACCOUNT RECOVERY</span>
+              <span className="auth-eyebrow"><T>ACCOUNT RECOVERY</T></span>
               <h2><T>Choose a new password</T></h2>
-              <p>Use a password between 8 and 128 characters.</p>
+              <p><T>Use a password between 8 and 128 characters.</T></p>
             </div>
             <form onSubmit={handleSubmit} className="auth-form">
               <div className="auth-field">
                 <label htmlFor="new-password"><T>New password</T></label>
-                <input
+                <PasswordInput
                   id="new-password"
                   className="auth-plain-input"
-                  type="password"
                   autoComplete="new-password"
                   minLength={8}
                   maxLength={128}
@@ -66,10 +67,9 @@ export default function ResetPassword() {
               </div>
               <div className="auth-field">
                 <label htmlFor="confirm-new-password"><T>Confirm password</T></label>
-                <input
+                <PasswordInput
                   id="confirm-new-password"
                   className="auth-plain-input"
-                  type="password"
                   autoComplete="new-password"
                   minLength={8}
                   maxLength={128}
@@ -86,7 +86,7 @@ export default function ResetPassword() {
                   className="auth-submit"
                   disabled={submitting}
                 >
-                  {submitting ? "Updating..." : "Update password"}
+                  <T>{submitting ? "Updating..." : "Update password"}</T>
                 </button>
               )}
             </form>

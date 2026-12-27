@@ -1,5 +1,6 @@
+import { AccountHeader, PasswordInput } from "./AuthControls";
 import { useCatalogue } from "../services/catalogue";
-import { T, LanguageSwitch } from "../Language";
+import { T } from "../Language";
 import { useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -29,7 +30,7 @@ const providerSteps = [
 function AuthField({ label, id, icon: Icon, children }) {
   return (
     <div className="auth-field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}><T>{label}</T></label>
       <div className="auth-input-wrapper">
         <Icon size={17} aria-hidden="true" />
         {children}
@@ -192,33 +193,28 @@ function Register() {
 
   return (
     <div className="auth-page">
-      <LanguageSwitch />
       <main className="auth-shell register-shell">
         <section className="auth-story">
-          <Link to="/" className="auth-brand" aria-label="HelpLagbe home">
-            <span className="auth-brand-mark">H</span>
-            <span>Help<span>Lagbe</span></span>
-          </Link>
+          <AccountHeader />
 
           <div className="auth-story-content">
-            <span className="auth-story-kicker">LOCAL HELP, WITH MORE CLARITY</span>
+            <span className="auth-story-kicker"><T>DHAKA SERVICES</T></span>
             <h1>
-              <T>One community.</T>
+              <T>Hire local help.</T>
               <br />
-              <span>Better everyday help.</span>
+              <span><T>Find work nearby.</T></span>
             </h1>
             <p>
-              Find a trusted local professional or bring your skills to
-              neighborhoods across Dhaka.
+              <T>Choose a customer account to book services or a provider account to offer your skills.</T>
             </p>
             <div className="auth-story-points">
-              <span><Check size={16} /> Compare real quotations</span>
-              <span><Check size={16} /> Keep every booking organized</span>
-              <span><ShieldCheck size={16} /> Provider applications reviewed</span>
+              <span><Check size={16} /> <T>Compare real quotations</T></span>
+              <span><Check size={16} /> <T>Keep every booking organized</T></span>
+              <span><ShieldCheck size={16} /> <T>Provider applications reviewed</T></span>
             </div>
             <div className="auth-story-note">
               <MapPin size={18} />
-              <span>Built for the way Dhaka gets things done.</span>
+              <span><T>Built for the way Dhaka gets things done.</T></span>
             </div>
           </div>
           <span className="auth-story-orbit auth-story-orbit-one" />
@@ -228,9 +224,9 @@ function Register() {
         <section className="auth-panel">
           <div className="auth-card register-card">
             <div className="auth-heading">
-              <span className="auth-eyebrow">CREATE YOUR ACCOUNT</span>
+              <span className="auth-eyebrow"><T>CREATE YOUR ACCOUNT</T></span>
               <h2><T>Get started with HelpLagbe</T></h2>
-              <p>Choose how you want to use the marketplace.</p>
+              <p><T>Choose how you want to use the marketplace.</T></p>
             </div>
 
             <div className="role-selection" role="group" aria-label="Account type">
@@ -242,7 +238,7 @@ function Register() {
               >
                 <UserRound size={20} aria-hidden="true" />
                 <span><T>Customer</T></span>
-                <small>Hire local professionals</small>
+                <small><T>Hire local professionals</T></small>
               </button>
               <button
                 type="button"
@@ -251,8 +247,8 @@ function Register() {
                 aria-pressed={role === "provider"}
               >
                 <BriefcaseBusiness size={20} aria-hidden="true" />
-                <span>Service provider</span>
-                <small>Offer your services</small>
+                <span><T>Service provider</T></span>
+                <small><T>Offer your services</T></small>
               </button>
             </div>
 
@@ -272,8 +268,8 @@ function Register() {
                         {index < step ? <Check size={13} /> : index + 1}
                       </span>
                       <span className="auth-step-label">
-                        <strong>{wizardStep.title}</strong>
-                        <small>{wizardStep.description}</small>
+                        <strong><T>{wizardStep.title}</T></strong>
+                        <small><T>{wizardStep.description}</T></small>
                       </span>
                     </li>
                   ))}
@@ -290,8 +286,8 @@ function Register() {
               {(!isProvider || step === 0) && (
                 <div className="auth-form-step">
                   <div className="auth-step-heading">
-                    <span>STEP 01{isProvider ? " / 03" : ""}</span>
-                    <h3>{isProvider ? "Tell us about yourself" : "Your account details"}</h3>
+                    {isProvider && <span>STEP 01 / 03</span>}
+                    <h3><T>{isProvider ? "Tell us about yourself" : "Your account details"}</T></h3>
                   </div>
 
                   <div className="auth-form-grid">
@@ -345,9 +341,8 @@ function Register() {
                       </AuthField>
                     )}
                     <AuthField label="Password" id="register-password" icon={LockKeyhole}>
-                      <input
+                      <PasswordInput
                         id="register-password"
-                        type="password"
                         autoComplete="new-password"
                         placeholder="At least 8 characters"
                         value={password}
@@ -358,9 +353,8 @@ function Register() {
                       />
                     </AuthField>
                     <AuthField label="Confirm password" id="confirm-password" icon={LockKeyhole}>
-                      <input
+                      <PasswordInput
                         id="confirm-password"
-                        type="password"
                         autoComplete="new-password"
                         placeholder="Enter password again"
                         value={confirmPassword}
@@ -379,11 +373,11 @@ function Register() {
                   <div className="auth-step-heading">
                     <span>STEP 02 / 03</span>
                     <h3><T>What services do you provide?</T></h3>
-                    <p>Select the work you do and areas you serve.</p>
+                    <p><T>Select the work you do and areas you serve.</T></p>
                   </div>
 
                   <fieldset className="auth-choice-group">
-                    <legend><T>Service categories</T> <span>Select all that apply</span></legend>
+                    <legend><T>Service categories</T> <span><T>Select all that apply</T></span></legend>
                     <div className="auth-choice-grid">
                       {serviceRequestCategories.map((category) => (
                         <label className="auth-choice" key={category}>
@@ -401,7 +395,7 @@ function Register() {
                   </fieldset>
 
                   <fieldset className="auth-choice-group auth-area-group">
-                    <legend><T>Service areas</T> <span>Select all that apply</span></legend>
+                    <legend><T>Service areas</T> <span><T>Select all that apply</T></span></legend>
                     <div className="auth-choice-grid auth-area-grid">
                       {SERVICE_AREAS.map((serviceArea) => (
                         <label className="auth-choice" key={serviceArea}>
@@ -439,7 +433,7 @@ function Register() {
                   <div className="auth-step-heading">
                     <span>STEP 03 / 03</span>
                     <h3><T>Experience & verification</T></h3>
-                    <p>Share your experience and upload one document for admin review.</p>
+                    <p><T>Share your experience and upload one document for admin review.</T></p>
                   </div>
 
                   <div className="auth-field auth-experience-field">
@@ -456,7 +450,7 @@ function Register() {
                       required
                     />
                     <small className="auth-field-hint">
-                      New to professional work? Enter 0.
+                      <T>New to professional work? Enter 0.</T>
                     </small>
                   </div>
 
@@ -466,7 +460,7 @@ function Register() {
                     <div className="auth-upload-card">
                       <FileCheck2 size={22} aria-hidden="true" />
                       <div>
-                        <strong>{verificationDocument?.name || "Choose a document"}</strong>
+                        <strong>{verificationDocument?.name || <T>Choose a document</T>}</strong>
                         <small>PDF, JPG, PNG or WEBP · up to 5 MB</small>
                       </div>
                       <input
@@ -478,15 +472,14 @@ function Register() {
                       />
                     </div>
                     <small className="auth-field-hint">
-                      Your document is stored privately and is only downloadable by an admin reviewer.
+                      <T>Your document is stored privately and is only downloadable by an admin reviewer.</T>
                     </small>
                   </div>
 
                   <div className="auth-verification-note">
                     <ShieldCheck size={18} aria-hidden="true" />
                     <p>
-                      Your account will remain pending until an admin reviews your
-                      application. You can update your profile after registration.
+                      <T>Your account will remain pending until an admin reviews your application. You can update your profile after registration.</T>
                     </p>
                   </div>
                 </div>
@@ -517,11 +510,11 @@ function Register() {
                   </button>
                 ) : (
                   <button type="submit" className="auth-submit" disabled={submitting}>
-                    {submitting
+                    <T>{submitting
                       ? "Creating account..."
                       : isProvider
                         ? "Submit for verification"
-                        : "Create account"}
+                        : "Create account"}</T>
                     {!submitting && <ArrowRight size={17} aria-hidden="true" />}
                   </button>
                 )}
@@ -529,7 +522,7 @@ function Register() {
             </form>
 
             <p className="auth-switch">
-              Already have an account? <Link to="/login"><T>Log in</T></Link>
+              <T>Already have an account?</T> <Link to="/login"><T>Log in</T></Link>
             </p>
             <Link to="/" className="auth-back-home"><T>← Back to home</T></Link>
           </div>

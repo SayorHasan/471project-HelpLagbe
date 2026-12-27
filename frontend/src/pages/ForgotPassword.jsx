@@ -1,3 +1,4 @@
+import { AccountHeader } from "./AuthControls";
 import { T } from "../Language";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -33,10 +34,11 @@ export default function ForgotPassword() {
       <main className="auth-shell auth-single-column">
         <section className="auth-panel">
           <div className="auth-card">
+            <AccountHeader />
             <div className="auth-heading">
-              <span className="auth-eyebrow">ACCOUNT RECOVERY</span>
+              <span className="auth-eyebrow"><T>ACCOUNT RECOVERY</T></span>
               <h2><T>Reset your password</T></h2>
-              <p>We’ll email a one-time reset link if the account exists.</p>
+              <p><T>We’ll email a one-time reset link if the account exists.</T></p>
             </div>
             <form onSubmit={handleSubmit} className="auth-form">
               <div className="auth-field">
@@ -58,7 +60,7 @@ export default function ForgotPassword() {
                 className="auth-submit"
                 disabled={submitting}
               >
-                {submitting ? "Sending..." : "Send reset link"}
+                <T>{submitting ? "Sending..." : "Send reset link"}</T>
               </button>
             </form>
             <p className="auth-switch"><Link to="/login"><T>Back to login</T></Link></p>

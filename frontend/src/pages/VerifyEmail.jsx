@@ -1,3 +1,4 @@
+import { AccountHeader } from "./AuthControls";
 import { T } from "../Language";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -67,10 +68,11 @@ export default function VerifyEmail() {
       <main className="auth-shell auth-single-column">
         <section className="auth-panel">
           <div className="auth-card">
+            <AccountHeader />
             <div className="auth-heading">
-              <span className="auth-eyebrow">ACCOUNT SECURITY</span>
+              <span className="auth-eyebrow"><T>ACCOUNT SECURITY</T></span>
               <h2><T>Verify your email</T></h2>
-              <p>Verify your email address before signing in.</p>
+              <p><T>Verify your email address before signing in.</T></p>
             </div>
 
             {token && !verified && (
@@ -80,7 +82,7 @@ export default function VerifyEmail() {
                 onClick={handleVerify}
                 disabled={submitting}
               >
-                {submitting ? "Verifying..." : "Verify email"}
+                <T>{submitting ? "Verifying..." : "Verify email"}</T>
               </button>
             )}
 
@@ -103,7 +105,7 @@ export default function VerifyEmail() {
                   className="auth-submit"
                   disabled={submitting}
                 >
-                  {submitting ? "Sending..." : "Resend verification email"}
+                  <T>{submitting ? "Sending..." : "Resend verification email"}</T>
                 </button>
               </form>
             )}

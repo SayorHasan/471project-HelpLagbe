@@ -501,12 +501,12 @@ function RequestQuotations() {
           </div>
 
           {sortedQuotations.length > 1 && (
-            <details className="visit-panel">
-              <summary style={{ cursor: "pointer" }}><T>Compare scope and warranties side by side</T></summary>
+            <details className="visit-panel customer-kit customer-compare">
+              <summary><T>Compare scope and warranties side by side</T></summary>
               <div className="visit-comparison" tabIndex={0}>
                 {sortedQuotations.map(quote => <article key={quote._id}>
                   <strong>{quote.provider?.name}</strong>
-                  <b>{formatPrice(quote.price)} · {quote.estimatedDurationMinutes} min</b>
+                  <b>{formatPrice(quote.price)}</b><small>{quote.estimatedDurationMinutes} min</small>
                   <small>{quote.warrantyDays || 0} <T>warranty days</T></small>
                   <p>{quote.proposal}</p>
                 </article>)}

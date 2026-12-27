@@ -1,5 +1,6 @@
+import { AccountHeader, PasswordInput } from "./AuthControls";
 import api from "../services/api";
-import { T, LanguageSwitch } from "../Language";
+import { T } from "../Language";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Check, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
@@ -71,33 +72,28 @@ function Login() {
 
   return (
     <div className="auth-page">
-      <LanguageSwitch />
       <main className="auth-shell login-shell">
         <section className="auth-story">
-          <Link to="/" className="auth-brand" aria-label="HelpLagbe home">
-            <span className="auth-brand-mark">H</span>
-            <span>Help<span>Lagbe</span></span>
-          </Link>
+          <AccountHeader />
 
           <div className="auth-story-content">
-            <span className="auth-story-kicker">WELCOME BACK</span>
+            <span className="auth-story-kicker"><T>WELCOME BACK</T></span>
             <h1>
               <T>Your local help,</T>
               <br />
-              <span>all in one place.</span>
+              <span><T>all in one place.</T></span>
             </h1>
             <p>
-              Pick up where you left off: review requests, compare quotations,
-              and keep service updates close.
+              <T>Review quotes, message your provider and track each booking.</T>
             </p>
             <div className="auth-story-points">
-              <span><Check size={16} /> Requests and bookings in one workspace</span>
-              <span><Check size={16} /> Clear updates from the people involved</span>
-              <span><ShieldCheck size={16} /> Your account stays yours</span>
+              <span><Check size={16} /> <T>Requests and bookings in one workspace</T></span>
+              <span><Check size={16} /> <T>Clear updates from the people involved</T></span>
+              <span><ShieldCheck size={16} /> <T>Payment history and invoices</T></span>
             </div>
             <div className="auth-story-note">
               <ShieldCheck size={18} />
-              <span>Secure sign-in for customers and service providers.</span>
+              <span><T>Secure sign-in for customers and service providers.</T></span>
             </div>
           </div>
           <span className="auth-story-orbit auth-story-orbit-one" />
@@ -107,9 +103,9 @@ function Login() {
         <section className="auth-panel">
           <div className="auth-card">
             <div className="auth-heading">
-              <span className="auth-eyebrow">YOUR HELP LAGBE ACCOUNT</span>
+              <span className="auth-eyebrow"><T>HELPLAGBE ACCOUNT</T></span>
               <h2><T>Welcome back</T></h2>
-              <p>Log in to continue to your workspace.</p>
+              <p><T>Log in to continue to your workspace.</T></p>
             </div>
 
             <form onSubmit={handleSubmit} className="auth-form">
@@ -134,12 +130,14 @@ function Login() {
               </div>
 
               <div className="auth-field">
-                <label htmlFor="password"><T>Password</T></label>
+                <div className="auth-password-label">
+                  <label htmlFor="password"><T>Password</T></label>
+                  <Link to="/forgot-password"><T>Forgot your password?</T></Link>
+                </div>
                 <div className="auth-input-wrapper">
                   <LockKeyhole size={17} aria-hidden="true" />
-                  <input
+                  <PasswordInput
                     id="password"
-                    type="password"
                     autoComplete="current-password"
                     placeholder="Enter your password"
                     value={password}
@@ -150,12 +148,12 @@ function Login() {
               </div>
 
               {error && <p className="auth-error" role="alert">{error}</p>}
-              {appeal !== null && <div>
-                <label htmlFor="appeal">Appeal suspension</label>
-                <textarea id="appeal" maxLength={1000} value={appeal} onChange={e => setAppeal(e.target.value)} />
-                <button type="button" disabled={submitting || !appeal.trim()} onClick={sendAppeal}>Submit appeal</button>
+              {appeal !== null && <div className="auth-field auth-appeal">
+                <label htmlFor="appeal"><T>Appeal suspension</T></label>
+                <textarea className="auth-textarea" rows={4} id="appeal" maxLength={1000} value={appeal} onChange={e => setAppeal(e.target.value)} />
+                <button className="auth-submit" type="button" disabled={submitting || !appeal.trim()} onClick={sendAppeal}><T>Submit appeal</T></button>
               </div>}
-              <p role="status">{appealStatus}</p>
+              {appealStatus && <p className="auth-notice" role="status">{appealStatus}</p>}
               {unverifiedEmail && (
                 <>
                   <p className="auth-switch">
@@ -185,10 +183,7 @@ function Login() {
             </form>
 
             <p className="auth-switch">
-              <Link to="/forgot-password"><T>Forgot your password?</T></Link>
-            </p>
-            <p className="auth-switch">
-              Don&apos;t have an account? <Link to="/register"><T>Create account</T></Link>
+              <T>New to HelpLagbe?</T> <Link to="/register"><T>Create account</T></Link>
             </p>
             <Link to="/" className="auth-back-home"><T>← Back to home</T></Link>
           </div>

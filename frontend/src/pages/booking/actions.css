@@ -52,3 +52,13 @@
 .job-tools button { line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
 .job-tools button.job-primary:enabled:hover { background: var(--accent-primary-hover); }
 .job-tools button:disabled { cursor: not-allowed; }
+
+.job-tools.phone-verification { gap:12px; margin-block:16px; box-shadow:var(--shadow-ambient); }
+.phone-verification h2 { margin:0; font:700 18px/1.45 var(--font-heading); }
+.phone-verification strong { font-variant-numeric:tabular-nums; }
+.phone-verification p { margin:0; color:var(--ink-secondary); }
+.phone-verification .phone-confirmed { width:fit-content; padding:7px 12px; border-radius:12px; background:#e6f8f3; color:#075749; font-weight:600; }
+.phone-verification label { flex:1 1 150px; }
+.phone-verification input { width:100%; font-size:16px; letter-spacing:.15em; }
+.phone-verification button { min-height:44px; }
+@media(max-width:540px) { .phone-verification button:first-child { width:100%; } }

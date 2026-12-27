@@ -1,3 +1,4 @@
+import { Heart, MapPin, RotateCcw, TrendingUp, House, Building2, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { T } from "../../Language";
@@ -16,6 +17,7 @@ function usePreferences() {
     return () => { active = false; };
   }, []);
   async function update(path, next, value) {
+    setMessage("");
     setBusy(true);
     try {
       await api.request({ url: "/customer-tools/" + path, method: value ? "put" : "delete", data: value });
@@ -28,15 +30,20 @@ function usePreferences() {
   return { data, busy, update, message };
 }
 
+function Feedback({ message }) {
+  if (!message) return null;
+  return <small className="customer-feedback" role={["Saved","Removed"].includes(message) ? "status" : "alert"}><T>{message}</T></small>;
+}
+
 export function Favourite({ provider }) {
   const { data, busy, update, message } = usePreferences();
-  if (!data || !provider?._id) return <small>{message}</small>;
+  if (!data || !provider?._id) return <Feedback message={message}/>;
   const saved = data.providers.some(p => p._id === provider._id);
-  return <div className="visit-actions">
+  return <div className="visit-actions customer-favourite">
     <button type="button" disabled={busy} aria-pressed={saved} onClick={() =>
       update("providers/" + provider._id, { ...data, providers: saved ? [] : [provider] }, saved ? undefined : {})}>
       <T>{saved ? "♥ Remove favourite" : "♡ Save favourite"}</T>
-    </button><small role="status"><T>{message}</T></small>
+    </button><Feedback message={message}/>
   </div>;
 }
 
@@ -45,47 +52,53 @@ export function BookAgain({ booking }) {
   const query = new URLSearchParams({
     provider: booking.provider._id, category: booking.jobCategory || "", area: booking.serviceArea || "",
   });
-  return <Link to={"/customer/requests/new?" + query}><T>Book again</T></Link>;
+  return <Link className="customer-repeat" to={"/customer/requests/new?" + query}><RotateCcw size={16} aria-hidden="true"/><T>Book again</T></Link>;
 }
 
+const icons = { home: House, office: Building2, family: Users };
 const slots = { home: "Home", office: "Office", family: "Family" };
 export function SavedPlaces({ form, areas, apply }) {
   const { data, busy, update, message } = usePreferences();
   const [slot, setSlot] = useState("home");
-  if (!data) return <small role="status">{message}</small>;
+  if (!data) return message ? <Feedback message={message}/> :
+    <div role="status" className="workspace-skeleton"><T>Loading…</T></div>;
   function save() {
     const { address, area, customArea, coordinates } = form;
     const pin = { address, area, customArea, coordinates };
     update("addresses/" + slot, { ...data, addresses: { ...data.addresses, [slot]: pin } }, pin);
   }
-  return <section className="visit-panel">
+  return <section className="visit-panel customer-kit">
     {!form && <>
-      <strong><T>Favourite providers</T></strong>
+      <strong className="customer-kit-heading"><Heart size={18}/><T>Favourite providers</T></strong>
       {!data.providers.length && <p><T>Save a favourite from a provider profile.</T></p>}
-      {data.providers.map(p => <div key={p._id} className="visit-actions">
+      {data.providers.map(p => <div key={p._id} className="visit-actions saved-professional">
         <Link to={"/professionals/" + p._id}>{p.name}</Link>
         <Link to={"/customer/requests/new?provider=" + p._id}><T>Request service</T></Link>
         <button type="button" disabled={busy} onClick={() => update("providers/" + p._id,
           { ...data, providers: data.providers.filter(item => item._id !== p._id) })}><T>Remove</T></button>
       </div>)}
     </>}
-    <strong><T>Saved addresses</T></strong>
-    {Object.entries(data.addresses).map(([key, pin]) => pin && <div className="visit-actions" key={key}>
-      <b><T>{slots[key]}</T></b> {pin.address} · {pin.customArea || pin.area}
+    <strong className="customer-kit-heading"><MapPin size={18}/><T>Saved addresses</T></strong>
+    {Object.entries(data.addresses).map(([key, pin]) => {
+      const Icon = icons[key] || MapPin;
+      return pin && <div className="visit-actions saved-pin" key={key}>
+      <Icon size={18} aria-hidden="true"/>
+      <div><b><T>{slots[key]}</T> · {pin.customArea || pin.area}</b><p>{pin.address}</p></div>
       {form ? areas.includes(pin.area)
         ? <button type="button" onClick={() => apply(pin)}><T>Use address</T></button>
         : <small><T>Outside provider area</T></small>
         : <button type="button" disabled={busy} onClick={() => update("addresses/" + key,
           { ...data, addresses: { ...data.addresses, [key]: null } })}><T>Remove</T></button>}
-    </div>)}
-    {form ? <div className="visit-actions">
+    </div>;
+    })}
+    {form ? <div className="visit-actions save-pin">
       <select aria-label="Address label" value={slot} onChange={e => setSlot(e.target.value)}>
         {Object.entries(slots).map(([key, label]) => <option key={key} value={key}><T>{label}</T></option>)}
       </select>
-      <button type="button" disabled={busy || !form.coordinates || !form.address.trim() || !form.area}
+      <button className="visit-primary" type="button" disabled={busy || !form.coordinates || !form.address.trim() || !form.area}
         onClick={save}><T>{data.addresses[slot] ? "Replace saved pin" : "Save current pin"}</T></button>
-    </div> : !Object.keys(data.addresses).length && <p><T>Save a map pin when you request a service.</T></p>}
-    {message && <small role="status"><T>{message}</T></small>}
+    </div> : !Object.values(data.addresses).some(Boolean) && <p><T>Save a map pin when you request a service.</T></p>}
+    <Feedback message={message}/>
   </section>;
 }
 
@@ -100,6 +113,7 @@ export function PriceRange({ category, area }) {
   }, [category, area]);
   if (!result?.range || result.area !== area || result.category !== category) return null;
   const { low, high, count } = result.range;
-  return <p className="visit-panel"><strong>{category} · {area} · ৳{low} – ৳{high}</strong>
+  return <p className="visit-panel customer-range"><TrendingUp size={19} aria-hidden="true"/>
+    <span>{category} · {area}</span><strong>৳{low.toLocaleString("en-BD")} – ৳{high.toLocaleString("en-BD")}</strong>
     <small>{count} <T>recent completed jobs</T></small></p>;
 }

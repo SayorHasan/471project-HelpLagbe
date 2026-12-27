@@ -13,11 +13,11 @@ export function Matches({ id }) {
     return () => controller.abort();
   }, [id]);
   if (!rows.length) return null;
-  return <section className="visit-panel">
-    <strong><T>Available professionals for this request</T></strong>
+  return <section className="visit-panel customer-kit customer-matches">
+    <strong className="customer-kit-heading"><T>Available professionals for this request</T></strong>
     <small><T>Based on skills, distance, ratings, completion, response time and budget. Includes new professionals.</T></small>
     <div className="visit-actions">{rows.map(p =>
-      <Link key={p._id} to={"/professionals/" + p._id}>{p.name} · {p.rating ? "★ " + p.rating.toFixed(1) : <T>New</T>} · {p.completed} <T>completed</T></Link>)}</div>
+      <Link key={p._id} to={"/professionals/" + p._id}><strong>{p.name}</strong><span>{p.rating ? "★ " + p.rating.toFixed(1) : <T>New</T>} · {p.completed} <T>completed</T></span></Link>)}</div>
   </section>;
 }
 

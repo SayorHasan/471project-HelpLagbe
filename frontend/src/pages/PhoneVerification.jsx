@@ -21,10 +21,11 @@ export default function PhoneVerification() {
     } catch (err) { setError(err.response?.data?.message || "Please try again later."); }
     finally { setBusy(false); }
   }
-  return <section className="job-tools">
+  return <section className="job-tools phone-verification">
     <h2><T>Mobile verification</T></h2>
+    {!data && !error && <div className="workspace-skeleton" role="status"><T>Loading…</T></div>}
     {data?.phone && <strong>{data.phone}</strong>}
-    {data && (data.verified ? <p><T>Phone verified</T></p> :
+    {data && (data.verified ? <p role="status" className="phone-confirmed"><T>Phone verified</T></p> :
       !data.configured ? <p><T>SMS verification is not configured.</T></p> :
       !data.phone ? <p><T>Save a Bangladesh mobile number first.</T></p> :
       <div>
