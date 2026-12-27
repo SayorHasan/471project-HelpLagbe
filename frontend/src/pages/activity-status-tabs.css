@@ -91,3 +91,16 @@
     font-size: 11px;
   }
 }
+
+.dashboard-layout .activity-status-tabs {
+  top: 96px;
+  box-shadow: var(--shadow-ambient);
+  border-radius: var(--card-radius);
+}
+.activity-status-tab strong { transition: color 160ms ease, background-color 160ms ease; }
+.activity-status-tab.is-active { border-color: rgb(206 23 67 / 15%); }
+.activity-status-tab svg, .activity-status-tab strong { flex: none; }
+@media (max-width: 760px) {
+  .dashboard-layout .activity-status-tabs { position: static; margin-block: 16px; }
+  .activity-status-tab { min-height: 44px; max-width: 78vw; }
+}

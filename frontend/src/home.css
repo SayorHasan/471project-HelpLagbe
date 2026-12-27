@@ -4,6 +4,7 @@
   --muted: var(--ink-secondary);
   --line: var(--border-hairline);
   min-height: 100vh;
+  overflow: clip;
   background: white;
   color: var(--ink);
   line-height: 1.5;
@@ -415,4 +416,41 @@
   .home-page .hero-area { padding: 10px 0 0; border-left: 0; border-top: 1px solid var(--line); }
   .home-page .hero-chips > span { display: none; }
   .home-service { padding: 12px 9px; }
+}
+
+.home-page .navbar {
+  background: rgb(255 255 255 / 95%);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: 0 4px 16px -10px rgb(20 32 52 / 18%);
+}
+.home-page :is(.home-service, .home-pro) {
+  border-radius: var(--card-radius);
+  box-shadow: var(--shadow-ambient);
+  transition: box-shadow 180ms ease, transform 180ms ease, border-color 160ms ease;
+}
+.home-page .home-service > svg { transition: color 160ms ease, transform 180ms ease; }
+@media (hover: hover) and (pointer: fine) {
+  .home-page :is(.home-service, .home-pro):hover {
+    box-shadow: var(--shadow-raised);
+    transform: translateY(-2px);
+  }
+  .home-page .home-service:hover > svg { transform: translateX(2px); }
+}
+@media (max-width: 1080px) {
+  .home-page .nav-menu-open {
+    box-shadow: var(--shadow-floating);
+    overscroll-behavior: contain;
+    gap: 12px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  .home-page .nav-menu :is(.nav-links, .nav-actions) { gap: 6px; }
+  .home-page .nav-menu :is(a, button, select) {
+    display: flex;
+    align-items: center;
+    min-height: 42px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .home-page .nav-menu .btn { justify-content: center; }
 }

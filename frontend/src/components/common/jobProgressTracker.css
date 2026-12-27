@@ -99,3 +99,10 @@
     display: none;
   }
 }
+
+.job-progress-stages { overscroll-behavior-inline: contain; scrollbar-width: thin; padding-bottom: 10px; }
+.job-progress-stage .job-progress-label { line-height: 1.45; overflow-wrap: anywhere; }
+.job-progress-stage time { font-size: 11px; line-height: 1.55; font-variant-numeric: tabular-nums; }
+.job-progress-stage .job-progress-marker { transition: color 160ms ease, background-color 160ms ease, box-shadow 160ms ease; }
+.job-progress-stage.is-current .job-progress-marker { box-shadow: 0 0 0 3px rgb(10 150 125 / 12%); }
+.job-progress .job-progress-stages { padding-top: 4px; padding-inline: 4px; }

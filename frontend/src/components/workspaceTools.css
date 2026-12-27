@@ -8,10 +8,48 @@
 .workspace-skeleton { padding:20px; min-height:110px; border-radius:16px; background:linear-gradient(100deg,#eaf0f6,#fff,#eaf0f6); }
 .workspace-dock {display:none}
 @media(max-width:760px) {
-  .workspace-dock { position:fixed; bottom:0; left:0; right:0; z-index:900; display:flex; background:white; border-top:1px solid #dce3ed; padding:6px 2px calc(6px + env(safe-area-inset-bottom)); }
+  .workspace-dock { position:fixed; bottom:0; left:0; right:0; z-index:25; display:flex; background:white; border-top:1px solid #dce3ed; padding:6px 2px calc(6px + env(safe-area-inset-bottom)); }
   .workspace-dock a { display:grid; justify-items:center; gap:4px; padding:6px 0; flex:1; min-width:0; color:#485e76; font-size:11px; text-decoration:none; }
   .workspace-dock a.active { color:#be1240; font-weight:700; }
   .dashboard-main .dashboard-content:has(+ .workspace-dock), .dashboard-layout:has(.workspace-dock) .dashboard-content {padding-bottom:calc(90px + env(safe-area-inset-bottom));}
   .dashboard-layout:has(.workspace-dock) {scroll-padding-bottom:95px;}
   .workspace-dock span { text-align:center; overflow-wrap:anywhere; }
+}
+
+.dashboard-content .workspace-skeleton {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 116px;
+  padding: var(--card-inset);
+  border-radius: var(--card-radius);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  font-size: 13px;
+}
+.workspace-skeleton::before, .workspace-skeleton::after {
+  content: "";
+  height: 10px;
+  border-radius: 8px;
+  background: linear-gradient(100deg, #e9eef4 25%, #f7f9fc 45%, #e9eef4 65%) 100% 0 / 240% 100%;
+  animation: workspace-sheen 1.65s ease-in-out infinite;
+}
+.workspace-skeleton::after { width: 62%; }
+@keyframes workspace-sheen { to { background-position: -80% 0; } }
+@media (max-width: 760px) {
+  .dashboard-layout .workspace-dock {
+    box-shadow: 0 -6px 20px -12px rgb(20 32 52 / 18%);
+    background: rgb(255 255 255 / 96%);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
+  .workspace-dock a { min-height: 48px; align-content: center; line-height: 1.35; }
+  .workspace-dock span { max-width: 100%; }
+  .workspace-dock a svg { transition: transform 160ms ease; }
+  .workspace-dock a.active svg { transform: translateY(-1px); }
+  .dashboard-layout:has(.workspace-dock) .dashboard-content {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom));
+  }
+  .booking-filters input { min-height: 42px; }
 }

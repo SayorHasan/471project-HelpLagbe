@@ -7866,3 +7866,126 @@
 @media (max-width: 375px) {
   .notification-read-all { order: 1; width: 100%; }
 }
+
+/* Shared spacing for dashboard grids and content surfaces. */
+.dashboard-content :is(.customer-dashboard, .provider-dashboard, .market-admin) {
+  gap: var(--section-space);
+}
+.dashboard-content .provider-dashboard > :is(.provider-welcome, .visit-panel, .verification-card, .provider-stats) {
+  margin-block: 0;
+}
+.dashboard-layout .dashboard-content :is(.customer-stat-card, .provider-stat-card, .customer-action-card,
+  .customer-request-card, .provider-action-card, .booking-card, .provider-booking-card, .quotation-card,
+  .provider-quotation-card, .find-request-card, .sh-card, .bd-section, .job-tools, .visit-panel,
+  .ma-card, .ma-metrics > *, .ops > details) {
+  border-radius: var(--card-radius);
+  box-shadow: var(--shadow-ambient);
+  min-width: 0;
+}
+.dashboard-layout .dashboard-content :is(.customer-stat-card, .provider-stat-card, .customer-request-card,
+  .provider-action-card, .provider-request-preview, .provider-booking-card, .quotation-card, .provider-quotation-card,
+  .find-request-card, .sh-card, .ma-card, .ma-metrics > *, .ops > details) {
+  padding: var(--card-inset);
+}
+.dashboard-content :is(.customer-action-card, .customer-service-card, .customer-request-card, .provider-action-card,
+  .find-request-card, .quotation-card, .provider-quotation-card, .booking-card, .provider-booking-card, .ma-metrics a) {
+  transition: border-color 160ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .dashboard-layout .dashboard-content :is(.customer-action-card, .customer-service-card, .customer-request-card,
+    .provider-action-card, .find-request-card, .quotation-card, .provider-quotation-card, .booking-card,
+    .provider-booking-card, .ma-metrics a):hover { box-shadow: var(--shadow-raised); }
+  .dashboard-content :is(a.customer-service-card, a.provider-action-card, .ma-metrics a):hover { transform: translateY(-2px); }
+}
+.dashboard-content :is(.booking-card, .provider-booking-card, .find-request-card, .quotation-card,
+  .provider-quotation-card, .customer-request-card) h3 {
+  font-size: clamp(16px, 1.35vw, 19px);
+  line-height: 1.4;
+  letter-spacing: -.018em;
+  overflow-wrap: anywhere;
+}
+.dashboard-content :is(.booking-info-item, .quotation-detail, .provider-booking-detail) :is(span, small) {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+.dashboard-content :is(.booking-info-item, .quotation-detail, .provider-booking-detail) strong {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dashboard-content :is(.booking-card-details, .provider-booking-details, .quotation-details) { row-gap: 18px; }
+.dashboard-content :is(.quotation-proposal, .provider-quotation-description, .bd-description) p {
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.dashboard-content :is(.provider-booking-status, .provider-quotation-status, .bd-status, .activity-status, .ma-pill, .badge) {
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  text-align: center;
+}
+.dashboard-content :is(.customer-empty-state, .provider-empty-state, .provider-quotations-empty,
+  .bookings-message, .provider-booking-state, .quotations-empty-state, .professional-search-empty, .sh-empty, .cp-empty) {
+  padding: clamp(24px, 4vw, 42px) var(--card-inset);
+  border-radius: var(--card-radius);
+  border: 1px dashed var(--border-hairline);
+  background: var(--bg-surface);
+  line-height: 1.6;
+  text-align: center;
+}
+.dashboard-layout .dashboard-header {
+  background: rgb(255 255 255 / 94%);
+  box-shadow: 0 5px 15px -11px rgb(20 32 52 / 18%);
+}
+.dashboard-layout .notification-popover {
+  box-shadow: var(--shadow-floating);
+  overscroll-behavior: contain;
+  max-height: min(640px, calc(100dvh - 120px));
+}
+.notification-popover .notification-popover-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-surface);
+  padding: 14px 16px;
+}
+.notification-popover .notification-item-copy { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+.notification-popover .notification-item-button { transition: background-color 160ms ease; }
+.notification-popover .notification-item-copy time { font-size: 12px; line-height: 1.5; }
+@media (max-width: 760px) {
+  .dashboard-layout .dashboard-sidebar { position: relative; z-index: 20; }
+  .dashboard-layout .dashboard-header { position: sticky; z-index: 30; gap: 10px; padding-inline: 16px; }
+  .dashboard-layout .dashboard-heading { min-width: 0; overflow-wrap: anywhere; }
+  .dashboard-layout .dashboard-header-actions { gap: 8px; flex: none; }
+  .dashboard-layout .notification-control { position: static; }
+  .dashboard-layout .notification-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 16px;
+    width: calc(100vw - 32px);
+    max-height: max(120px, calc(100dvh - 278px - env(safe-area-inset-bottom)));
+  }
+  .dashboard-layout .sidebar-link { min-height: 42px; }
+  .dashboard-layout .sidebar-navigation { scroll-padding-inline: 12px; }
+  .dashboard-layout .dashboard-content { padding-inline: clamp(14px, 4vw, 18px); }
+}
+
+.dashboard-layout :is(.booking-card, .provider-booking-card, .quotation-card, .find-request-card) {
+  scroll-margin-block: 170px 90px;
+}
+@media (max-width: 760px) {
+  .dashboard-layout :is(.booking-report-link, .booking-details-link, .sidebar-link, .provider-profile-button) {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+  }
+  .dashboard-layout :is(.booking-card, .provider-booking-card, .quotation-card, .find-request-card) {
+    scroll-margin-block: 92px 112px;
+  }
+}

@@ -259,3 +259,27 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+.provider-booking-actions :is(a.provider-booking-start, a.provider-booking-complete) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 40px;
+  padding: 10px 14px;
+  border-radius: 11px;
+  color: #fff;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+.provider-bookings-page .provider-booking-actions { flex-wrap: wrap; }
+.provider-bookings-page .provider-booking-actions > * { max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .dashboard-content .provider-bookings-page { gap: 16px; padding-bottom: 0; }
+  .provider-bookings-page :is(.booking-filters, .activity-status-tabs) { margin-block: 0; }
+  .provider-bookings-page .provider-booking-actions > :is(button, a) { flex: 1 1 110px; }
+  .provider-bookings-header-actions a { min-height: 40px; }
+}

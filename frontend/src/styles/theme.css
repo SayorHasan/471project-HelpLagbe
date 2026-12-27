@@ -8,7 +8,12 @@
   --accent-primary-hover: #a81136;
   --accent-emerald: #10b981;
   --border-hairline: #dde3e8;
-  --shadow-ambient: 0 3px 12px rgba(20, 32, 52, 0.045);
+  --shadow-ambient: 0 1px 2px rgb(20 32 52 / 3%), 0 6px 18px -10px rgb(20 32 52 / 11%);
+  --shadow-raised: 0 2px 5px rgb(20 32 52 / 4%), 0 12px 26px -12px rgb(20 32 52 / 18%);
+  --shadow-floating: 0 4px 12px rgb(20 32 52 / 6%), 0 22px 60px -14px rgb(20 32 52 / 24%);
+  --card-inset: clamp(16px, 2vw, 22px);
+  --section-space: clamp(16px, 2vw, 22px);
+  --card-radius: 16px;
   --glass-bg: rgba(255, 255, 255, 0.78);
   --glass-blur: blur(16px);
   --font-heading: "Plus Jakarta Sans", sans-serif;
@@ -189,5 +194,52 @@ input:focus-visible {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Keep motion on paint and elevation properties, never on layout. */
+:where(button, .btn, [role="tab"], .badge, a, input, textarea, select) {
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease,
+    box-shadow 180ms ease, transform 160ms ease, opacity 160ms ease;
+}
+body :is(button, .btn):disabled {
+  cursor: not-allowed;
+  opacity: .62;
+  box-shadow: none;
+  transform: none;
+}
+:is(.dashboard-content, .auth-page, .home-page) :is(input:not([type="radio"], [type="checkbox"], [type="file"], [type="range"]), textarea, select):focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgb(206 23 67 / 9%);
+}
+:lang(bn):is(h1, h2, h3, h4, button, label, a, small, strong, p) {
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+html:lang(bn) :is(.dashboard-content, .navbar, .auth-page) :is(button, .btn, [class$="-button"]) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+:is(.admin-reason-backdrop, .cancellation-dialog-backdrop, .professional-quick-view-backdrop,
+    .early-start-overlay, .image-viewer-backdrop, .live-bid-overlay) {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  overscroll-behavior: contain;
+}
+body :is(.admin-reason-backdrop, .cancellation-dialog-backdrop, .professional-quick-view-backdrop) { z-index: 1200; }
+body .image-viewer-backdrop { z-index: 2100; }
+@media (max-width: 760px) {
+  :is(.dashboard-layout, .home-page, .auth-page, .public-professional-page, .professional-search-page)
+    button:not(.leaflet-control *),
+  :is(.dashboard-layout, .home-page, .auth-page) :is(.btn, .language-switch, select, a[class$="-button"], .booking-details-link) {
+    min-height: 40px;
+  }
+  .dashboard-layout :is(.sidebar-collapse-toggle, .notification-trigger, .notification-close, .logout-button) {
+    min-width: 40px;
+    min-height: 40px;
   }
 }

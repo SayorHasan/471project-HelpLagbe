@@ -38,3 +38,17 @@
   color: #047857;
   font-size: 14px;
 }
+
+.job-dialog, .cancellation-dialog, .admin-reason-dialog {
+  box-shadow: var(--shadow-floating);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.job-dialog::backdrop { backdrop-filter: blur(4px); }
+.job-tools { gap: 16px; padding: var(--card-inset); }
+.job-tools h2 { line-height: 1.35; font-size: 18px; }
+.job-tools p { line-height: 1.6; color: var(--ink-secondary); }
+.job-tools button { line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
+.job-tools button.job-primary:enabled:hover { background: var(--accent-primary-hover); }
+.job-tools button:disabled { cursor: not-allowed; }

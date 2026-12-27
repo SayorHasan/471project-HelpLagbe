@@ -177,3 +177,9 @@
     flex: 1 1 130px;
   }
 }
+
+@media (max-width: 480px) {
+  /* The desktop flex basis becomes a height when the header stacks. */
+  .my-bookings-page .booking-title-group { flex: none; width: 100%; }
+  .my-bookings-page .bookings-list-section { padding: 14px; }
+}
