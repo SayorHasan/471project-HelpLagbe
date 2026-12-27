@@ -206,6 +206,13 @@ quotation: {
       type: Date,
       default: null,
     },
+    remindedFor: Date,
+    onTheWayAt: Date,
+    arrivedAt: Date,
+    workSubmittedAt: Date,
+    completionNotes: { type: String, maxlength: 1500 },
+    warrantyDays: { type: Number, default: 0, min: 0, max: 365 },
+    warrantyUntil: Date,
     verificationRequestedAt: { type: Date, select: false },
     reschedule: {
       type: new mongoose.Schema({
@@ -253,6 +260,7 @@ bookingSchema.index({
 bookingSchema.index({ createdAt: -1, _id: -1 });
 bookingSchema.index({ status: 1, createdAt: -1, _id: -1 });
  
+bookingSchema.index({ status: 1, startTime: 1 });
 bookingSchema.index({ localTransaction: 1 }, { unique: true, sparse: true });
 
 const Booking = mongoose.model("Booking", bookingSchema);

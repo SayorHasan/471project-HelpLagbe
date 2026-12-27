@@ -1,3 +1,5 @@
+import { Templates } from "./ProviderTools";
+import "../../components/customer/CustomerTools.css";
 import { T } from "../../Language";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -212,6 +214,7 @@ function FindRequests() {
 
       await createQuotation(requestId, {
         price,
+        warrantyDays: Number(formData.warrantyDays || 0),
         estimatedDurationMinutes: duration,
         proposal,
       });
@@ -434,6 +437,7 @@ function FindRequests() {
                         </span>
                       </div>
 
+                      {request.urgent && <strong className="visit-urgent"><T>Urgent repair</T></strong>}
                       <h3>{request.title}</h3>
                     </div>
 
@@ -589,6 +593,7 @@ function FindRequests() {
                         </div>
                       </div>
 
+                      <Templates form={formData} apply={setFormData} />
                       <div className="find-quotation-fields">
                         <div className="find-quotation-field">
                           <label htmlFor={`price-${request._id}`}>
@@ -649,6 +654,11 @@ function FindRequests() {
                           </small>
                         </div>
 
+                        <label className="find-quotation-field">
+                          <T>Warranty days (optional, 0–365)</T>
+                          <input type="number" min="0" max="365" name="warrantyDays"
+                            value={formData.warrantyDays ?? ""} onChange={handleInputChange} />
+                        </label>
                         <div className="find-quotation-field find-quotation-proposal">
                           <label htmlFor={`proposal-${request._id}`}>
                             <FileText size={16} />

@@ -1,3 +1,4 @@
+import { Favourite } from "../components/customer/CustomerTools";
 import { T } from "../Language";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -335,7 +336,8 @@ export default function ProfessionalProfile() {
             <p className="pp-empty-copy">
               {pro.phone || "Contact shared after booking."}
             </p>
-            {isCustomer && <ProfessionalContactActions provider={pro} activeBookings={activeBookings} />}
+            {isCustomer && <Favourite provider={pro} />}
+              {isCustomer && <ProfessionalContactActions provider={pro} activeBookings={activeBookings} />}
             <Link className="pp-primary-link" to="/professionals">
               <T>Explore more professionals</T>
             </Link>

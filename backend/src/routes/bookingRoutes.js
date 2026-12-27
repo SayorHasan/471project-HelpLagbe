@@ -1,3 +1,4 @@
+import { advanceVisit } from "../services/bookingJourney.js";
 import { bookingAction, requestVerification } from "../controllers/bookingActions.js";
 import express from "express";
 
@@ -33,6 +34,7 @@ router.post(
 );
 
 router.post("/:bookingId/verification-request", authorizeRoles("provider"), requireApprovedProvider, requestVerification);
+router.post("/:bookingId/visit", authorizeRoles("provider"), requireApprovedProvider, advanceVisit);
 router.post("/:bookingId/code", authorizeRoles("customer"), bookingAction);
 router.post("/:bookingId/reschedule", authorizeRoles("customer", "provider"), bookingAction);
 

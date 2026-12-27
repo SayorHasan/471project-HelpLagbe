@@ -524,10 +524,12 @@ function MyBookings() {
                     >
                       <T>{booking.reschedule?.status === "pending" ? "Review time change"
                         : booking.status === "completed" ? "Details & invoice"
-                        : booking.status === "in-progress" || (booking.status === "confirmed" &&
+                        : booking.status === "in-progress" ? (booking.workSubmittedAt ? "Review completed work" : "Track job & chat")
+                        : (booking.status === "confirmed" && booking.arrivedAt &&
                           (booking.earlyStartRequest?.status === "approved" || new Date(booking.startTime) <= new Date()))
                           ? "Job code & chat"
-                          : booking.status === "confirmed" ? "Track job & chat" : "View details"}</T>
+                          : booking.status !== "confirmed" ? "View details"
+                          : booking.arrivedAt ? "Provider has arrived" : booking.onTheWayAt ? "Provider on the way" : "Track job & chat"}</T>
                     </Link>
                   </div>
                 </article>

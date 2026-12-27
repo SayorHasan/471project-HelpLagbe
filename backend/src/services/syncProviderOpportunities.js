@@ -29,7 +29,7 @@ export async function syncProviderOpportunities(providerId, previousRooms) {
         filter: { recipient: provider._id, requestId: request._id, type: "new-job-available" },
         update: {
           $setOnInsert: {
-            title: "New matching job available",
+            title: request.urgent ? "Urgent repair request" : "New matching job available",
             message: `${request.category} in ${request.customArea || request.area} on ${localTime.format(request.preferredStart)} (Dhaka time).`,
             targetPath: `/provider/requests?requestId=${request._id}`,
             createdAt: now,

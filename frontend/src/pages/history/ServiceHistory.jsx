@@ -1,3 +1,4 @@
+import { BookAgain } from "../../components/customer/CustomerTools";
 import { T } from "../../Language";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -286,7 +287,8 @@ function ServiceHistory() {
                   </div>
                 )}
 
-                <ReportProblemLink bookingId={booking._id} />
+                {!isProvider && booking.status === "completed" && <BookAgain booking={booking} />}
+              <ReportProblemLink bookingId={booking._id} />
                 <Link
                   className="sh-link"
                   to={`/${user.role}/bookings/${booking._id}`}

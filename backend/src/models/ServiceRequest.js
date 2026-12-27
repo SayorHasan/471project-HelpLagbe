@@ -75,6 +75,8 @@ const serviceRequestSchema = new mongoose.Schema(
       max: 1440,
     },
 
+    urgent: { type: Boolean, default: false },
+
     budget: {
       type: Number,
       min: 0,

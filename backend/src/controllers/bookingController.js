@@ -1,3 +1,7 @@
+import { providerMatchesRequest } from "../utils/directRequests.js";
+import { conflicts, reachable } from "../utils/jobFit.js";
+import { getProviderBusyBookings } from "../utils/providerAvailability.js";
+import { createBookingAlerts, publishAlerts, verificationBlock } from "../services/bookingJourney.js";
 
 import mongoose from "mongoose";
 
@@ -119,6 +123,9 @@ const applyBookingProgress = async ({
 
   const changedAt = new Date();
   booking.verificationRequestedAt = null;
+  if (status === "completed" && booking.warrantyDays > 0) {
+    booking.warrantyUntil = new Date(changedAt.getTime() + booking.warrantyDays * 86400000);
+  }
   booking.status = status;
   booking.progressStatus = status;
   booking.statusHistory.push({ status, changedAt, changedBy });
@@ -166,6 +173,7 @@ const applyBookingProgress = async ({
 
 // Customer accepts a quotation and creates a booking
 export const acceptQuotation = async (req, res) => {
+  let confirmationAlerts = [];
   const session = await mongoose.startSession();
 
   try {
@@ -284,7 +292,7 @@ export const acceptQuotation = async (req, res) => {
         !provider ||
         !provider.isActive ||
         provider.role !== "provider" ||
-        provider.providerVerification !== "approved"
+        !providerMatchesRequest(provider, serviceRequest)
       ) {
         const error = new Error(
           "This provider is no longer eligible for hiring."
@@ -344,6 +352,7 @@ export const acceptQuotation = async (req, res) => {
         endTime
       );
 
+      if (!reachable(availability, provider, serviceRequest)) throw Object.assign(new Error("Provider is offline or outside their travel radius."), { statusCode: 409 });
       if (!availabilityCheck.available) {
         const error = new Error(availabilityCheck.message);
         error.statusCode = 409;
@@ -351,12 +360,8 @@ export const acceptQuotation = async (req, res) => {
       }
 
       // Check existing bookings for time conflicts
-      const conflictingBooking = await Booking.findOne({
-        provider: quotation.provider,
-        status: { $in: ["confirmed", "in-progress"] },
-        startTime: { $lt: endTime },
-        endTime: { $gt: startTime },
-      }).session(session);
+      const conflictingBooking = conflicts(availability,
+        await getProviderBusyBookings([quotation.provider], session), startTime, endTime);
 
       if (conflictingBooking) {
         const error = new Error(
@@ -391,6 +396,7 @@ export const acceptQuotation = async (req, res) => {
             provider: quotation.provider,
             startTime,
             endTime,
+            warrantyDays: quotation.warrantyDays || 0,
             agreedPrice: latestOffer.price,
             jobTitle: serviceRequest.title || serviceRequest.category,
             jobCategory: serviceRequest.category,
@@ -405,6 +411,7 @@ export const acceptQuotation = async (req, res) => {
       );
 
       booking = createdBookings[0];
+      confirmationAlerts = await createBookingAlerts(booking, "Booking confirmed", session);
 
       // Mark the selected quotation as accepted
       const quotationUpdate = await Quotation.updateOne(
@@ -474,6 +481,7 @@ export const acceptQuotation = async (req, res) => {
       }
     });
 
+    publishAlerts(confirmationAlerts);
     emitToUsers(
       [booking.customer, booking.provider],
       "booking:created",
@@ -989,6 +997,8 @@ export const updateBookingStatus = async (req, res) => {
       ).session(session);
       verificationError = null;
       if (status !== "cancelled") {
+        verificationError = verificationBlock(booking);
+        if (verificationError) return;
         const record = await JobCode.findById(bookingId).session(session);
         verificationError = checkCode(record, booking._id, status, req.body.otp);
         if (verificationError) {
@@ -1110,7 +1120,7 @@ export const uploadBookingEvidence = async (req, res) => {
       });
     }
 
-    const booking = await Booking.findById(bookingId);
+    let booking = await Booking.findById(bookingId);
     if (!booking) {
       return res.status(404).json({
         success: false,
@@ -1128,10 +1138,10 @@ export const uploadBookingEvidence = async (req, res) => {
       });
     }
 
-    if (["completed", "cancelled"].includes(booking.status)) {
+    if (booking.workSubmittedAt || ["completed", "cancelled"].includes(booking.status)) {
       return res.status(400).json({
         success: false,
-        message: "Evidence cannot be changed after the job is closed.",
+        message: "Evidence cannot be changed after submission or closure.",
       });
     }
 
@@ -1152,14 +1162,18 @@ export const uploadBookingEvidence = async (req, res) => {
       });
     }
 
-    booking.beforeImages.push(
-      ...beforeFiles.map((file) => `/uploads/evidence/${file.filename}`)
-    );
-    booking.afterImages.push(
-      ...afterFiles.map((file) => `/uploads/evidence/${file.filename}`)
-    );
-    await booking.save();
+    const paths = files => files.map(file => "/uploads/evidence/" + file.filename);
+    booking = await Booking.findOneAndUpdate({
+      _id: booking._id, provider: req.user._id, status: booking.status, workSubmittedAt: null,
+      beforeImages: { $size: booking.beforeImages.length },
+      afterImages: { $size: booking.afterImages.length },
+    }, { $push: {
+      beforeImages: { $each: paths(beforeFiles) },
+      afterImages: { $each: paths(afterFiles) },
+    } }, { returnDocument: "after" });
+    if (!booking) return res.status(409).json({ message: "Booking changed. Please check the photos and try again." });
     keepUploadedFiles = true;
+    emitToUsers([booking.customer, booking.provider], "booking:updated", { bookingId: booking.id, status: booking.status });
 
     return res.status(200).json({
       success: true,

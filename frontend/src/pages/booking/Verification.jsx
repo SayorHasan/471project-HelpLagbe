@@ -139,7 +139,7 @@ export function CustomerCode({ booking }) {
       <span>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")} <T>remaining</T></span>
     </div>}
     {issued && !replaced && seconds <= 0 && <p><T>Code expired</T></p>}
-    <button className="job-primary" disabled={busy} onClick={issue}><T>{issued ? "Regenerate code" : "Generate code"}</T></button>
+    <button className="job-primary" disabled={busy} onClick={issue}><T>{issued ? "Regenerate code" : start ? "Generate code" : "Confirm work and generate code"}</T></button>
     {error && <p role="alert">{error}</p>}
   </section>;
 }

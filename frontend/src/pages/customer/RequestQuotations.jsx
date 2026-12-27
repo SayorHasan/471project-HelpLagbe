@@ -1,3 +1,5 @@
+import { Matches } from "../Matches";
+import { PriceRange } from "../../components/customer/CustomerTools";
 import { T } from "../../Language";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -299,6 +301,7 @@ function RequestQuotations() {
 
       {/* Request summary */}
 
+      {!loading && serviceRequest?.status === "active" && <Matches key={requestId} id={requestId} />}
       {!loading && serviceRequest && (
         <section className="quotation-request-summary">
           <div className="quotation-request-summary-heading">
@@ -306,7 +309,8 @@ function RequestQuotations() {
             <span>REQUEST DETAILS</span>
           </div>
 
-          <h2>{serviceRequest.title}</h2>
+          <PriceRange category={serviceRequest.category} area={serviceRequest.area} />
+              <h2>{serviceRequest.title}</h2>
 
           <div className="quotation-request-meta">
             <span>{serviceRequest.category}</span>
@@ -496,6 +500,19 @@ function RequestQuotations() {
             </label>
           </div>
 
+          {sortedQuotations.length > 1 && (
+            <details className="visit-panel">
+              <summary style={{ cursor: "pointer" }}><T>Compare scope and warranties side by side</T></summary>
+              <div className="visit-comparison" tabIndex={0}>
+                {sortedQuotations.map(quote => <article key={quote._id}>
+                  <strong>{quote.provider?.name}</strong>
+                  <b>{formatPrice(quote.price)} · {quote.estimatedDurationMinutes} min</b>
+                  <small>{quote.warrantyDays || 0} <T>warranty days</T></small>
+                  <p>{quote.proposal}</p>
+                </article>)}
+              </div>
+            </details>
+          )}
           {sortedQuotations.length > 0 && (
             <div className="quotation-comparison-table">
               <div className="quotation-comparison-row quotation-comparison-head">
@@ -534,7 +551,7 @@ function RequestQuotations() {
                         </span>
                       )}
                     </strong>
-                    <span>{formatPrice(quotation.price)}</span>
+                    <span>{formatPrice(quotation.price)}<br /><small>{quotation.warrantyDays || 0} <T>warranty days</T></small></span>
                     <span>
                       {formatDuration(
                         quotation.estimatedDurationMinutes
@@ -750,6 +767,7 @@ function RequestQuotations() {
                       <span>PROVIDER'S PROPOSAL</span>
                     </div>
 
+                    <small>{quotation.warrantyDays || 0} <T>warranty days</T></small>
                     <p>{quotation.proposal}</p>
                   </div>
 

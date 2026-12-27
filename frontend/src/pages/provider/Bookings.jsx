@@ -661,6 +661,7 @@ function ProviderBookings() {
                             <T>Cancel</T>
                           </button>
  
+                          {!booking.arrivedAt ? <Link className="provider-booking-start" to={"/provider/bookings/" + booking._id}><T>Update travel</T></Link> : (
                           <button
                             className="provider-booking-start"
                             onClick={() => handleStart(booking)}
@@ -694,6 +695,7 @@ function ProviderBookings() {
                                   ? "Request Early Start"
                                   : "Start at Scheduled Time"}
                           </button>
+                          )}
                         </>
                       )}
  
@@ -709,6 +711,7 @@ function ProviderBookings() {
                           >
                             <T>Cancel</T>
                           </button>
+                          {!booking.workSubmittedAt ? <Link className="provider-booking-complete" to={"/provider/bookings/" + booking._id}><T>Submit work</T></Link> : (
                           <button
                             type="button"
                             className="provider-booking-complete"
@@ -724,6 +727,7 @@ function ProviderBookings() {
                             )}
                             <T>Complete Service</T>
                           </button>
+                          )}
                         </>
                       )}
  

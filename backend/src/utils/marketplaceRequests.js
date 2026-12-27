@@ -1,3 +1,4 @@
+import User from "../models/User.js";
 import ServiceRequest from "../models/ServiceRequest.js";
 import Quotation from "../models/Quotation.js";
 import Availability from "../models/Availability.js";
@@ -28,7 +29,7 @@ export const findMarketplaceRequestsForProvider = async (
     category: { $in: categories },
     area: buildAreaMatchCondition(areas),
     ...providerRequestVisibility(provider._id),
-  }).sort({ preferredStart: 1, createdAt: -1 });
+  }).sort({ urgent: -1, preferredStart: 1, createdAt: -1 });
   if (populateCustomer) query = query.populate("customer", "name");
   const serviceRequests = await query;
 
@@ -37,6 +38,8 @@ export const findMarketplaceRequestsForProvider = async (
     getProviderBusyBookings([provider._id]),
   ]);
 
+  const origin = availability?.radiusKm && !provider.serviceLocation
+    ? await User.findById(provider._id).select("serviceLocation").lean() : provider;
   const myQuotations = await Quotation.find({
     provider: provider._id,
     request: { $in: serviceRequests.map((request) => request._id) },
@@ -51,12 +54,11 @@ export const findMarketplaceRequestsForProvider = async (
       // Direct and quoted requests remain visible in the feed. New alerts
       // always require an unquoted request and a free working window.
       if (forNotification) {
-        return !alreadyQuoted && isProviderFreeForRequest(availability, busyBookings, request);
+        return !alreadyQuoted && isProviderFreeForRequest(availability, busyBookings, request, origin);
       }
       return (
         alreadyQuoted ||
-        request.targetProvider ||
-        isProviderFreeForRequest(availability, busyBookings, request)
+        isProviderFreeForRequest(availability, busyBookings, request, origin)
       );
     })
     .map((request) => {

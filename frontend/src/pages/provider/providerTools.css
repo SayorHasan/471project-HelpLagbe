@@ -1,0 +1,8 @@
+.tool-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr)); gap:12px; }
+.tool-grid > * { display:grid; gap:6px; padding:12px; background:#f6f8fb; border-radius:12px; }
+.tool-grid b { font-size:20px; }
+.visit-panel input:not([type=checkbox]) { min-width:0; max-width:100%; padding:10px; border:1px solid #ccd8e2; border-radius:9px; background:white; color:#172942; }
+.work-calendar { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; text-align:center; font-size:13px; }
+.work-calendar div { min-height:44px; border:1px solid #dde5eb; border-radius:8px; padding:6px 1px; }
+.work-calendar .closed-day { color:#586880; background:#edf1f6; }
+.work-calendar div b { display:block; color:#c20c43; background:#fff0f4; border-radius:8px; }

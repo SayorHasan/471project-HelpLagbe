@@ -1,3 +1,5 @@
+import User from "../models/User.js";
+import { conflicts, reachable } from "./jobFit.js";
 import Availability from "../models/Availability.js";
 import Booking from "../models/Booking.js";
 import checkProviderAvailability from "./checkProviderAvailability.js";
@@ -9,34 +11,34 @@ const getRequestTimes = (serviceRequest) => {
   return { start, end };
 };
 
-export const isProviderFreeForRequest = (availability, providerBookings, serviceRequest) => {
+export const isProviderFreeForRequest = (availability, providerBookings, serviceRequest, provider) => {
   const { start, end } = getRequestTimes(serviceRequest);
 
   if (!checkProviderAvailability(availability, start, end).available) {
     return false;
   }
 
-  const hasBookingClash = providerBookings.some(
-    (booking) => new Date(booking.startTime) < end && new Date(booking.endTime) > start
-  );
-  return !hasBookingClash;
+  return reachable(availability, provider, serviceRequest) && !conflicts(availability, providerBookings, start, end);
 };
 
-export const getProviderBusyBookings = (providerIds) =>
-  Booking.find({
+export const getProviderBusyBookings = (providerIds, session = null, exclude = null) => {
+  const query = Booking.find({
     provider: { $in: providerIds },
-    status: { $in: ["confirmed", "in-progress"] },
-    endTime: { $gt: new Date() },
-  })
-    .select("provider startTime endTime")
-    .lean();
+    ...(exclude && { _id: { $ne: exclude } }),
+    status: { $in: ["confirmed", "in-progress", "completed"] },
+    endTime: { $gt: new Date(Date.now() - 86400000) },
+  });
+  if (session) query.session(session);
+  return query.select("provider startTime endTime status").lean();
+};
 
 export const filterAvailableProviders = async (providerIds, serviceRequest) => {
   if (providerIds.length === 0) return [];
 
-  const [availabilities, bookings] = await Promise.all([
+  const [availabilities, bookings, providers] = await Promise.all([
     Availability.find({ provider: { $in: providerIds } }).lean(),
     getProviderBusyBookings(providerIds),
+    User.find({ _id: { $in: providerIds } }).select("serviceLocation").lean(),
   ]);
 
   return providerIds.filter((providerId) => {
@@ -47,6 +49,6 @@ export const filterAvailableProviders = async (providerIds, serviceRequest) => {
     const providerBookings = bookings.filter(
       (booking) => booking.provider.toString() === id
     );
-    return isProviderFreeForRequest(availability, providerBookings, serviceRequest);
+    return isProviderFreeForRequest(availability, providerBookings, serviceRequest, providers.find(p => String(p._id) === id));
   });
 };

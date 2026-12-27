@@ -1,4 +1,6 @@
 
+import { conflicts, reachable } from "../utils/jobFit.js";
+import { getProviderBusyBookings } from "../utils/providerAvailability.js";
 import mongoose from "mongoose";
 import ServiceRequest from "../models/ServiceRequest.js";
 import Quotation from "../models/Quotation.js";
@@ -34,6 +36,9 @@ import { getClientOrigin } from "../utils/clientOrigin.js";
 export const createQuotation = async (req, res) => {
   try {
     const { requestId } = req.params;
+    const warrantyDays = req.body.warrantyDays ?? 0;
+    if (!Number.isInteger(warrantyDays) || warrantyDays < 0 || warrantyDays > 365)
+      return res.status(400).json({ message: "Warranty must be between 0 and 365 whole days." });
     const { price, estimatedDurationMinutes, proposal } = req.body;
 
     // Validate quotation details
@@ -62,7 +67,7 @@ export const createQuotation = async (req, res) => {
       });
     }
 
-    if (serviceRequest.targetProvider && !providerMatchesRequest(req.user, serviceRequest)) {
+    if (!providerMatchesRequest(req.user, serviceRequest)) {
       return res.status(403).json({ success: false, message: "This direct request does not match your current services." });
     }
 
@@ -105,10 +110,19 @@ export const createQuotation = async (req, res) => {
           throw error;
         }
 
-        if (currentRequest.targetProvider && !providerMatchesRequest(req.user, currentRequest)) {
+        if (!providerMatchesRequest(req.user, currentRequest)) {
           const error = new Error("This direct request does not match your current services.");
           error.statusCode = 403;
           throw error;
+        }
+        const schedule = await Availability.findOne({ provider: req.user._id }).session(session);
+        const start = new Date(currentRequest.preferredStart);
+        const end = new Date(+start + estimatedDurationMinutes * 60000);
+        const origin = schedule?.radiusKm ? await User.findById(req.user._id).select("serviceLocation").session(session) : null;
+        if (!reachable(schedule, origin, currentRequest) ||
+            !checkProviderAvailability(schedule, start, end).available ||
+            conflicts(schedule, await getProviderBusyBookings([req.user._id], session), start, end)) {
+          throw Object.assign(new Error("Check your schedule, online status and travel settings."), { statusCode: 409 });
         }
         const requestLock = await writeActiveRequestWithQuotationLock({
           model: ServiceRequest,
@@ -147,6 +161,7 @@ export const createQuotation = async (req, res) => {
               provider: req.user._id,
               price,
               estimatedDurationMinutes,
+              warrantyDays,
               proposal: proposal.trim(),
               offers: [
                 {
@@ -645,7 +660,7 @@ export const getRequestQuotations = async (req, res) => {
     })
       .populate(
         "provider",
-        "name experienceYears skills serviceAreas portfolioImages isActive role providerVerification"
+        "name experienceYears skills serviceAreas serviceCategories serviceLocation portfolioImages isActive role providerVerification"
       )
       .populate("offers.proposedBy", "name role")
       .sort({ price: 1, createdAt: 1 });
@@ -659,17 +674,6 @@ export const getRequestQuotations = async (req, res) => {
           .map((providerId) => [providerId.toString(), providerId])
       ).values(),
     ];
-    const latestEndTime = new Date(
-      startTime.getTime() +
-        Math.max(
-          0,
-          ...quotations.map(
-            (quotation) => quotation.estimatedDurationMinutes
-          )
-        ) *
-          60 *
-          1000
-    );
     const [availabilityRecords, ratingResults, conflictingBookings] =
       providerIds.length && Number.isFinite(startTime.getTime())
         ? await Promise.all([
@@ -685,14 +689,7 @@ export const getRequestQuotations = async (req, res) => {
               },
             ]),
             startTime > new Date()
-              ? Booking.find({
-                  provider: { $in: providerIds },
-                  status: { $in: ["confirmed", "in-progress"] },
-                  startTime: { $lt: latestEndTime },
-                  endTime: { $gt: startTime },
-                })
-                  .select("provider startTime endTime")
-                  .lean()
+              ? getProviderBusyBookings(providerIds)
               : [],
           ])
         : [[], [], []];
@@ -718,8 +715,7 @@ export const getRequestQuotations = async (req, res) => {
       let availabilityCheck;
 
       if (!provider || provider.isActive !== true ||
-          provider.role !== "provider" ||
-          provider.providerVerification !== "approved") {
+          !providerMatchesRequest(provider, serviceRequest)) {
         availabilityCheck = {
           available: false,
           message: "This professional is no longer eligible for hiring.",
@@ -742,16 +738,13 @@ export const getRequestQuotations = async (req, res) => {
             message: "The requested service time has already passed.",
           };
         } else if (
-          scheduleCheck.available &&
-          (bookingsByProvider.get(providerId) || []).some(
-            (booking) =>
-              booking.startTime < endTime && booking.endTime > startTime
-          )
+          scheduleCheck.available && (!reachable(availabilityByProvider.get(providerId), provider, serviceRequest) ||
+            conflicts(availabilityByProvider.get(providerId), bookingsByProvider.get(providerId) || [], startTime, endTime))
         ) {
           availabilityCheck = {
             ...scheduleCheck,
             available: false,
-            message: "Provider already has a booking during this time.",
+            message: "Provider is offline or unavailable for this time.",
           };
         } else {
           availabilityCheck = scheduleCheck;

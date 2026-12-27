@@ -1,3 +1,4 @@
+import { ProviderTools, Calendar } from "./ProviderTools";
 import { T } from "../../Language";
 
 import { useCallback, useEffect, useState } from "react";
@@ -311,6 +312,8 @@ function Schedule() {
       {error && <div className="schedule-alert error">{error}</div>}
       {success && <div className="schedule-alert success">{success}</div>}
 
+      <ProviderTools edit />
+      <Calendar days={workingDays} holidays={holidays} periods={unavailablePeriods} />
       <section className="schedule-section">
         <div className="schedule-section-heading">
           <div className="schedule-icon">

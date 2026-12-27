@@ -73,6 +73,12 @@ const availabilitySchema = new mongoose.Schema(
       default: "Asia/Dhaka",
     },
 
+    online: { type: Boolean, default: true },
+    radiusKm: { type: Number, default: 0, min: 0, max: 200 },
+    bufferMinutes: { type: Number, default: 0, min: 0, max: 240 },
+    dailyLimit: { type: Number, default: 0, min: 0, max: 50 },
+    quoteTemplates: { type: [{ label: String, price: Number, estimatedDurationMinutes: Number,
+      proposal: String, warrantyDays: Number }], select: false, default: [] },
     workingDays: {
       type: [workingDaySchema],
       default: [

@@ -1,3 +1,5 @@
+import { ProviderTools } from "./ProviderTools";
+import "../../components/customer/CustomerTools.css";
 import { T } from "../../Language";
 
 import { useEffect, useState } from "react";
@@ -196,6 +198,7 @@ function ProviderDashboard() {
         </Link>
       </section>
 
+      <ProviderTools />
       <section
         className={`verification-card ${isApproved ? "approved" : "pending"}`}
       >
@@ -374,7 +377,7 @@ function ProviderDashboard() {
                   <span className="provider-request-category">
                     {request.category}
                   </span>
-                  <h3>{request.title || request.category}</h3>
+                  <h3>{request.urgent && <span className="visit-urgent"><T>Urgent repair</T> </span>}{request.title || request.category}</h3>
                   <p>{request.description}</p>
                   <span className="provider-request-area">
                     <MapPin size={14} />

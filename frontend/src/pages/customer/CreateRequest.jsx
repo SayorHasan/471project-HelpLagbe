@@ -1,3 +1,4 @@
+import { SavedPlaces, PriceRange } from "../../components/customer/CustomerTools";
 import { T } from "../../Language";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, Link, useParams, useSearchParams } from "react-router-dom";
@@ -78,6 +79,7 @@ function CreateRequest() {
   const [referenceFiles, setReferenceFiles] = useState([]);
   const [draggingImages, setDraggingImages] = useState(false);
   const imageInputRef = useRef(null);
+  const [pinVersion, setPinVersion] = useState(0);
   const manualArea = useRef(false);
   const errorRef = useRef(null);
 
@@ -289,6 +291,7 @@ function CreateRequest() {
       if (isEditing) {
         await updateServiceRequest(requestId, requestData);
       } else {
+        requestData.urgent = Boolean(formData.urgent);
         if (targetId) requestData.targetProvider = targetId;
         await createServiceRequest(requestData);
       }
@@ -474,7 +477,18 @@ function CreateRequest() {
                 hours on the same calendar day. Each quotation shows that
                 provider&apos;s working window for your selected day.
               </p>
-              <LocationPicker
+              {!isEditing && <label className="visit-actions visit-urgent">
+                <input type="checkbox" checked={!!formData.urgent} style={{ width: "auto" }}
+                  onChange={e => setFormData({ ...formData, urgent: e.target.checked })} />
+                <T>Urgent repair</T>
+              </label>}
+              <SavedPlaces form={formData} areas={areaOptions} apply={pin => {
+                manualArea.current = true;
+                setPinVersion(version => version + 1);
+                setFormData(previous => ({ ...previous, ...pin, customArea: pin.customArea || null }));
+              }} />
+              <PriceRange category={formData.category} area={formData.area} />
+              <LocationPicker key={pinVersion}
                 address={formData.address}
                 coordinates={formData.coordinates}
                 onAddressChange={(address) =>

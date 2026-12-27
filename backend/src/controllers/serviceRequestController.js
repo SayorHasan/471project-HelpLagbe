@@ -310,6 +310,9 @@ export const createServiceRequest = async (req, res) => {
     }
 
     const data = pickRequestFields(body);
+    if (body.urgent !== undefined && typeof body.urgent !== "boolean")
+      return res.status(400).json({ message: "Urgency must be true or false." });
+    data.urgent = body.urgent === true;
     if (
       data.referenceImages !== undefined &&
       !Array.isArray(data.referenceImages)
@@ -405,9 +408,7 @@ export const createServiceRequest = async (req, res) => {
               .session(session)
               .lean()
             : [];
-        const availableProviderIds = targetProvider
-          ? matchingProviders.map((provider) => provider._id)
-          : await filterAvailableProviders(
+        const availableProviderIds = await filterAvailableProviders(
             matchingProviders.map((provider) => provider._id),
             serviceRequest
           );
@@ -418,8 +419,8 @@ export const createServiceRequest = async (req, res) => {
             targetPath: `/provider/requests?requestId=${serviceRequest._id}`,
           })),
           type: "new-job-available",
-          title: "New job request",
-          message: `New ${serviceRequest.category} job available in ${area}.`,
+          title: serviceRequest.urgent ? "Urgent repair request" : "New job request",
+          message: (serviceRequest.urgent ? "Urgent: " : "") + serviceRequest.category + " job available in " + area + ".",
           requestId: serviceRequest._id,
           session,
           emit: false,
@@ -1008,7 +1009,7 @@ export const getOpenServiceRequests = async (req, res) => {
       ...providerRequestVisibility(req.user._id),
     })
       .populate("customer", "name")
-      .sort({ preferredStart: 1, createdAt: -1 });
+      .sort({ urgent: -1, preferredStart: 1, createdAt: -1 });
 
     return res.status(200).json({
       success: true,

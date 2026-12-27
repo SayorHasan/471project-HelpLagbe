@@ -21,6 +21,8 @@ const quotationSchema = new mongoose.Schema(
       min: 1,
     },
 
+    warrantyDays: { type: Number, default: 0, min: 0, max: 365 },
+
     estimatedDurationMinutes: {
       type: Number,
       required: true,

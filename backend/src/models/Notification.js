@@ -15,6 +15,7 @@ const notificationSchema = new mongoose.Schema(
         "request-cancelled",
         "booking-verification",
         "booking-reschedule",
+        "booking-progress",
         "booking-finance",
         "booking-cancelled",
         "quotation-received",

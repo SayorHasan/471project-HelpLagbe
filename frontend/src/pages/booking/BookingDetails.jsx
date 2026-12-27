@@ -1,3 +1,4 @@
+import Visit from "./Visit";
 import FinanceActions from "./FinanceActions";
 import { T } from "../../Language";
 import { CustomerCode, VerifyDialog } from "./Verification";
@@ -385,7 +386,10 @@ function BookingDetails() {
         <main className="bd-main-column">
           {target?.bookingId === bookingId && <VerifyDialog target={target} close={() => setTarget(null)}
             submit={otp => handleProgressUpdate(target.status, null, otp)} />}
-          {isCustomer && isActiveBooking && (!beforeScheduledStart || booking.status === "in-progress") &&
+          {(isCustomer || isAssignedProvider) && <Visit key={booking._id} booking={booking} customer={isCustomer}
+            refresh={fetchBooking} early={beforeScheduledStart} now={now} />}
+          {isCustomer && ((booking.status === "confirmed" && booking.arrivedAt && !beforeScheduledStart) ||
+            (booking.status === "in-progress" && booking.workSubmittedAt)) &&
             <CustomerCode key={[booking._id, booking.status, booking.startTime].join()} booking={booking} />}
           {(isAssignedProvider || isCustomer) && <BookingTools booking={booking} userId={currentUserId} refresh={fetchBooking} />}
           {isCustomer && booking.paymentStatus === "paid" &&
@@ -451,7 +455,7 @@ function BookingDetails() {
 
           <section className="bd-section">
             <h2><T>Work evidence</T></h2>
-            <div className="bd-evidence-columns">
+            <div id="review-photos" className="bd-evidence-columns">
               {[
                 ["Before", booking.beforeImages || []],
                 ["After", booking.afterImages || []],
@@ -491,7 +495,7 @@ function BookingDetails() {
                   {progressError}
                 </p>
               )}
-              {isAssignedProvider && booking.status === "confirmed" && (
+              {isAssignedProvider && booking.arrivedAt && booking.status === "confirmed" && (
                 <button
                   type="button"
                   className="bd-job-action-button"
@@ -519,7 +523,7 @@ function BookingDetails() {
                     : "Start Work"}</T>
                 </button>
               )}
-              {isAssignedProvider && booking.status === "in-progress" && (
+              {isAssignedProvider && booking.workSubmittedAt && booking.status === "in-progress" && (
                 <button
                   type="button"
                   className="bd-job-action-button"
@@ -534,8 +538,9 @@ function BookingDetails() {
                   <T>Mark Completed</T>
                 </button>
               )}
-              {isAssignedProvider && (
+              {isAssignedProvider && !booking.workSubmittedAt && (
                 <div className="bd-upload-controls">
+                  <span id="work-evidence" />
                   {["beforeImages", "afterImages"].map((category) => (
                     <div className="bd-upload-control" key={category}>
                       <label htmlFor={`upload-${category}`}>

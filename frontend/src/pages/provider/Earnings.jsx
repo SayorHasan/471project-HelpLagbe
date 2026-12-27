@@ -8,13 +8,14 @@ import "../booking/actions.css";
 import "./earnings.css";
 
 const money = amount => "৳" + amount.toLocaleString("en-BD", { maximumFractionDigits: 2 });
-const dateOf = b => b.paymentPaidAt || b.cashConfirmedAt || b.startTime;
-const amountOf = b => b.paymentStatus === "paid" ? b.paymentAmount ?? b.agreedPrice : b.agreedPrice;
-const month = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "Asia/Dhaka" });
-
+import { amountOf, dateOf, earningsSummary } from "./earningsSummary";
 export default function Earnings() {
   const socket = useRealtimeSocket();
-  const [today] = useState(() => new Date(Date.now() + 6 * 3600000));
+  const [today, setToday] = useState(() => new Date(Date.now() + 6 * 3600000));
+  useEffect(() => {
+    const timer = setInterval(() => setToday(new Date(Date.now() + 6 * 3600000)), 60000);
+    return () => clearInterval(timer);
+  }, []);
   const [revision, setRevision] = useState(0);
   const [jobs, setJobs] = useState(null);
   const [error, setError] = useState(false);
@@ -41,24 +42,20 @@ export default function Earnings() {
   }, [socket, revision]);
   if (error) return <p role="alert">Could not load earnings.</p>;
   if (!jobs) return <p>Loading earnings…</p>;
-  let paid = 0, due = 0, refunded = 0, payouts = 0, fees = 0;
-  const months = {};
-  for (let i = 0; i < 6; i++) {
-    months[month.format(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - i, 1))] = 0;
-  }
-  for (const job of jobs) {
-    const amount = Math.round(amountOf(job) * 100);
-    if (job.paymentStatus !== "paid") { due += amount; continue; }
-    if (job.refund?.status === "refunded") refunded += amount;
-    if (job.payout?.status === "paid") {
-      payouts += Math.round(job.payout.amount * 100);
-      fees += Math.round(job.payout.commission * 100);
-    }
-    paid += amount;
-    const key = month.format(new Date(dateOf(job)));
-    if (Object.hasOwn(months, key)) months[key] += amount;
-  }
+  const { daily, monthly, available, paid, due, refunded, payouts, fees, months } = earningsSummary(jobs, today);
   return <div className="earnings">
+    <section className="income-summary">
+      <h2><T>Earnings overview</T></h2>
+      <div className="income-tiles">
+        {[
+          ["Today’s earnings", daily], ["Monthly earnings", monthly], ["Pending payments", due],
+          ["Platform commission", fees], ["Available balance", available], ["Completed jobs", null],
+        ].map(([label, amount]) => <div key={label}>
+          <span><T>{label}</T></span><strong>{amount == null ? jobs.length : money(amount / 100)}</strong>
+        </div>)}
+      </div>
+      <small><T>Dhaka time. Today and this month exclude refunds. Other totals are all-time. Available balance is eligible online payments before commission.</T></small>
+    </section>
     <section className="job-tools">
       <h2><T>Gross earnings</T></h2>
       <p><T>Completed bookings only. Cash counts after receipt is confirmed.</T></p>

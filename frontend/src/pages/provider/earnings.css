@@ -6,3 +6,11 @@
 .earnings a { padding-block: 16px; border-top: 1px solid var(--border-hairline); }
 .earnings a:hover { color: var(--accent-primary); }
 .earnings strong { font-variant-numeric: tabular-nums; }
+
+.income-summary { grid-column: 1 / -1; color:#172942; }
+.income-tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-block:16px; }
+.income-tiles div { display:grid; gap:10px; border:1px solid #dce4ed; background:white; padding:18px; border-radius:16px; }
+.income-tiles div:nth-child(5) { background:#e6f8f3; color:#075749; }
+.income-tiles span, .income-summary small { font-size:13px; line-height:1.5; color:#46586e; }
+.income-tiles strong { font-size:clamp(18px,2vw,26px); overflow-wrap:anywhere; }
+@media(max-width:680px){ .income-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); } .income-tiles div { padding:12px; } }

@@ -1,0 +1,156 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import api from "../../services/api";
+import { useAuth } from "../../context/useAuth";
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
+import { getProviderBookings } from "../../services/bookingService";
+import { T } from "../../Language";
+import "../../components/customer/CustomerTools.css";
+import "./providerTools.css";
+
+export function ProviderTools({ edit = false }) {
+  const { refreshWorkspaceState } = useAuth();
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  useEffect(() => {
+    api.get("/availability/tools").then(r => setData(r.data)).catch(() => setMessage("Could not load job preferences."));
+  }, []);
+  if (!data) return <p role="status">{message}</p>;
+  const { checklist, stats, settings } = data;
+  const missing = Object.keys(checklist).filter(k => !checklist[k]);
+  async function save(next) {
+    setBusy(true);
+    try {
+      const response = await api.put("/availability/tools", next);
+      setData({ ...data, settings: response.data.settings });
+      setMessage("Saved");
+      refreshWorkspaceState();
+    } catch (e) { setMessage(e.response?.data?.message || "Could not save job preferences."); }
+    finally { setBusy(false); }
+  }
+  return <section className="visit-panel">
+    <div className="visit-actions">
+      <strong><T>Job preferences</T></strong>
+      <button type="button" role="switch" aria-label="Accept new work" aria-checked={settings.online}
+        className={settings.online ? "visit-primary" : ""} disabled={busy}
+        onClick={() => save({ ...settings, online: !settings.online })}>
+        <T>{settings.online ? "Online" : "Offline"}</T>
+      </button>
+      {!edit && <Link to="/provider/schedule"><T>Travel and daily limits</T></Link>}
+    </div>
+    {!settings.online && <small><T>New matches are paused. Existing bookings remain active.</T></small>}
+    {edit ? <>
+      <div className="tool-grid">
+        {[["radiusKm","Travel radius (km)",200],["bufferMinutes","Travel buffer (minutes)",240],
+          ["dailyLimit","Daily job limit",50]].map(([key,label,max]) =>
+          <label key={key}><T>{label}</T>
+            <input type="number" min="0" max={max} disabled={busy} value={settings[key]} onChange={e =>
+              setData({ ...data, settings: { ...settings, [key]: e.target.value === "" ? "" : Number(e.target.value) } })} />
+          </label>)}
+      </div>
+      <small><T>Zero disables a limit. Distance is measured from your public service pin. Daily limits use Dhaka time.</T></small>
+      <div className="visit-actions"><button type="button" disabled={busy} onClick={() => save(settings)}><T>Save job preferences</T></button></div>
+    </> : <>
+      <div className="tool-grid">
+        <div><T>Completion rate</T><b>{stats.jobs ? Math.round(stats.completion * 100) + "% (" + stats.completed + "/" + stats.jobs + ")" : "—"}</b></div>
+        <div><T>Average time to quote</T><b>{stats.minutes == null ? "—" : Math.round(stats.minutes) + " min"}</b></div>
+        <div><T>Customer rating</T><b>{stats.rating ? stats.rating.toFixed(1) + " / 5" : "—"}</b></div>
+      </div>
+      <small><T>Completion includes all closed jobs. Quote time starts when the customer posts.</T></small>
+      <Link to="/provider/profile"><T>Profile completion</T> · {Math.round(100 * (1 - missing.length / Object.keys(checklist).length))}%</Link>
+      {!!missing.length && <div><T>Still to add</T> · {missing.map(k => <span key={k}><T>{k}</T> · </span>)}</div>}
+    </>}
+    <small role="status"><T>{message}</T></small>
+  </section>;
+}
+
+const dayKey = date => new Date(+new Date(date) + 21600000).toISOString().slice(0,10);
+export function Calendar({ holidays, days, periods }) {
+  const [month, setMonth] = useState(() => dayKey(new Date()).slice(0,7));
+  const [jobs, setJobs] = useState(null);
+  const socket = useRealtimeSocket();
+  useEffect(() => {
+    let revision = 0;
+    const load = async () => {
+      const id = ++revision;
+      try {
+        const { bookings } = await getProviderBookings();
+        if (revision === id) setJobs(bookings.filter(b => b.status !== "cancelled")
+          .sort((a,b) => new Date(a.startTime) - new Date(b.startTime)));
+      } catch { if (revision === id) setJobs(false); }
+    };
+    load();
+    socket?.on("booking:updated", load);
+    socket?.on("booking:created", load);
+    return () => {
+      revision++;
+      socket?.off("booking:updated", load);
+      socket?.off("booking:created", load);
+    };
+  }, [socket]);
+  const [y,m] = month.split("-").map(Number);
+  const dates = Array.from({ length: new Date(Date.UTC(y,m,0)).getUTCDate() }, (_,i) => month + "-" + String(i+1).padStart(2,"0"));
+  return <section className="visit-panel">
+    <label><T>Booking calendar</T> · Dhaka <input type="month" value={month} onChange={e => { if (e.target.value) setMonth(e.target.value); }} /></label>
+    {jobs === false && <p role="alert">Could not load bookings.</p>}
+    <div className="work-calendar">
+      {["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d => <b key={d}>{d}</b>)}
+      {dates.map((date,i) => {
+        const day = new Date(date).getUTCDay();
+        const off = holidays.includes(date) || !days.find(d => d.day === day)?.isWorking;
+        const count = jobs && jobs.filter(b => dayKey(b.startTime) === date).length;
+        const blocked = periods.some(p => p.startDate.slice(0,10) <= date && p.endDate.slice(0,10) >= date);
+        return <div key={date} style={{ gridColumnStart: i ? undefined : day+1 }} className={off ? "closed-day" : ""}>
+          {i+1}{!!count && <b>{count}</b>}{blocked && <span title="Unavailable period"> •</span>}
+        </div>;
+      })}
+    </div>
+    <small><T>Grey days are off. Dots mark unavailable periods. Numbers in red show bookings.</T></small>
+    {jobs && jobs.filter(b => dayKey(b.startTime).startsWith(month)).map(b =>
+      <Link key={b._id} to={"/provider/bookings/" + b._id}>{new Date(b.startTime).toLocaleString("en-GB",
+        { timeZone:"Asia/Dhaka", dateStyle:"medium", timeStyle:"short" })} · {b.jobTitle} · {b.status}</Link>)}
+  </section>;
+}
+
+export function Templates({ form, apply }) {
+  const [templates, setTemplates] = useState([]);
+  const [name, setName] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api.get("/availability/templates").then(r => setTemplates(r.data.templates))
+      .catch(() => setMessage("Could not load templates."));
+  }, []);
+  async function update(id) {
+    setBusy(true);
+    try {
+      if (id) {
+        await api.delete("/availability/templates/" + id);
+        setTemplates(templates.filter(t => t._id !== id));
+      } else {
+        const { data } = await api.post("/availability/templates", {
+          label: name, proposal: form.proposal, price: Number(form.price),
+          estimatedDurationMinutes: Number(form.estimatedDurationMinutes), warrantyDays: Number(form.warrantyDays || 0),
+        });
+        setTemplates(data.templates);
+        setName("");
+      }
+      setMessage(id ? "Removed" : "Saved");
+    } catch (e) { setMessage(e.response?.data?.message || "Could not update templates."); }
+    finally { setBusy(false); }
+  }
+  return <div className="visit-panel">
+    <strong><T>Quote templates</T></strong>
+    {templates.map(({ _id, label, price, proposal, estimatedDurationMinutes, warrantyDays }) =>
+      <div className="visit-actions" key={_id}>
+        <button type="button" onClick={() => apply({ price, proposal, estimatedDurationMinutes, warrantyDays })}>{label} · ৳{price}</button>
+        <button type="button" disabled={busy} onClick={() => update(_id)}><T>Remove</T></button>
+      </div>)}
+    <div className="visit-actions">
+      <input aria-label="Template name" placeholder="Template name" value={name} maxLength={60} onChange={e => setName(e.target.value)} />
+      <button type="button" disabled={busy || !name.trim()} onClick={() => update()}><T>Save current quote as template</T></button>
+    </div>
+    <small role="status"><T>{message}</T></small>
+  </div>;
+}

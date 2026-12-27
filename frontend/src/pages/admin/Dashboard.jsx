@@ -1,3 +1,4 @@
+import { Outcomes } from "../Matches";
 import { T } from "../../Language";
 
 import { useEffect, useState } from "react";
@@ -119,6 +120,7 @@ function AdminDashboard() {
 
       {error && <p className="admin-dashboard-error" role="alert">{error}</p>}
 
+      <Outcomes />
       <section className="admin-verification">
         <div className="admin-section-heading">
           <div>

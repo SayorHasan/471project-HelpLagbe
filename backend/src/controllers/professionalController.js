@@ -1,3 +1,5 @@
+import { conflicts } from "../utils/jobFit.js";
+import { getProviderBusyBookings } from "../utils/providerAvailability.js";
 import { validateSearchFilters } from "../utils/searchFilterValidation.js";
 import mongoose from "mongoose";
 import Availability from "../models/Availability.js";
@@ -44,14 +46,7 @@ const enrichProfessionals = async (
     await Promise.all([
       Availability.find({ provider: { $in: providerIds } }).lean(),
       getRatingSummaries(providerIds),
-      Booking.find({
-        provider: { $in: providerIds },
-        status: { $in: ["confirmed", "in-progress"] },
-        startTime: { $lt: availabilityWindowEnd },
-        endTime: { $gt: now },
-      })
-        .select("provider startTime endTime")
-        .lean(),
+      getProviderBusyBookings(providerIds),
     ]);
 
   const availabilityByProvider = new Map(
@@ -74,13 +69,9 @@ const enrichProfessionals = async (
         now,
         availabilityWindowEnd
       );
-      const hasBookingConflict = (
-        bookingsByProvider.get(providerId) || []
-      ).some(
-        (booking) =>
-          booking.startTime < availabilityWindowEnd &&
-          booking.endTime > now
-      );
+      const schedule = availabilityByProvider.get(providerId);
+      const hasBookingConflict = schedule?.online === false ||
+        conflicts(schedule, bookingsByProvider.get(providerId) || [], now, availabilityWindowEnd);
 
       return {
         ...provider.toObject(),
@@ -91,7 +82,7 @@ const enrichProfessionals = async (
         availability: {
           available: scheduleCheck.available && !hasBookingConflict,
           message: hasBookingConflict
-            ? "Provider already has a booking during this time."
+            ? "Provider is offline or unavailable during this time."
             : scheduleCheck.message,
         },
       };

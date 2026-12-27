@@ -1,3 +1,4 @@
+import { startBookingReminders, stopBookingReminders } from "./src/services/bookingJourney.js";
 import "dotenv/config";
 
 import { createServer } from "node:http";
@@ -33,6 +34,7 @@ const closeHttpServer = () =>
 const shutdown = async (signal) => {
   if (shuttingDown) return;
   shuttingDown = true;
+  stopBookingReminders();
   stopAdminReminders();
   log("server.shutdown.started", { signal });
 
@@ -91,6 +93,7 @@ const startServer = async () => {
       });
     });
     log("server.started", { port: httpServer.address().port });
+    startBookingReminders();
     startAdminReminders();
   } catch (error) {
     process.exitCode = 1;

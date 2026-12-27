@@ -1,3 +1,4 @@
+import "../../components/customer/CustomerTools.css";
 import { T } from "../../Language";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -429,7 +430,7 @@ function MyRequests() {
                     </div>
                     <div className="request-main-info">
                       <div className="request-title-row">
-                        <h3>{request.title || request.category}</h3>
+                        <h3>{request.urgent && <span className="visit-urgent"><T>Urgent repair</T> </span>}{request.title || request.category}</h3>
                         <span className={`request-status status-${request.status}`}>
                           {getStatusLabel(request.status)}
                         </span>

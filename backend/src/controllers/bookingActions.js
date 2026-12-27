@@ -1,3 +1,6 @@
+import { conflicts } from "../utils/jobFit.js";
+import { getProviderBusyBookings } from "../utils/providerAvailability.js";
+import { verificationBlock } from "../services/bookingJourney.js";
 import mongoose from "mongoose";
 import Booking from "../models/Booking.js";
 import Availability from "../models/Availability.js";
@@ -21,6 +24,8 @@ async function validateSlot(booking, start, end, session) {
   if (!schedule) reject("Provider has no schedule.");
   const check = checkProviderAvailability(schedule, start, end);
   if (!check.available) reject(check.message);
+  if (conflicts(schedule, await getProviderBusyBookings([booking.provider], session, booking._id), start, end))
+    reject("Provider travel buffer or daily limit prevents this change.");
   const conflict = await Booking.exists({
     _id: { $ne: booking._id },
     $or: [{ provider: booking.provider }, { customer: booking.customer }],
@@ -53,6 +58,9 @@ async function changeTime(booking, user, body, session) {
       await validateSlot(booking, proposal.startTime, proposal.endTime, session);
       booking.startTime = proposal.startTime;
       booking.endTime = proposal.endTime;
+      booking.onTheWayAt = null;
+      booking.arrivedAt = null;
+      booking.remindedFor = null;
       booking.earlyStartRequest = null;
       booking.verificationRequestedAt = null;
       await JobCode.deleteOne({ _id: booking._id }, { session });
@@ -73,6 +81,7 @@ export async function requestVerification(req, res) {
   const start = stage === "in-progress";
   const booking = await Booking.findOneAndUpdate({
     _id: bookingId, provider: req.user._id,
+    ...(start ? { arrivedAt: { $ne: null } } : { workSubmittedAt: { $ne: null } }),
     status: start ? "confirmed" : "in-progress",
     ...(start && { $or: [{ startTime: { $lte: new Date() } }, { "earlyStartRequest.status": "approved" }] }),
     $nor: [{ verificationRequestedAt: { $gt: new Date(Date.now() - 60000) } }],
@@ -110,6 +119,8 @@ export async function bookingAction(req, res) {
       if (!stage || req.body?.stage !== stage) reject("Refresh the booking to check its current stage.");
       if (stage === "in-progress" && booking.startTime > new Date() &&
           booking.earlyStartRequest?.status !== "approved") reject("Wait for the booked time or approve an early start.");
+      const blocked = verificationBlock(booking);
+      if (blocked) reject(blocked);
       const previous = await JobCode.findById(bookingId).session(session);
       if (previous && Date.now() - previous.issuedAt < 15000) reject("Wait 15 seconds before regenerating.", 429);
       const { value, record } = newCode(booking._id, stage);

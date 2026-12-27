@@ -1,3 +1,4 @@
+import { SavedPlaces } from "../../components/customer/CustomerTools";
 import PhoneVerification from "../PhoneVerification";
 import { T } from "../../Language";
 import { useEffect, useState } from "react";
@@ -257,7 +258,8 @@ function Profile() {
         </div>
       </section>
 
-      {profile && <PhoneVerification key={profile.phone} />}
+      {profile && <SavedPlaces />}
+              {profile && <PhoneVerification key={profile.phone} />}
       {error && <div className="customer-profile-message profile-error" role="alert">{error}</div>}
       {success && <div className="customer-profile-message profile-success" role="status">{success}</div>}
 

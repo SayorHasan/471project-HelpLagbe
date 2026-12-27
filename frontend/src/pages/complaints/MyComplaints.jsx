@@ -49,7 +49,8 @@ function MyComplaints() {
     else next.delete("bookingId");
     setParams(next, { replace: true, preventScrollReset: true });
   };
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(() => bookingId && params.get("warranty") === "1"
+    ? { ...emptyForm, subject: "Warranty support request" } : emptyForm);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);

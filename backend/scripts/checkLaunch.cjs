@@ -62,10 +62,10 @@ const {
         const r = await fetch('http://127.0.0.1:' + server.address().port + '/api/' + path, {
           method,
           headers: {
-            'Content-Type': 'application/json',
+            ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
             Authorization: 'Bearer ' + generateAccessToken(user)
           },
-          body: JSON.stringify(body)
+          body: body instanceof FormData ? body : JSON.stringify(body)
         });
         const data = await r.json().catch(() => ({}));
         assert.equal(r.status, expected, path + ' ' + JSON.stringify(data).slice(0, 110));
@@ -73,6 +73,30 @@ const {
       };
       assert.equal((await api(admin, "admin/providers/pending")).count, 1);
       await api(c, 'admin/providers/pending', undefined, 403, 'GET');
+      const pin = { area: "Badda", address: "Middle Badda", coordinates: { lat: 23.78, lng: 90.42 } };
+      const home = "customer-tools/addresses/home";
+      const favourite = "customer-tools/providers/" + p._id;
+      await api(p, "customer-tools", undefined, 403);
+      await api(c, home, { ...pin, coordinates: { lat: 91, lng: 0 } }, 400, "PUT");
+      await api(c, home, pin, 204, "PUT");
+      await api(c, favourite, {}, 204, "PUT");
+      await api(c, favourite, {}, 204, "PUT");
+      const prefs = await api(c, "customer-tools");
+      assert.deepEqual(prefs.addresses.home.coordinates, pin.coordinates);
+      assert.equal(prefs.providers.length, 1);
+      await api(c, favourite, undefined, 204, "DELETE");
+      await api(c, home, undefined, 204, "DELETE");
+      assert.deepEqual(await api(c, "customer-tools"), { providers: [], addresses: {} });
+      const prices = "customer-tools/prices?category=Cleaning&area=Badda";
+      const samples = [500, 700, 800].map(agreedPrice => ({
+        _id: id(), provider: p._id, customer: c._id, request: id(), quotation: id(),
+        status: "completed", jobCategory: "Cleaning", serviceArea: "Badda", agreedPrice,
+      }));
+      await Booking.collection.insertMany(samples.slice(0, 2));
+      assert.equal((await api(c, prices)).range, null);
+      await Booking.collection.insertOne(samples[2]);
+      assert.deepEqual((await api(c, prices)).range, { _id: null, low: 500, high: 800, count: 3 });
+      await Booking.deleteMany({ _id: { $in: samples.map(s => s._id) } });
       // Exercise both roles, retries, OTP lockout and the approval boundary.
       const booking = await Booking.create({
         provider: p._id,
@@ -82,7 +106,7 @@ const {
         status: "confirmed",
         startTime: new Date('2035-01-01T04:00Z'),
         endTime: new Date('2035-01-01T05:00Z'),
-        agreedPrice: 500,
+        agreedPrice: 500, warrantyDays: 7,
         statusHistory: [{
           status: "booked",
           changedAt: new Date(),
@@ -100,6 +124,40 @@ const {
           endTime: "17:00"
         }))
       });
+      const limits = { online: true, dailyLimit: 1, bufferMinutes: 30, radiusKm: 5 };
+      await api(c, "availability/tools", undefined, 403);
+      await api(p, "availability/tools", limits, 400, "PUT");
+      await User.updateOne({ _id: p._id }, { $set: {
+        serviceLocation: pin.coordinates, serviceAreas: ["Badda"], serviceCategories: ["Cleaning"],
+      } });
+      await api(p, "availability/tools", limits, 200, "PUT");
+      assert.deepEqual((await api(p, "availability/tools")).settings, limits);
+      const template = { label: "Standard", proposal: "Clean room", price: 500, estimatedDurationMinutes: 60, warrantyDays: 2 };
+      const saved = await api(p, "availability/templates", template);
+      assert.equal(saved.templates[0].price, 500);
+      await api(p, "availability/templates/" + saved.templates[0]._id, undefined, 204, "DELETE");
+      assert.equal((await api(p, "availability/templates")).templates.length, 0);
+      const requests = m.model("ServiceRequest").collection;
+      const example = { _id: id(), customer: c._id, category: "Cleaning", area: "Badda", status: "active",
+        coordinates: pin.coordinates, preferredStart: new Date("2035-01-01T07:00:00Z"), estimatedDurationMinutes: 60 };
+      await m.model("ServiceRequest").create({ ...example, title: "Cleaning", description: "Clean room", address: "Badda" });
+      const suggested = async () => (await api(c, "customer-tools/matches/" + example._id)).providers;
+      assert.equal((await suggested()).length, 0);
+      await requests.updateOne({ _id: example._id }, { $set: { preferredStart: new Date("2035-01-04T07:00:00Z") } });
+      assert.equal((await suggested())[0]._id, String(p._id));
+      await api(p, "availability/tools", { ...limits, online: false }, 200, "PUT");
+      assert.equal((await suggested()).length, 0);
+      assert.equal((await api(admin, "customer-tools/outcomes")).rows[0].shown, 1);
+      await api(c, "customer-tools/outcomes", undefined, 403);
+      await api(p, "quotations/" + example._id, template, 409);
+      await api(p, "availability/tools", limits, 200, "PUT");
+      const { quotation } = await api(p, "quotations/" + example._id, template, 201);
+      const offers = await api(c, "quotations/request/" + example._id);
+      assert.equal(offers.quotations[0].availability.available, true);
+      const hire = await api(c, "bookings/accept/" + quotation._id, { requestId: example._id }, 201);
+      assert.equal(hire.booking.warrantyDays, 2);
+      assert.equal((await api(admin, "customer-tools/outcomes")).rows[0].booked, 1);
+      await api(p, "availability/tools", { ...limits, radiusKm: 0, dailyLimit: 0, bufferMinutes: 0 }, 200, "PUT");
       async function call(user, path, body, expected = 200) {
         return api(user, 'bookings/' + booking.id + '/' + (path === 'early' ? 'early-start-decision' : path), body, expected, path === 'status' ? 'PATCH' : 'POST');
       }
@@ -119,6 +177,16 @@ const {
       const changed = await call(p, 'reschedule', accept);
       assert.equal(changed.booking.startTime, '2035-01-02T04:00:00.000Z');
       await call(p, 'reschedule', accept, 409);
+      const { sendUpcomingReminders } = await import('../src/services/bookingJourney.js');
+      const now = new Date("2035-01-02T03:30:00Z");
+      await sendUpcomingReminders(now);
+      await sendUpcomingReminders(now);
+      assert.equal(await Booking.db.model("Notification").countDocuments({
+        title: "Booking starts within an hour", targetPath: new RegExp(booking.id + "$")
+      }), 2);
+      await call(p, 'visit', {action:'arrive'}, 409);
+      await call(p, 'visit', {action:'travel'});
+      await call(p, 'visit', {action:'arrive'});
       const stage = "in-progress";
       await call(c, 'code', {
         stage
@@ -182,13 +250,32 @@ const {
       }, 400);
       await call(p, "status", { status: "completed" }, 400);
       assert.equal((await Booking.findById(booking.id)).status, "in-progress");
+      await call(c, 'code', {stage:"completed"}, 409);
+      const submission = {action:"submit", notes:"Work complete"};
+      await call(p, 'visit', submission, 409);
+      const photo = new FormData();
+      const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aZkAAAAASUVORK5CYII=", "base64");
+      photo.append("afterImages", new Blob([pixel], {type:"image/png"}), "test.png");
+      const uploaded = await call(p, "evidence", photo);
+      const file = uploaded.booking.afterImages[0];
+      assert.match(file, /^[/]uploads[/]evidence[/][a-f0-9-]+[.]png$/);
+      try {
+        await call(p, 'visit', submission);
+        await call(p, 'visit', submission, 409);
+        await call(p, "evidence", photo, 400);
+        const review = (await api(c, "bookings/" + booking.id)).booking;
+        assert.equal(review.completionNotes, submission.notes);
+        assert.deepEqual(review.afterImages, [file]);
+      } finally {
+        await require("node:fs/promises").unlink("." + file);
+      }
       const end = await call(c, 'code', {
         stage: "completed"
       });
       // A provider can have multiple in-progress jobs with the same title.
       const other = await Booking.create({
         provider: p._id, customer: c._id, request: id(), quotation: id(),
-        startTime: booking.startTime, endTime: booking.endTime, agreedPrice: 500, status: "in-progress"
+        startTime: booking.startTime, endTime: booking.endTime, agreedPrice: 500, workSubmittedAt: new Date(), status: "in-progress"
       });
       const list = (await api(p, "bookings/provider")).bookings;
       assert.equal(list.find(row => row._id === booking.id).codeExpiresAt, end.expiresAt);
@@ -201,6 +288,8 @@ const {
         status: "completed",
         otp: end.code
       });
+      const completed = await Booking.findById(booking.id);
+      assert.equal(completed.warrantyUntil - completed.statusHistory.at(-1).changedAt, 7 * 86400000);
       assert.equal((await Booking.findById(booking.id)).status, "completed");
       await api(c, 'payments/bookings/' + booking.id + '/cash', {});
       await api(p, 'payments/bookings/' + booking.id + '/cash/confirm', {
