@@ -90,6 +90,7 @@ app.get("/", (req, res) => {
 });
 
 const livenessHandler = (req, res) => {
+  res.set("X-HelpLagbe-Live-Operations", "1");
   return res.status(200).json({
     success: true,
     status: "alive",

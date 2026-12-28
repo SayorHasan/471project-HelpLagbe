@@ -19,7 +19,7 @@ const queues = {
 const failureMessages = {
   401: "Your session expired. Sign in again.",
   403: "Live Operations requires Operations or Super Admin access.",
-  404: "The connected API does not have the Live Operations endpoint. Check the API address and backend version.",
+  404: "Live data is unavailable (404). Retrying every 30 seconds.",
   429: "Too many updates. Please wait before refreshing.",
   invalid: "The API returned an unexpected response. Check the API address and backend version.",
   network: "Cannot reach the operations API. Check your connection. Updates will retry automatically.",
@@ -39,9 +39,25 @@ function Record({ row, kind }) {
   const stage = row.workSubmittedAt ? "Work submitted" : kind==="active" ? "In progress"
     : row.arrivedAt ? "Arrived" : row.onTheWayAt ? "On the way" : "Confirmed";
   return <Link to={"/admin/jobs/"+row._id}>
-    <div><strong>{row.jobTitle || row.jobCategory}</strong><small>{row.serviceArea} · {row.provider?.name}</small></div>
+    <div><strong>{row.jobTitle || row.jobCategory}</strong><small>{[row.serviceArea,row.provider?.name].filter(Boolean).join(" · ")}</small></div>
     <When value={row.startTime}/><b>{stage}</b><ArrowUpRight size={17}/>
   </Link>;
+}
+
+// Older API releases expose booking totals but cannot report socket presence
+// or separate future confirmed jobs from overdue starts.
+function BookingSummary({data}) {
+  return <section className="ma-card">
+    <div className="ma-title">
+      <h2>Booking summary</h2>
+      <Link to="/admin/bookings">All bookings →</Link>
+    </div>
+    <p>{data.active.total} in progress · {data.confirmed} confirmed across all dates</p>
+    <small>Latest in-progress bookings. Provider presence and area demand require live data.</small>
+    <div className="live-list">
+      {data.active.bookings.map(row=><Record key={row._id} row={row} kind="active"/>)}
+    </div>
+  </section>;
 }
 
 export default function LiveOperations() {
@@ -50,6 +66,7 @@ export default function LiveOperations() {
   const kind = Object.hasOwn(queues,params.get("kind")) ? params.get("kind") : "active";
   const page = Math.min(10000,Math.max(1,parseInt(params.get("page"),10)||1));
   const [snapshot,setSnapshot] = useState(null);
+  const [summary,setSummary] = useState(null);
   const [connected,setConnected] = useState(false);
   const [failure,setFailure] = useState(null);
   const failed = failure !== null;
@@ -57,7 +74,9 @@ export default function LiveOperations() {
   useEffect(()=>{
     const controller = new AbortController();
     let loading = false, queued = false, blocked = false;
+    let retryAt = 0;
     async function load() {
+      if (Date.now()<retryAt) return;
       if (blocked || document.hidden || controller.signal.aborted) return;
       if (loading) { queued = true; return; }
       loading = true;
@@ -72,12 +91,35 @@ export default function LiveOperations() {
         }
         setSnapshot({...data,kind,page});
         setFailure(null);
+        setSummary(null);
       } catch (error) {
         if (controller.signal.aborted) return;
         const status = error.response?.status;
-        if ([401,403].includes(status)) setSnapshot(null);
-        blocked = [401,403,404].includes(status);
+        blocked = [401,403].includes(status);
+        if (blocked) setSnapshot(null);
+        setSummary(null);
         setFailure(status || "network");
+        if (status===404) {
+          retryAt = Date.now()+25000;
+          const bookings = (status,limit)=>api.get("/admin/bookings",{
+            params:{status,page:1,limit},signal:controller.signal,timeout:10000,
+          });
+          try {
+            const [active,confirmed] = await Promise.all([bookings("in-progress",20),bookings("confirmed",1)]);
+            if (!controller.signal.aborted && Array.isArray(active.data?.bookings) &&
+                Number.isInteger(active.data.total) && Number.isInteger(confirmed.data?.total)) {
+              setSummary({active:active.data,confirmed:confirmed.data.total});
+              setSnapshot(null);
+            }
+          } catch (fallbackError) {
+            const code = fallbackError.response?.status;
+            if (!controller.signal.aborted && [401,403].includes(code)) {
+              blocked=true;
+              setSnapshot(null);
+              setFailure(code);
+            }
+          }
+        }
       } finally {
         loading=false;
         if (queued) { queued=false; load(); }
@@ -89,7 +131,7 @@ export default function LiveOperations() {
     socket?.on("disconnect",disconnect);
     socket?.on("operations:changed",load);
     document.addEventListener("visibilitychange",load);
-    const timer=setInterval(load,30000);
+    const timer=setInterval(()=>{ retryAt=0; load(); },30000);
     // Defer the first request to avoid duplicate loads during StrictMode setup.
     const initial=setTimeout(()=>{setConnected(Boolean(socket?.connected)); load();},0);
     return ()=>{
@@ -109,7 +151,7 @@ export default function LiveOperations() {
     <header className="ma-heading">
       <div><Link to="/admin/dashboard">← Overview</Link><h1><T>Live Operations</T></h1></div>
       <div className="live-controls">
-        <span data-live={connected && !failed}>{failed ? "Update failed" : connected ? "Live" : "30s refresh"}</span>
+        <span data-live={connected && !failed}>{summary ? "Limited view" : failed ? "Update failed" : connected ? "Live" : "30s refresh"}</span>
         {snapshot && <small>Updated {new Date(snapshot.asOf).toLocaleTimeString("en-GB",{timeZone:"Asia/Dhaka"})} Dhaka</small>}
         <button onClick={()=>refresh(n=>n+1)}><RefreshCw size={15}/>Refresh</button>
       </div>
@@ -118,6 +160,7 @@ export default function LiveOperations() {
       {failureMessages[failure] || "Operations API error ("+failure+"). Updates will retry automatically."}
       {snapshot && " Showing the last successful update."}
     </p>}
+    {summary && <BookingSummary data={summary}/>}
     {!snapshot && failed && <Link to="/admin/attention">Open Needs Attention →</Link>}
     {(!failed || snapshot) && <>
     <div className="live-metrics">
