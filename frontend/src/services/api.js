@@ -22,9 +22,7 @@ const api = axios.create({
   },
 });
 
-export const getCsrfToken = async () => {
-  if (csrfToken) return csrfToken;
-
+export const getSessionBootstrap = async () => {
   if (!csrfRequest) {
     csrfRequest = api
       .get("/auth/csrf")
@@ -34,7 +32,7 @@ export const getCsrfToken = async () => {
           throw new Error("The server did not provide a CSRF token.");
         }
         csrfToken = token;
-        return token;
+        return response.data;
       })
       .finally(() => {
         csrfRequest = null;
@@ -43,6 +41,9 @@ export const getCsrfToken = async () => {
 
   return csrfRequest;
 };
+
+export const getCsrfToken = async () =>
+  csrfToken || (await getSessionBootstrap()).csrfToken;
 
 api.interceptors.request.use(
   async (config) => {

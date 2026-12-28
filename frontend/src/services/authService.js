@@ -1,7 +1,7 @@
-import api, { getCsrfToken as fetchCsrfToken } from "./api";
+import api, { getSessionBootstrap } from "./api";
 
 export const getCsrfToken = () => {
-  return fetchCsrfToken().then((csrfToken) => ({ csrfToken }));
+  return getSessionBootstrap();
 };
 
 export const registerUser = async (userData) => {

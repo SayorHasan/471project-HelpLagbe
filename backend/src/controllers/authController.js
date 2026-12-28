@@ -10,6 +10,7 @@ import {
 import { disconnectUserSockets } from "../realtime.js";
 import { generateAccessToken } from "../utils/accessToken.js";
 import {
+  ACCESS_COOKIE_NAME,
   CSRF_COOKIE_NAME,
   clearAuthCookie,
   readCookie,
@@ -420,7 +421,10 @@ export const getCsrfToken = (req, res) => {
     ? existingToken
     : createAccountToken();
   setCsrfCookie(res, csrfToken);
-  return res.status(200).json({ success: true, csrfToken });
+  // A hint for initial page load only. /me still verifies the session.
+  const hasSessionCookie = Boolean(readCookie(req.headers.cookie, ACCESS_COOKIE_NAME));
+  res.set("Cache-Control", "private, no-store");
+  return res.status(200).json({ success: true, csrfToken, hasSessionCookie });
 };
 
 export const getMe = async (req, res) => {

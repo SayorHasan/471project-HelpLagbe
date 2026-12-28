@@ -2,11 +2,29 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import bcrypt from "bcryptjs";
 import User from "../src/models/User.js";
-import { login, verifyEmail } from "../src/controllers/authController.js";
+import { getCsrfToken, login, verifyEmail } from "../src/controllers/authController.js";
+import { ACCESS_COOKIE_NAME } from "../src/utils/authCookies.js";
 import {
   createAccountToken,
   hashAccountToken,
 } from "../src/utils/accountTokens.js";
+
+test("session bootstrap distinguishes guests without exposing access credentials", () => {
+  for (const cookie of [undefined, "other=1", `${ACCESS_COOKIE_NAME}=sample-credential`]) {
+    const result = getCsrfToken({ headers: { cookie } }, {
+      cookie() {},
+      set(name, value) {
+        assert.equal(name, "Cache-Control");
+        assert.match(value, /no-store/);
+      },
+      status(code) { assert.equal(code, 200); return this; },
+      json(body) { return body; },
+    });
+    assert.ok(result.csrfToken);
+    assert.equal(result.hasSessionCookie, Boolean(cookie?.includes("sample-credential")));
+    assert.doesNotMatch(JSON.stringify(result), /sample-credential/);
+  }
+});
 
 test("login accepts legacy accounts without verification or token version fields", async () => {
   const previousSecret = process.env.JWT_SECRET;

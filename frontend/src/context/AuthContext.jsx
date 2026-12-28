@@ -93,6 +93,11 @@ export const AuthProvider = ({ children }) => {
           return;
         }
         setCsrfToken(csrf.csrfToken);
+        // Older servers omit this hint. Keep checking /me in that case.
+        if (csrf.hasSessionCookie === false) {
+          clearAuthentication();
+          return;
+        }
 
         try {
           const response = await getCurrentUser();
