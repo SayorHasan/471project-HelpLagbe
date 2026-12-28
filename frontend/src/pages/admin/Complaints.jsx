@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { T } from "../../Language";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Inbox, RefreshCw, Save, ShieldAlert } from "lucide-react";
@@ -21,6 +21,7 @@ const filters = ["", "open", "in-review", "resolved", "rejected"];
 function AdminComplaints() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
+  const disputes = useLocation().pathname === "/admin/disputes";
   const complaintId = params.get("complaintId");
   const currentAdminId = user.id || user._id;
   const [complaints, setComplaints] = useState([]);
@@ -35,7 +36,7 @@ function AdminComplaints() {
   const loadComplaints = useCallback(async (filter, page = 1, append = false) => {
     try {
       if (append) setLoadingMore(true);
-      const data = await getAllComplaints(complaintId ? "" : filter, { page, limit: 20, complaintId });
+      const data = await getAllComplaints(complaintId ? "" : filter, { page, limit: 20, complaintId, disputes });
       setComplaints((current) =>
         append ? [...current, ...data.complaints] : data.complaints
       );
@@ -62,7 +63,7 @@ function AdminComplaints() {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [complaintId]);
+  }, [complaintId,disputes]);
 
   useEffect(() => {
     const loadOnFilterChange = async () => {
@@ -111,7 +112,7 @@ function AdminComplaints() {
       <section className="cp-hero">
         <div>
           <span className="cp-eyebrow">Admin panel</span>
-          <h1><T>Complaint Management</T></h1>
+          <h1><T>{disputes ? "Dispute Center" : "Complaint Management"}</T></h1>
           <p>
             Review cases against a 24-hour resolution target, assign an admin,
             and record the outcome.
@@ -164,8 +165,20 @@ function AdminComplaints() {
                 </span>
               </div>
               <h3>{complaint.subject}</h3>
-              <p className="cp-description">{complaint.description}</p>
+              {!complaint.booking && <p className="cp-description">{complaint.description}</p>}
 
+              {complaint.booking && <section className="feature-box">
+                <Link to={"/admin/jobs/"+complaint.booking._id}>Review booking, payments and photos →</Link>
+                <div className="feature-grid">
+                  {["customer","provider"].map(role=><div key={role}>
+                    <strong><T>{role}</T></strong>
+                    {complaint.complainantRole===role && <p>{complaint.description}</p>}
+                    {(complaint.statements || []).filter(s=>s.role===role).map(s=>
+                      <p key={s._id}><small>{formatDate(s.createdAt)}</small><br/>{s.text}</p>)}
+                    {complaint.complainantRole!==role && !complaint.statements?.some(s=>s.role===role) && <p>No response yet.</p>}
+                  </div>)}
+                </div>
+              </section>}
               <div className="cp-people">
                 <div>
                   <small>Filed by ({complaint.complainantRole})</small>

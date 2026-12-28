@@ -438,6 +438,8 @@ function FindRequests() {
                       </div>
 
                       {request.urgent && <strong className="visit-urgent"><T>Urgent repair</T></strong>}
+                      {request.seriesId && <small>Visit {request.visitNumber} / {request.visitCount}</small>}
+                      {request.requestedPackage && <p>{request.requestedPackage.tier} · ৳{request.requestedPackage.price} · {request.requestedPackage.scope}</p>}
                       <h3>{request.title}</h3>
                     </div>
 

@@ -1,0 +1,74 @@
+html[data-theme=dark] {
+  color-scheme:dark;
+  --bg-canvas:#0e1623;
+  --bg-surface:#182435;
+  --ink-primary:#f1f5fa;
+  --ink-secondary:#bac8db;
+  --border-hairline:#354760;
+  --glass-bg:rgb(20 32 49 / 94%);
+  --night-muted:#233248;
+  --night-link:#ff91ae;
+  --night-teal:#6be4cc;
+  --night-warm:#ffd284;
+  --night-surface:#182435;
+  --night-canvas:#0e1623;
+  --night-line:#394b64;
+  --night-body:#d7e3f3;
+  --night-secondary:#bac8db;
+  --night-blue:#97c3ff;
+  --night-selected:#49253b;
+  --night-positive:#123e3b;
+  --night-warning:#463622;
+}
+html[data-theme=dark] .market-admin {
+  --ma-ink:var(--ink-primary);
+  --ma-muted:var(--ink-secondary);
+  --ma-line:var(--border-hairline);
+  --ma-accent:var(--night-link);
+}
+html[data-theme=dark] :is(.auth-eyebrow,.auth-switch a,.auth-password-label a,.auth-back-home,.language-switch,.auth-story h1 span,.pro-progress,.income-tabs button[aria-pressed=true],.feature-box a,.guide-open) {color:var(--night-link)}
+html[data-theme=dark] :is(.dashboard-header,.navbar,.dashboard-sidebar,.workspace-dock,.auth-input-wrapper,.role-option,.auth-plain-input,.auth-textarea) { background:var(--bg-surface); border-color:var(--border-hairline); }
+html[data-theme=dark] .role-option.selected { border-color:var(--night-link); background:var(--night-selected); }
+html[data-theme=dark] .income-wallet button { background:#fff; color:#085a4e; }
+html[data-theme=dark] .leaflet-container { color-scheme:light; }
+html[data-theme=dark] input::placeholder,html[data-theme=dark] textarea::placeholder { color:#9daec3; }
+html[data-theme=dark] :is(input,select,textarea) {color:var(--ink-primary)}
+html[data-theme=dark] option { background:var(--bg-surface); }
+.theme-toggle,.guide-open {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  border:1px solid var(--border-hairline); background:var(--bg-surface);
+  color:var(--ink-primary); border-radius:10px; min-height:40px; padding:8px 10px; flex:none;
+}
+.account-header .theme-toggle { margin-left:auto; }
+.feature-box {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin-block:16px;
+  padding:var(--card-inset); background:var(--bg-surface); color:var(--ink-primary);
+  border:1px solid var(--border-hairline); border-radius:var(--card-radius);
+  font:400 14px/1.55 var(--font-body); min-width:0; overflow-wrap:anywhere;
+}
+.feature-box small { color:var(--ink-secondary); font-size:13px; }
+.feature-box ol { padding-left:20px; }
+.feature-box a,.guide-open { color:var(--accent-primary); font-weight:650; }
+.feature-box label { display:grid; gap:6px; font-size:13px; min-width:0; }
+.feature-box :is(select,textarea,input,button) {
+  font:inherit; border-radius:10px; padding:10px; border:1px solid var(--border-hairline);
+  color:var(--ink-primary); background:var(--bg-surface); min-height:42px; min-width:0; max-width:100%;
+}
+.feature-box button { justify-self:start; white-space:normal; text-align:left; }
+.feature-box button:is(:hover,[aria-pressed=true]) { border-color:var(--accent-primary); box-shadow:var(--shadow-ambient); }
+.feature-box button[aria-pressed=true] { background:var(--night-selected,#fff2f6); }
+.feature-box button:disabled { opacity:.6; cursor:default; }
+.feature-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:12px; padding:14px; background:var(--bg-canvas); border-radius:12px; }
+.feature-wide {grid-column:1/-1}
+.workspace-guide,.guide-open {margin:0 auto 18px; max-width:1120px}
+.workspace-guide progress {width:100%; height:6px; accent-color:var(--accent-primary)}
+.workspace-guide > div {display:flex; flex-wrap:wrap; gap:8px}
+.workspace-guide button:last-child {margin-left:auto}
+@media(max-width:540px) {
+  .dashboard-header .theme-toggle { padding:6px; min-width:32px; }
+  .dashboard-header .dashboard-heading h1 {font-size:17px; overflow-wrap:anywhere}
+}
+
+html[data-theme=dark] :is(.notification-trigger,.notification-popover,.notification-panel,.notification-item) { background:var(--bg-surface); color:var(--ink-primary); }
+html[data-theme=dark] .notification-item.is-unread {background:var(--night-selected)}
+html[data-theme=dark] .workspace-guide a {color:var(--night-link)}

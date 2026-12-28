@@ -46,6 +46,9 @@ export default function AdminDashboard() {
       }}><RefreshCw size={15} /><T>{loading ? "Refreshing…" : "Refresh"}</T></button>
     </header>
     {error && <p role="alert">{error}</p>}
+    {adminPage(user,"/admin/live") && <Link className="ma-card ma-title" to="/admin/live">
+      <T>Live Operations</T> <span>Jobs · Requests · Provider presence <ArrowUpRight size={16}/></span>
+    </Link>}
     <SearchBox />
     <section className="ma-metrics" aria-label="Platform totals" aria-busy={loading}>
       {metrics.map(([key,label,Icon,path]) => {

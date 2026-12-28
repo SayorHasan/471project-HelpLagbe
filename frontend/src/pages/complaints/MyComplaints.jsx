@@ -1,3 +1,5 @@
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
+import api from "../../services/api";
 import { T } from "../../Language";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -35,6 +37,7 @@ const pageSize = 20;
 function MyComplaints() {
   const { user, refreshWorkspaceState } = useAuth();
 
+  const socket = useRealtimeSocket();
   const [cases, setCases] = useState({ items: [], page: 1, total: 0 });
   const { items: complaints, page, total } = cases;
   const [listError, setListError] = useState("");
@@ -108,6 +111,13 @@ function MyComplaints() {
     loadPage();
     return () => { active = false; };
   }, []);
+
+  useEffect(()=>{
+    let active = true;
+    const refreshCase = () => loadComplaints(1,()=>active);
+    socket?.on("complaint:updated",refreshCase);
+    return ()=>{active=false; socket?.off("complaint:updated",refreshCase);};
+  },[socket]);
 
   const handleChange = (event) => {
     setForm({ ...form, [event.target.name]: event.target.value });
@@ -258,7 +268,8 @@ function MyComplaints() {
 
           <div className="cp-list">
             {complaints.map((complaint) => (
-              <ComplaintCard key={complaint._id} complaint={complaint} />
+              <ComplaintCard key={complaint._id} complaint={complaint} update={statements=>
+                setCases(prev=>({...prev,items:prev.items.map(item=>item._id===complaint._id ? {...item,statements} : item)}))}/>
             ))}
           </div>
           {complaints.length < total && (
@@ -277,7 +288,20 @@ function MyComplaints() {
   );
 }
 
-function ComplaintCard({ complaint }) {
+function ComplaintCard({ complaint, update }) {
+  const [text,setText] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+  async function reply(){
+    setBusy(true);
+    setError("");
+    try {
+      const {data} = await api.post("/complaints/"+complaint._id+"/statements",{text});
+      update(data.statements);
+      setText("");
+    } catch(e) { setError(e.response?.data?.message || "Failed to save your statement."); }
+    finally {setBusy(false);}
+  }
   return (
     <article className={`cp-card cp-card-${complaint.status}`}>
       <div className="cp-card-top">
@@ -322,6 +346,17 @@ function ComplaintCard({ complaint }) {
           <strong>Resolution outcome:</strong> {complaint.resolutionOutcome}
         </div>
       )}
+      {complaint.booking && <div className="feature-box">
+        <strong><T>Dispute statements</T></strong>
+        {complaint.statements?.map(item=><p key={item._id}><b>{item.role} · {formatDate(item.createdAt)}</b><br/>{item.text}</p>)}
+        {["open","in-review"].includes(complaint.status) && (complaint.statements?.length || 0)<20 && <>
+          <label><T>Visible to both parties and support</T>
+            <textarea value={text} onChange={e=>setText(e.target.value)} maxLength={1000} rows={3} disabled={busy}/>
+          </label>
+          <button type="button" disabled={busy || !text.trim()} onClick={reply}><T>Add statement</T></button>
+        </>}
+        {error && <p role="alert">{error}</p>}
+      </div>}
       {complaint.timeline?.length > 0 && (
         <ol className="cp-timeline" aria-label="Complaint timeline">
           {complaint.timeline.map((entry, index) => (

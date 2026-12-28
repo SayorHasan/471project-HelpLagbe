@@ -16,6 +16,7 @@ const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const CustomerDashboard = lazy(() => import("./pages/customer/Dashboard"));
 const ProviderDashboard = lazy(() => import("./pages/provider/Dashboard"));
+const LiveOperations = lazy(() => import("./pages/admin/LiveOperations"));
 const AdminDesk = lazy(() => import("./pages/admin/Desk"));
 const AdminDashboard = lazy(() => import("./pages/admin/Dashboard"));
 const Providers = lazy(() => import("./pages/admin/Providers"));
@@ -215,11 +216,13 @@ function App() {
               path="/admin/dashboard"
               element={<AdminDashboard />}
             />
+            <Route path="/admin/live" element={<LiveOperations />} />
             {["search","attention","unmatched","reports","people/:id","jobs/:id"].map(page =>
               <Route key={page} path={"/admin/"+page} element={<AdminDesk />} />)}
             <Route path="/admin/providers" element={<Providers />} />
             <Route path="/admin/users" element={<AdminQueues />} />
             <Route path="/admin/bookings" element={<AdminQueues />} />
+            <Route path="/admin/disputes" element={<AdminComplaints key="disputes"/>} />
             <Route path="/admin/complaints" element={<AdminComplaints />} />
             <Route path="/admin/finance" element={<Finance />} />
             <Route path="/admin/audit-logs" element={<AdminAuditLogs />} />

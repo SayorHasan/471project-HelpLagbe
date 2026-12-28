@@ -66,6 +66,7 @@ function CreateRequest() {
   const isEditing = Boolean(requestId);
   const [searchParams] = useSearchParams();
   const targetId = isEditing ? "" : searchParams.get("provider") || "";
+  const suggestedTier = searchParams.get("tier");
   const suggestedCategory = searchParams.get("category") || "";
   const suggestedArea = searchParams.get("area") || "";
   const [directProvider, setDirectProvider] = useState(null);
@@ -73,6 +74,12 @@ function CreateRequest() {
     (service) => service.id === searchParams.get("service")
   );
   const [formData, setFormData] = useState(() => emptyForm(selectedService));
+  const [interval,setIntervalDays] = useState(0);
+  const [visits,setVisits] = useState(2);
+  const [tier,setTier] = useState("");
+  const repeatDays = !isEditing && !formData.urgent ? interval : 0;
+  const options = directProvider?.servicePackages?.filter(p=>p.category===formData.category) || [];
+  const pack = options.find(p=>p.tier===tier && p.price===Number(formData.budget) && p.minutes===Number(formData.estimatedDurationMinutes));
   const [loading, setLoading] = useState(isEditing || Boolean(targetId));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -98,8 +105,11 @@ function CreateRequest() {
       .then(({ professional }) => {
         if (!active) return;
         setDirectProvider(professional);
+        const choice = professional.servicePackages?.find(p=>p.tier===suggestedTier && p.category===suggestedCategory);
+        setTier(choice?.tier || "");
         setFormData((previous) => ({
           ...previous,
+          ...(choice && {description:choice.scope,budget:String(choice.price),estimatedDurationMinutes:String(choice.minutes)}),
           category: professional.serviceCategories?.includes(suggestedCategory)
             ? suggestedCategory : professional.serviceCategories?.length === 1
               ? professional.serviceCategories[0] : "",
@@ -116,7 +126,7 @@ function CreateRequest() {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [targetId, suggestedCategory, suggestedArea]);
+  }, [targetId, suggestedCategory, suggestedArea, suggestedTier]);
 
   useEffect(() => {
     if (!requestId) return undefined;
@@ -295,6 +305,11 @@ function CreateRequest() {
       } else {
         requestData.urgent = Boolean(formData.urgent);
         if (targetId) requestData.targetProvider = targetId;
+        if (repeatDays) requestData.repeat = {days:repeatDays,count:visits};
+        if (pack) {
+          requestData.packageTier=pack.tier;
+          requestData.packageScope=pack.scope;
+        }
         await createServiceRequest(requestData);
       }
       navigate("/customer/requests");
@@ -489,7 +504,7 @@ function CreateRequest() {
                 setPinVersion(version => version + 1);
                 setFormData(previous => ({ ...previous, ...pin, customArea: pin.customArea || null }));
               }} />
-              <PriceRange category={formData.category} area={formData.area} />
+
               <LocationPicker key={pinVersion}
                 address={formData.address}
                 coordinates={formData.coordinates}
@@ -609,6 +624,17 @@ function CreateRequest() {
                 <div><h3>Budget &amp; reference images</h3><p>Both are optional. Attach photos to help describe the work.</p></div>
               </div>
               <div className="request-form-field">
+                {!isEditing && options.length>0 && <div className="feature-box">
+                  <strong><T>Service packages</T></strong>
+                  {options.map(option=><button type="button" key={option.tier} aria-pressed={pack===option}
+                    onClick={()=>{
+                      setTier(pack===option ? "" : option.tier);
+                      if(pack!==option) setFormData(prev=>({...prev,budget:String(option.price),
+                        estimatedDurationMinutes:String(option.minutes),description:prev.description || option.scope}));
+                    }}>{option.tier} · ৳{option.price} · {option.minutes} min — {option.scope}</button>)}
+                  <small><T>Changing the package price or duration makes this a custom request.</T></small>
+                </div>}
+                <PriceRange category={formData.category} area={formData.area} apply={amount=>setFormData(prev=>({...prev,budget:String(amount)}))}/>
                 <label htmlFor="budget"><T>Budget in BDT (optional)</T></label>
                 <div className="request-budget-input">
                   <span aria-hidden="true">৳</span>
@@ -749,6 +775,22 @@ function CreateRequest() {
               </div>
             </section>
  
+            {!isEditing && !formData.urgent && <div className="feature-box">
+              <label><T>Repeat service</T>
+                <select value={interval} onChange={e=>setIntervalDays(Number(e.target.value))}>
+                  <option value="0"><T>Once</T></option><option value="7"><T>Weekly</T></option><option value="14"><T>Every two weeks</T></option>
+                </select>
+              </label>
+              {repeatDays>0 && <>
+                <label><T>Total visits</T><select value={visits} onChange={e=>setVisits(Number(e.target.value))}>
+                  {[2,3,4,5,6,7,8].map(n=><option key={n}>{n}</option>)}
+                </select></label>
+                <p><T>Each visit creates a separate request now. Review and accept a quote for each date. Budget is per visit.</T></p>
+                {formData.preferredStart && <ol>{Array.from({length:visits},(_,i)=><li key={i}>
+                  {new Date(Date.parse(formData.preferredStart+"+06:00")+i*interval*86400000).toLocaleString("en-GB",{timeZone:"Asia/Dhaka",dateStyle:"medium",timeStyle:"short"})}
+                </li>)}</ol>}
+              </>}
+            </div>}
             <div className="request-form-submit-area">
               <div className="request-submit-note">
                 <ShieldCheck size={18} />
@@ -766,7 +808,7 @@ function CreateRequest() {
                   </button>
                 )}
                 <button type="submit" className="request-submit-button" disabled={saving || directUnavailable}>
-                  {saving ? "Saving request..." : isEditing ? "Save Changes" : "Submit Request"}
+                  {saving ? "Saving request..." : isEditing ? "Save Changes" : repeatDays ? "Submit "+visits+" requests" : "Submit Request"}
                   {!saving && <Send size={17} />}
                 </button>
               </div>

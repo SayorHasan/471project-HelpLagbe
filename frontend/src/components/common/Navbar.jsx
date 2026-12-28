@@ -1,3 +1,4 @@
+import { ThemeToggle } from "../Preferences";
 import { useCatalogue } from "../../services/catalogue";
 import { T, LanguageSwitch } from "../../Language";
 import { useState } from "react";
@@ -87,6 +88,7 @@ function Navbar({ area = "Gulshan", onAreaChange = () => {} }) {
           </nav>
 
           <div className="nav-actions">
+            <ThemeToggle />
             <LanguageSwitch />
             {/* Public links stay usable while the session check is pending. */}
             {user?.role !== "provider" && (

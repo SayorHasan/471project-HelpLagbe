@@ -315,6 +315,14 @@ export default function ProfessionalProfile() {
                 <p>Pricing shared by the professional.</p>
               </div>
             </div>
+            {pro.servicePackages?.map(pack=><div className="feature-box" key={pack._id}>
+              <strong>{pack.category} · {pack.tier}</strong>
+              <span>৳{pack.price.toLocaleString("en-BD")} · {pack.minutes} min</span>
+              <p>{pack.scope}</p>
+              {isCustomer && <Link to={"/customer/requests/new?"+new URLSearchParams({
+                provider:pro._id,category:pack.category,tier:pack.tier,
+              })}><T>Request package</T> →</Link>}
+            </div>)}
             {charges.length > 0 ? (
               <div className="pp-rate-list">
                 {charges.map((charge, index) => (

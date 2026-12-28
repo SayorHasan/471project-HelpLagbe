@@ -7,6 +7,7 @@ import RealtimeProvider from "./context/RealtimeProvider";
 
 import "./styles/theme.css";
 import "./index.css";
+import "./styles/features.css";
 
 import { loadCatalogue } from "./services/catalogue";
 loadCatalogue();

@@ -52,6 +52,7 @@ function ProviderProfile() {
     ? [...selectedAreas, pinArea] : selectedAreas;
   const [serviceLocationCoordinates, setServiceLocationCoordinates] = useState(null);
   const [serviceLocationAddress, setServiceLocationAddress] = useState("");
+  const [packages,setPackages] = useState([]);
   const [charges, setCharges] = useState({});
  
   const [portfolioFile, setPortfolioFile] = useState(null);
@@ -95,6 +96,7 @@ function ProviderProfile() {
       chargeMap[charge.category] = { amount: charge.amount, unit: charge.unit };
     });
     setCharges(chargeMap);
+    setPackages(data.servicePackages || []);
   };
  
   useEffect(() => {
@@ -172,6 +174,7 @@ function ProviderProfile() {
         serviceAreas,
         serviceLocation: serviceLocationCoordinates,
         serviceCharges,
+        servicePackages:packages.map(item=>({...item,price:Number(item.price),minutes:Number(item.minutes)})),
       });
  
       const saved = response.profile;
@@ -512,6 +515,31 @@ function ProviderProfile() {
             )}
           </div>
  
+          <div className="feature-box">
+            <strong><T>Service packages</T></strong>
+            <small><T>One package per tier and category. Save Profile publishes your changes.</T></small>
+            {packages.map((item,i)=>{
+              const change = field=>e=>setPackages(packages.map((p,n)=>n===i?{...p,[field]:e.target.value}:p));
+              return <div className="feature-grid" key={i}>
+                <label>Category<select required value={serviceCategories.includes(item.category)?item.category:""} onChange={change("category")}>
+                  <option value=""><T>Choose service</T></option>
+                  {serviceCategories.map(c=><option key={c}>{c}</option>)}
+                </select></label>
+                <label>Tier<select value={item.tier} onChange={change("tier")}>
+                  {["Basic","Standard","Premium"].map(t=><option key={t}>{t}</option>)}
+                </select></label>
+                <label>Price (৳)<input type="number" min="1" max="10000000" required value={item.price} onChange={change("price")}/></label>
+                <label>Minutes<select value={item.minutes} onChange={change("minutes")}>
+                  {[...new Set([30,60,90,120,180,240,480,Number(item.minutes)])].map(n=><option key={n}>{n}</option>)}
+                </select></label>
+                <label className="feature-wide">What's included<textarea maxLength={300} required value={item.scope} onChange={change("scope")}/></label>
+                <button type="button" onClick={()=>setPackages(packages.filter((_,n)=>n!==i))}><T>Remove</T></button>
+              </div>;
+            })}
+            <button type="button" disabled={!serviceCategories.length || packages.length>=30} onClick={()=>setPackages([...packages,{
+              category:serviceCategories[0],tier:"Basic",minutes:60,price:"",scope:"",
+            }])}><T>Add package</T></button>
+          </div>
           {saveFeedback && (
             <div
               className={`pp-alert ${saveFeedback.type}`}

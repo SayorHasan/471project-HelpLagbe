@@ -1,9 +1,11 @@
+import { ThemeToggle, WorkspaceGuide } from "../components/Preferences";
 import { adminPage } from "../utils/adminAccess";
 import { Announcement, PushSettings } from "../components/WorkspaceTools";
 import { T, LanguageSwitch } from "../Language";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
+  Activity,
   Bell,
   BriefcaseBusiness,
   CalendarDays,
@@ -67,6 +69,7 @@ const navigation = {
   ],
   admin: [
     { label: "Overview", path: "/admin/dashboard", icon: LayoutDashboard },
+    { label: "Live Operations", path: "/admin/live", icon: Activity },
     { label: "Global Search", path: "/admin/search", icon: Search },
     { label: "Needs Attention", path: "/admin/attention", icon: MessageSquareWarning },
     { label: "Unmatched Requests", path: "/admin/unmatched", icon: ClipboardList },
@@ -74,6 +77,7 @@ const navigation = {
     { label: "Provider Verification", path: "/admin/providers", icon: ShieldCheck },
     { label: "User Queue", path: "/admin/users", icon: Users },
     { label: "Booking Queue", path: "/admin/bookings", icon: BriefcaseBusiness },
+    { label: "Dispute Center", path: "/admin/disputes", icon: ShieldCheck },
     { label: "Complaints", path: "/admin/complaints", icon: MessageSquareWarning },
     { label: "Refunds & payouts", path: "/admin/finance", icon: HandCoins },
     { label: "Audit Log", path: "/admin/audit-logs", icon: ClipboardList },
@@ -715,6 +719,7 @@ function DashboardLayout() {
           </div>
 
           <div className="dashboard-header-actions">
+            <ThemeToggle />
             <LanguageSwitch />
             <div className="notification-control" ref={notificationPanelRef}>
               <button
@@ -756,6 +761,7 @@ function DashboardLayout() {
 
         <section className="dashboard-content">
           <Announcement />
+          {location.pathname.endsWith("/dashboard") && <WorkspaceGuide key={user.id || user._id} user={user} menu={menuItems}/>}
           <Outlet />
           {location.pathname.endsWith("/profile") && <PushSettings />}
         </section>

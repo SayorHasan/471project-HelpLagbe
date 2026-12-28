@@ -430,6 +430,8 @@ function MyRequests() {
                     </div>
                     <div className="request-main-info">
                       <div className="request-title-row">
+                      {request.seriesId && <small>Visit {request.visitNumber} / {request.visitCount}</small>}
+                      {request.requestedPackage && <p>{request.requestedPackage.tier} · ৳{request.requestedPackage.price} · {request.requestedPackage.scope}</p>}
                         <h3>{request.urgent && <span className="visit-urgent"><T>Urgent repair</T> </span>}{request.title || request.category}</h3>
                         <span className={`request-status status-${request.status}`}>
                           {getStatusLabel(request.status)}

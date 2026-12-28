@@ -102,18 +102,23 @@ export function SavedPlaces({ form, areas, apply }) {
   </section>;
 }
 
-export function PriceRange({ category, area }) {
+export function PriceRange({ category, area, apply }) {
   const [result, setResult] = useState(null);
   useEffect(() => {
     if (!category || !area) return;
     const controller = new AbortController();
     api.get("/customer-tools/prices", { params: { category, area }, signal: controller.signal })
-      .then(({ data }) => setResult({ category, area, range: data.range })).catch(() => {});
+      .then(({ data }) => setResult({ category, area, range: data.range, estimate:data.estimate })).catch(() => {});
     return () => controller.abort();
   }, [category, area]);
-  if (!result?.range || result.area !== area || result.category !== category) return null;
-  const { low, high, count } = result.range;
-  return <p className="visit-panel customer-range"><TrendingUp size={19} aria-hidden="true"/>
-    <span>{category} · {area}</span><strong>৳{low.toLocaleString("en-BD")} – ৳{high.toLocaleString("en-BD")}</strong>
-    <small>{count} <T>recent completed jobs</T></small></p>;
+  if (!result || result.area !== area || result.category !== category) return null;
+  const {range,estimate} = result;
+  if (!estimate) return apply ? <small><T>Not enough local prices yet. You can leave the budget blank.</T></small> : null;
+  return <section className="feature-box">
+    <strong><TrendingUp size={18}/> <T>Suggested budget</T> · ৳{estimate.amount.toLocaleString("en-BD")}</strong>
+    <span>{category} · {area} · {estimate.count} <T>{range ? "recent completed jobs" : "listed per-job rates"}</T></span>
+    {range && <span>৳{range.low.toLocaleString("en-BD")} – ৳{range.high.toLocaleString("en-BD")}</span>}
+    <small><T>Local median per visit. Final price depends on the accepted quote.</T></small>
+    {apply && <button type="button" onClick={()=>apply(estimate.amount)}><T>Use estimate</T></button>}
+  </section>;
 }
