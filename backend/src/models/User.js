@@ -196,6 +196,9 @@ const userSchema = new mongoose.Schema(
       lng: { type: Number, min: -180, max: 180 },
     },
 
+    servicePackages: [{
+      category: String, tier: String, scope: String, price: Number, minutes: Number,
+    }],
     serviceCharges: {
       type: [
         {

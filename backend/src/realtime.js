@@ -26,6 +26,28 @@ import { isCurrentTokenVersion } from "./utils/accessToken.js";
 
 let io;
 let redisClients;
+// Only an invalidation signal crosses the socket. The API checks access again.
+let operationsTimer;
+function notifyOperations() {
+  if (!io || operationsTimer) return;
+  operationsTimer = setTimeout(() => {
+    operationsTimer = undefined;
+    io?.to("admin:operations").emit("operations:changed");
+  }, 1200);
+  operationsTimer.unref();
+}
+
+export async function connectedProviders() {
+  if (!io) return null;
+  try {
+    const sessions = await io.in("role:provider").fetchSockets();
+    return [...new Set(sessions.map(s => s.data.userId))];
+  } catch {
+    // A Redis outage must not show a misleading zero or hide the job queues.
+    return null;
+  }
+}
+
 const OPEN_WORKSPACE_STATUSES = ["confirmed", "in-progress"];
 
 const acknowledge = (callback, response) => {
@@ -62,7 +84,9 @@ export const initializeRealtime = async (httpServer) => {
       (connection) => connection.status === "rejected"
     );
     if (connectionError) {
-      const realtimeServer = io;
+      clearTimeout(operationsTimer);
+  operationsTimer = undefined;
+  const realtimeServer = io;
       io = undefined;
       if (realtimeServer) {
         await new Promise((resolve) => realtimeServer.close(resolve));
@@ -109,6 +133,7 @@ export const initializeRealtime = async (httpServer) => {
       }
 
       socket.data.userId = user._id.toString();
+      socket.data.operations = can(user, "matching");
       socket.data.canInvestigate = can(user,"cases");
       socket.data.role = user.role;
       socket.data.providerApproved =
@@ -130,6 +155,12 @@ export const initializeRealtime = async (httpServer) => {
   io.on("connection", (socket) => {
     for (const room of getRealtimeRooms(socket.data)) {
       socket.join(room);
+    }
+
+    if (socket.data.operations) socket.join("admin:operations");
+    if (socket.data.role === "provider") {
+      notifyOperations();
+      socket.on("disconnect", notifyOperations);
     }
 
     socket.on("workspace:join", async (bookingId, callback) => {
@@ -210,6 +241,7 @@ export const refreshProviderOpportunities = (provider, previous) => {
       });
       sessions.socketsJoin(rooms);
     }
+    notifyOperations();
     sessions.emit("workspace:sync");
   } catch (error) {
     // A realtime failure must not turn a committed save into an HTTP error.
@@ -223,6 +255,7 @@ export const emitToUsers = (userIds, event, payload) => {
   }
 
   if (event === "notification:new") sendPush(userIds).catch(() => console.warn("Push queue unavailable"));
+  if (/^(booking|request|quotation):/.test(event)) notifyOperations();
   publishToUsers(io, userIds, event, payload);
 };
 

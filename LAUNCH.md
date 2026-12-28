@@ -62,7 +62,18 @@ Deploy the API and frontend together. Sign in again to load current permissions.
 
 A Super Admin can search for another admin, open their account, choose a level and enter a reason. Changing access records an audit entry and invalidates the affected sessions. Keep at least one trusted Super Admin.
 
+- Live Operations at `/admin/live` is available to Operations and Super Admins. It refreshes on Socket.IO signals and every 30 seconds while visible. Check the last update time if the connection drops.
+- Online providers counts distinct active, approved accounts with connected sessions. Accepting work is the provider's preference. It does not guarantee a free time slot. An unavailable presence count appears as a dash.
+- Past start time lists confirmed jobs whose scheduled start has passed. Upcoming lists the other confirmed jobs. Open requests and the top five areas include active requests with a future start.
 - Needs Attention shows queues allowed by the signed-in role. Repeated cancellations means at least three cancellations by the same account in 30 days. Investigate before acting.
 - Unmatched requests are active requests with a future start and zero quotations after two hours. The queue filter accepts 1–168 hours for that view only.
 - Booking timelines use stored events. Detailed reschedule history starts with this release.
 - Reports cover 7, 30 or 90 Dhaka calendar days including today. Registrations count current customers and providers by account creation date. Financial figures group refunds and commissions with the original payment date. This means earlier totals can change. Export CSV or PDF from Business reports.
+
+## Customer and provider features
+
+- Price estimates appear after a customer selects a category and area. The suggested per-visit budget uses the median of up to 50 recent completed jobs when at least three exist. Otherwise it uses up to 50 matching approved providers’ per-job rates. No sample means no estimate. The accepted quotation sets the actual price.
+- Providers manage Basic, Standard and Premium packages under My Profile. Save Profile publishes them. Each service category can have one of each tier, up to 30 packages total. Customers can request a package from the public profile. The request keeps a copy of the offered terms.
+- Repeat service creates 2–8 weekly or fortnightly requests together, using the same Dhaka time and budget per visit. Urgent jobs are one-off. Customers approve each visit independently. Editing or cancelling one visit leaves the others unchanged. There is no automatic charge or guaranteed reservation.
+- Both parties can add up to 20 shared statements in total to an open booking complaint. Admins with case access use Dispute Center to compare statements, inspect booking evidence, assign a reviewer and record a resolution. Financial actions keep their separate permission checks.
+- The theme switch stores a browser preference. Workspace guide progress is saved per account and role on that device. Use Workspace guide on Overview to repeat a dismissed tour.

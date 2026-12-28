@@ -96,6 +96,7 @@ const {
       assert.equal((await api(c, prices)).range, null);
       await Booking.collection.insertOne(samples[2]);
       assert.deepEqual((await api(c, prices)).range, { _id: null, low: 500, high: 800, count: 3 });
+      assert.equal((await api(c,prices)).estimate.amount,700);
       await Booking.deleteMany({ _id: { $in: samples.map(s => s._id) } });
       // Exercise both roles, retries, OTP lockout and the approval boundary.
       const booking = await Booking.create({
@@ -518,6 +519,47 @@ const {
         address:"Badda", area:"Badda",preferredStart:new Date(Date.now()+86400000),
         createdAt:new Date(Date.now()-3*3600000),
       });
+      for (const denied of [c,p,support,finance]) await api(denied,desk+"live",undefined,403);
+      await api(admin,desk+"live?kind=unknown",undefined,400);
+      const demand = await api(operations,desk+"live?kind=requests");
+      assert(demand.rows.some(row=>row._id===waiting.id && !row.address));
+      assert(demand.byArea.some(area=>area._id==="Badda"));
+      const { io:openSocket } = require("socket.io-client");
+      const { getClientOrigin } = await import("../src/utils/clientOrigin.js");
+      const sessions = [];
+      const connect = async user => {
+        const client = openSocket("http://127.0.0.1:"+server.address().port,{
+          auth:{token:generateAccessToken(user)},extraHeaders:{Origin:getClientOrigin()},
+          transports:["websocket"],reconnection:false,forceNew:true,
+        });
+        sessions.push(client);
+        await new Promise((resolve,reject)=>{
+          client.once("connect",resolve);
+          client.once("connect_error",reject);
+        });
+        return client;
+      };
+      try {
+        const monitor = await connect(operations);
+        const changed = new Promise(resolve=>monitor.once("operations:changed",()=>resolve(true)));
+        await connect(p);
+        await connect(p);
+        const pendingProvider = { _id:id(),role:"provider",providerVerification:"pending",isActive:true,
+          name:"Pending",email:"pending@example.test",tokenVersion:0 };
+        await User.collection.insertOne(pendingProvider);
+        await connect(pendingProvider);
+        const live = await api(admin,desk+"live?kind=providers");
+        assert.equal(live.counts.providers,1);
+        assert.equal(live.rows[0]._id,String(p._id));
+        assert.equal(live.rows[0].email,undefined);
+        assert(await Promise.race([changed,new Promise(resolve=>setTimeout(resolve,4000).unref())]));
+        const testJob = id();
+        await Booking.collection.insertOne({_id:testJob,status:"confirmed",startTime:new Date(Date.now()-60000),provider:p._id});
+        assert((await api(admin,desk+"live?kind=late")).rows.some(row=>row._id===String(testJob)));
+        await Booking.updateOne({_id:testJob},{$set:{status:"in-progress"}});
+        assert((await api(operations,desk+"live")).rows.some(row=>row._id===String(testJob)));
+        await Booking.deleteOne({_id:testJob});
+      } finally { sessions.forEach(client=>client.close()); }
       const attention = await api(operations,desk+"attention");
       assert.equal(attention.counts.unmatched,1);
       assert.equal(attention.counts.refunds,undefined);
@@ -537,6 +579,35 @@ const {
       await api(support,"admin/providers/pending",undefined,401);
       support.tokenVersion++;
       await api(support,"admin/providers/pending");
+      const pack = {tier:"Basic",category:"Cleaning",price:900,scope:"Two rooms",minutes:60};
+      const listing = {serviceCategories:["Cleaning"],serviceAreas:["Badda"],serviceCharges:[{category:"Cleaning",unit:"per job",amount:1234}],servicePackages:[pack]};
+      await api(p,"profile/me",{...listing,servicePackages:[pack,pack]},400,"PUT");
+      assert.equal((await api(p,"profile/me",listing,200,"PUT")).profile.servicePackages[0].price,900);
+      const fallback = await api(c,prices);
+      assert.deepEqual(fallback.estimate,{amount:1234,count:1,source:"rates"});
+      const series = {...pin,description:"Clean two rooms",category:"Cleaning",preferredStart:"2036-05-01T06:00:00Z",
+        estimatedDurationMinutes:60,budget:900,targetProvider:String(p._id),packageTier:"Basic",
+        packageScope:"Two rooms",repeat:{days:7,count:3}};
+      await api(c,"service-requests",{...series,budget:1},409);
+      await api(c,"service-requests",{...series,urgent:true},400);
+      const batch = await api(c,"service-requests",series,201);
+      const visits = await m.model("ServiceRequest").find({seriesId:batch.seriesId}).sort({visitNumber:1});
+      assert.equal(visits.length,3);
+      assert.equal(visits[2].preferredStart-visits[0].preferredStart,14*86400000);
+      assert.equal(visits[2].requestedPackage.price,900);
+      const visible = await api(p,"marketplace/requests");
+      assert(visible.serviceRequests.some(r=>r.seriesId===batch.seriesId && r.requestedPackage.tier==="Basic"));
+      await api(c,"service-requests",{...series,repeat:{count:9,days:7}},400);
+      const dispute = (await api(c,"complaints",{bookingId:booking.id,category:"service",
+        subject:"Disputed completion",description:"Please check the completion photos."},201)).complaint;
+      const statementPath = "complaints/"+dispute._id+"/statements";
+      await api(await User.findById(applicant._id),statementPath,{text:"Not my case"},404);
+      await api(p,statementPath,{text:"The work photos are in the booking."},201);
+      assert.equal((await api(c,statementPath,{text:"I reviewed the photos."},201)).statements.length,2);
+      assert((await api(operations,"complaints?disputes=true")).complaints.some(x=>x._id===dispute._id));
+      await api(finance,"complaints?disputes=true",undefined,403);
+      await m.model("Complaint").updateOne({_id:dispute._id},{$set:{status:"resolved"}});
+      await api(c,statementPath,{text:"Closed"},404);
       // Round-trip actual BSON documents and indexes to a separate disposable database.
       const source = m.connection.db;
       const restored = m.connection.getClient().db("restore_check");

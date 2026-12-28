@@ -368,65 +368,86 @@ export const createServiceRequest = async (req, res) => {
       }
     }
 
-    let serviceRequest;
+    const repeat = body.repeat;
+    if (repeat !== undefined && (!repeat || ![7,14].includes(repeat.days) ||
+        !Number.isInteger(repeat.count) || repeat.count<2 || repeat.count>8 || data.urgent))
+      return res.status(400).json({message:"Choose 2–8 weekly or fortnightly visits for a non-urgent request."});
+    if (body.packageTier !== undefined) {
+      const provider = targetProvider && await User.findById(targetProvider).select("servicePackages").lean();
+      const selected = provider?.servicePackages?.find(p=>p.category===data.category && p.tier===body.packageTier);
+      if (!selected || selected.price!==Number(data.budget) || selected.minutes!==duration || selected.scope!==body.packageScope)
+        return res.status(409).json({message:"Package details changed. Reload and choose the package again."});
+      data.requestedPackage = selected;
+    }
+    const visits = Array.from({length:repeat?.count ?? 1}, (_,i)=>
+      new Date(+new Date(data.preferredStart)+i*(repeat?.days ?? 0)*86400000));
+    const seriesId = repeat ? new mongoose.Types.ObjectId() : null;
+    let created;
     let providerNotifications = [];
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
-        [serviceRequest] = await ServiceRequest.create(
-          [{
-            customer: req.user._id,
-            ...data,
-            targetProvider,
-            title: typeof data.title === "string" && data.title.trim()
-              ? data.title.trim()
-              : data.category.trim(),
-            category: data.category.trim(),
-            description: data.description.trim(),
-            address: data.address.trim(),
-            preferredStart: new Date(data.preferredStart),
-            estimatedDurationMinutes: duration,
-            status: "active",
-            progressStatus: "requested",
-            statusHistory: [
-              {
-                status: "requested",
-                changedAt: new Date(),
-                changedBy: req.user._id,
-              },
-            ],
-          }],
-          { session }
-        );
-
-        const providerMatchFilter = targetProvider
-          ? null
-          : buildProviderMatchFilter(serviceRequest);
-        const matchingProviders = targetProvider
-          ? [{ _id: targetProvider }]
-          : providerMatchFilter
-            ? await User.find(providerMatchFilter)
-              .select("_id")
-              .session(session)
-              .lean()
-            : [];
-        const availableProviderIds = await filterAvailableProviders(
-            matchingProviders.map((provider) => provider._id),
-            serviceRequest
+        created = [];
+        providerNotifications = [];
+        for (const [index,preferredStart] of visits.entries()) {
+          const [serviceRequest] = await ServiceRequest.create(
+            [{
+              customer: req.user._id,
+              ...data,
+              targetProvider,
+              title: typeof data.title === "string" && data.title.trim()
+                ? data.title.trim()
+                : data.category.trim(),
+              category: data.category.trim(),
+              description: data.description.trim(),
+              address: data.address.trim(),
+              preferredStart,
+              ...(seriesId && {seriesId,visitNumber:index+1,visitCount:visits.length}),
+              estimatedDurationMinutes: duration,
+              status: "active",
+              progressStatus: "requested",
+              statusHistory: [
+                {
+                  status: "requested",
+                  changedAt: new Date(),
+                  changedBy: req.user._id,
+                },
+              ],
+            }],
+            { session }
           );
-        const area = serviceRequest.customArea || serviceRequest.area || serviceRequest.address;
-        providerNotifications = await createProviderNotifications({
-          entries: availableProviderIds.map((providerId) => ({
-            providerId,
-            targetPath: `/provider/requests?requestId=${serviceRequest._id}`,
-          })),
-          type: "new-job-available",
-          title: serviceRequest.urgent ? "Urgent repair request" : "New job request",
-          message: (serviceRequest.urgent ? "Urgent: " : "") + serviceRequest.category + " job available in " + area + ".",
-          requestId: serviceRequest._id,
-          session,
-          emit: false,
-        });
+
+          const providerMatchFilter = targetProvider
+            ? null
+            : buildProviderMatchFilter(serviceRequest);
+          const matchingProviders = targetProvider
+            ? [{ _id: targetProvider }]
+            : providerMatchFilter
+              ? await User.find(providerMatchFilter)
+                .select("_id")
+                .session(session)
+                .lean()
+              : [];
+          const availableProviderIds = await filterAvailableProviders(
+              matchingProviders.map((provider) => provider._id),
+              serviceRequest
+            );
+          const area = serviceRequest.customArea || serviceRequest.area || serviceRequest.address;
+          const notices = await createProviderNotifications({
+            entries: availableProviderIds.map((providerId) => ({
+              providerId,
+              targetPath: `/provider/requests?requestId=${serviceRequest._id}`,
+            })),
+            type: "new-job-available",
+            title: serviceRequest.urgent ? "Urgent repair request" : "New job request",
+            message: (serviceRequest.urgent ? "Urgent: " : "") + serviceRequest.category + " job available in " + area + ".",
+            requestId: serviceRequest._id,
+            session,
+            emit: false,
+          });
+          created.push(serviceRequest);
+          providerNotifications.push(...notices);
+        }
       });
     } finally {
       await session.endSession();
@@ -435,22 +456,25 @@ export const createServiceRequest = async (req, res) => {
     keepUploadedFiles = true;
     emitProviderNotifications(providerNotifications);
 
-    emitToUsers([serviceRequest.customer], "request:updated", {
-      requestId: serviceRequest._id.toString(),
-      status: serviceRequest.status,
-    });
-    emitRequestToProviders(serviceRequest.targetProvider, {
-      requestId: serviceRequest._id.toString(),
-      status: serviceRequest.status,
-      ...(serviceRequest.targetProvider ? {
-        directRequest: true,
-        message: "A customer sent you a direct service request.",
-      } : {}),
-    });
+    for (const serviceRequest of created) {
+      emitToUsers([serviceRequest.customer], "request:updated", {
+        requestId: serviceRequest._id.toString(),
+        status: serviceRequest.status,
+      });
+      emitRequestToProviders(serviceRequest.targetProvider, {
+        requestId: serviceRequest._id.toString(),
+        status: serviceRequest.status,
+        ...(serviceRequest.targetProvider ? {
+          directRequest: true,
+          message: "A customer sent you a direct service request.",
+        } : {}),
+      });
+    }
     return res.status(201).json({
       success: true,
       message: "Service request created successfully.",
-      serviceRequest,
+      serviceRequest:created[0],
+      ...(seriesId && {seriesId,visitIds:created.map(item=>item._id)}),
     });
   } catch (error) {
     console.error("Create service request error:", error);
@@ -639,6 +663,11 @@ export const updateServiceRequest = async (req, res) => {
       if (directError) return res.status(400).json({ success: false, message: directError });
     }
 
+    if (serviceRequest.requestedPackage && (merged.category !== serviceRequest.category ||
+        Number(merged.budget)!==serviceRequest.requestedPackage.price ||
+        Number(merged.estimatedDurationMinutes)!==serviceRequest.requestedPackage.minutes))
+      data.requestedPackage = null;
+
     const changedCoreFields = getChangedCoreFields(serviceRequest, data);
 
     if (data.estimatedDurationMinutes !== undefined) {
@@ -756,9 +785,12 @@ export const updateServiceRequest = async (req, res) => {
     }
 
     const retainedImages = new Set(updatedRequest.referenceImages);
-    await removeRequestImages(
-      serviceRequest.referenceImages.filter((image) => !retainedImages.has(image))
-    );
+    const removed = serviceRequest.referenceImages.filter(image=>!retainedImages.has(image));
+    // Repeated visits share the original customer uploads.
+    const shared = removed.length ? await ServiceRequest.distinct("referenceImages",{
+      customer:req.user._id, referenceImages:{$in:removed},
+    }) : [];
+    await removeRequestImages(removed.filter(image=>!shared.includes(image)));
 
     emitToUsers([updatedRequest.customer], "request:updated", {
       requestId: updatedRequest._id.toString(),

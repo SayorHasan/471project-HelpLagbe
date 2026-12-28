@@ -16,6 +16,15 @@ const queues = {
   providers: ["Online providers", Users, "Connected, approved providers. Accepting work reflects their preference, not schedule availability."],
 };
 
+const failureMessages = {
+  401: "Your session expired. Sign in again.",
+  403: "Live Operations requires Operations or Super Admin access.",
+  404: "The connected API does not have the Live Operations endpoint. Check the API address and backend version.",
+  429: "Too many updates. Please wait before refreshing.",
+  invalid: "The API returned an unexpected response. Check the API address and backend version.",
+  network: "Cannot reach the operations API. Check your connection. Updates will retry automatically.",
+};
+
 function Record({ row, kind }) {
   if (kind === "providers") return <Link to={"/admin/people/"+row._id}>
     <div><strong>{row.name}</strong><small>{row.serviceCategories?.join(", ")}</small></div>
@@ -42,24 +51,33 @@ export default function LiveOperations() {
   const page = Math.min(10000,Math.max(1,parseInt(params.get("page"),10)||1));
   const [snapshot,setSnapshot] = useState(null);
   const [connected,setConnected] = useState(false);
-  const [failed,setFailed] = useState(false);
+  const [failure,setFailure] = useState(null);
+  const failed = failure !== null;
   const [revision,refresh] = useState(0);
   useEffect(()=>{
     const controller = new AbortController();
-    let loading = false, queued = false;
+    let loading = false, queued = false, blocked = false;
     async function load() {
-      if (document.hidden || controller.signal.aborted) return;
+      if (blocked || document.hidden || controller.signal.aborted) return;
       if (loading) { queued = true; return; }
       loading = true;
       try {
-        const {data} = await api.get("/admin/desk/live",{params:{kind,page},signal:controller.signal});
+        const {data} = await api.get("/admin/desk/live",{params:{kind,page},signal:controller.signal,timeout:15000});
         if (controller.signal.aborted) return;
+        if (!data?.counts || !Array.isArray(data.rows) || !Array.isArray(data.byArea) ||
+            !Number.isFinite(Date.parse(data.asOf))) {
+          setFailure("invalid");
+          blocked=true;
+          return;
+        }
         setSnapshot({...data,kind,page});
-        setFailed(false);
+        setFailure(null);
       } catch (error) {
         if (controller.signal.aborted) return;
-        if ([401,403].includes(error.response?.status)) setSnapshot(null);
-        setFailed(true);
+        const status = error.response?.status;
+        if ([401,403].includes(status)) setSnapshot(null);
+        blocked = [401,403,404].includes(status);
+        setFailure(status || "network");
       } finally {
         loading=false;
         if (queued) { queued=false; load(); }
@@ -96,7 +114,12 @@ export default function LiveOperations() {
         <button onClick={()=>refresh(n=>n+1)}><RefreshCw size={15}/>Refresh</button>
       </div>
     </header>
-    {failed && <p role="alert">Could not refresh operations. {snapshot && "Showing the last successful update."} Try Refresh.</p>}
+    {failed && <p role="alert">
+      {failureMessages[failure] || "Operations API error ("+failure+"). Updates will retry automatically."}
+      {snapshot && " Showing the last successful update."}
+    </p>}
+    {!snapshot && failed && <Link to="/admin/attention">Open Needs Attention →</Link>}
+    {(!failed || snapshot) && <>
     <div className="live-metrics">
       {Object.entries(queues).map(([key,[label,Icon]])=>
         <button key={key} aria-pressed={kind===key} onClick={()=>setParams({kind:key})}>
@@ -128,5 +151,6 @@ export default function LiveOperations() {
         <Link to="/admin/attention">Needs attention →</Link>
       </aside>
     </div>
+    </>}
   </div>;
 }

@@ -83,6 +83,11 @@ const complaintSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
+    statements: [{
+      role: {type:String, enum:["customer","provider"], required:true},
+      text: {type:String,required:true,maxlength:1000},
+      createdAt: {type:Date, default:Date.now},
+    }],
     timeline: {
       type: [complaintTimelineSchema],
       default: [],

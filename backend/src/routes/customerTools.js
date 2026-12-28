@@ -69,9 +69,26 @@ router.get("/prices", async (req, res) => {
   const [range] = await Booking.aggregate([
     { $match: { status: "completed", jobCategory: category, serviceArea: area, agreedPrice: { $gt: 0 } } },
     { $sort: { startTime: -1 } }, { $limit: 50 },
-    { $group: { _id: null, low: { $min: "$agreedPrice" }, high: { $max: "$agreedPrice" }, count: { $sum: 1 } } },
+    { $group: { _id: null, prices: { $push:"$agreedPrice" }, low: { $min: "$agreedPrice" }, high: { $max: "$agreedPrice" }, count: { $sum: 1 } } },
     { $match: { count: { $gte: 3 } } },
   ]);
-  res.json({ range: range || null });
+  let values = range?.prices;
+  if (range) delete range.prices;
+  if (!values) {
+    const rates = await User.aggregate([
+      {$match:{...active,serviceAreas:area,serviceCategories:category}},
+      {$unwind:"$serviceCharges"},
+      {$match:{"serviceCharges.category":category,"serviceCharges.unit":"per job","serviceCharges.amount":{$gt:0}}},
+      {$limit:50},{$project:{amount:"$serviceCharges.amount"}},
+    ]);
+    values = rates.map(r=>r.amount);
+  }
+  values.sort((a,b)=>a-b);
+  const mid = Math.floor(values.length/2);
+  const estimate = values.length ? {
+    amount:Math.round((values[mid]+values[Math.floor((values.length-1)/2)])/2),
+    count:values.length,source:range ? "jobs" : "rates",
+  } : null;
+  res.json({range:range || null,estimate});
 });
 export default router;

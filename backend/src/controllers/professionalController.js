@@ -294,7 +294,7 @@ export const getProfessionalById = async (req, res) => {
       { $inc: { profileViews: 1 } },
       { returnDocument: "after", timestamps: false }
     ).select(
-      "name profileImage phone skills experienceYears serviceCategories serviceAreas serviceCharges portfolioImages createdAt profileViews"
+      "name profileImage phone skills experienceYears serviceCategories serviceAreas serviceCharges servicePackages portfolioImages createdAt profileViews"
     );
 
     if (!professional) {

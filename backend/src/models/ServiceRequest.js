@@ -20,6 +20,12 @@ const serviceRequestSchema = new mongoose.Schema(
 
     // Null denotes a public marketplace request. A selected professional
     // can receive a private request without bypassing the quotation process.
+    seriesId: mongoose.Schema.Types.ObjectId,
+    visitNumber: Number,
+    visitCount: Number,
+    requestedPackage: {
+      type: new mongoose.Schema({ tier:String, category:String, scope:String, price:Number, minutes:Number },{_id:false}),
+    },
     targetProvider: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

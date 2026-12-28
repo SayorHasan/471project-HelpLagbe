@@ -32,6 +32,20 @@ const presentComplaint = (complaint) => {
   return { ...result, sla: getComplaintSla(result) };
 };
 
+async function notifyOtherParty(complaint,actor) {
+  if (!complaint.booking || !complaint.againstUser) return;
+  const filedByActor = String(complaint.complainant)===String(actor._id);
+  const role = actor.role==="customer" ? "provider" : "customer";
+  try {
+    await createAdministrativeNotifications([{
+      recipientId:filedByActor ? complaint.againstUser : complaint.complainant,
+      type:"complaint-updated", title:"Booking dispute",
+      message:"A booking dispute has been updated. Review the case and respond in Complaints.",
+      targetPath:"/"+role+"/complaints",
+    }]);
+  } catch { console.warn("Dispute participant notification unavailable."); }
+}
+
 export const createComplaint = async (req, res) => {
   try {
     const { bookingId, category, subject, description } = req.body || {};
@@ -102,6 +116,7 @@ export const createComplaint = async (req, res) => {
     });
 
     emitComplaintChanged(complaint);
+    await notifyOtherParty(complaint,req.user);
     try {
       await notifyAllAdmins({
         type: "admin-new-complaint",
@@ -168,6 +183,27 @@ export const getMyComplaints = async (req, res) => {
   }
 };
 
+export const addStatement = async (req,res) => {
+  const text = req.body?.text;
+  if (!mongoose.isObjectIdOrHexString(req.params.complaintId) ||
+      typeof text !== "string" || !text.trim() || text.length>1000)
+    return res.status(400).json({message:"Enter a statement of 1–1000 characters."});
+  const updated = await Complaint.findOneAndUpdate({
+    _id:req.params.complaintId, booking:{$ne:null},status:{$in:["open","in-review"]},
+    $or:[{complainant:req.user._id},{againstUser:req.user._id}],
+    "statements.19":{$exists:false},
+  },{$push:{statements:{role:req.user.role,text:text.trim()}}},
+  {returnDocument:"after",runValidators:true});
+  if (!updated) return res.status(404).json({message:"Case unavailable, closed or at the 20-statement limit."});
+  emitComplaintChanged(updated);
+  await notifyOtherParty(updated,req.user);
+  try {
+    await notifyAllAdmins({type:"admin-new-complaint",title:"New dispute statement",
+      message:"A booking dispute has a new statement.",targetPath:"/admin/disputes?complaintId="+updated.id});
+  } catch { console.warn("Dispute notification unavailable."); }
+  res.status(201).json({statements:updated.statements});
+};
+
 export const getAllComplaints = async (req, res) => {
   try {
     const pagination = parsePagination(req.query);
@@ -177,6 +213,7 @@ export const getAllComplaints = async (req, res) => {
 
     const filter = {};
 
+    if (req.query.disputes === "true") filter.booking = {$ne:null};
     if (req.query.complaintId !== undefined) {
       if (!mongoose.isObjectIdOrHexString(req.query.complaintId)) {
         return res.status(400).json({ message: "Invalid complaint ID." });

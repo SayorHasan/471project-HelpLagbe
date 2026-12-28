@@ -10,7 +10,8 @@ import Quotation from "../models/Quotation.js";
 import ServiceRequest from "../models/ServiceRequest.js";
 import AdminAuditLog from "../models/AdminAuditLog.js";
 import { can, requireAccess, adminLevel } from "../utils/adminAccess.js";
-import { disconnectUserSockets } from "../realtime.js";
+import Availability from "../models/Availability.js";
+import { connectedProviders, disconnectUserSockets } from "../realtime.js";
 
 const router = Router();
 const isId = mongoose.isObjectIdOrHexString;
@@ -204,6 +205,49 @@ router.get("/attention",async (req,res) => {
     return [key,result?.count || 0];
   }));
   res.json({counts:Object.fromEntries(counts)});
+});
+
+router.get("/live",requireAccess("matching"),async (req,res) => {
+  const kind = req.query.kind ?? "active";
+  if (!["active","scheduled","late","requests","providers"].includes(kind)) return res.sendStatus(400);
+  const now = new Date();
+  const active = {status:"in-progress"};
+  const scheduled = {status:"confirmed",startTime:{$gte:now}};
+  const late = {status:"confirmed",startTime:{$lt:now}};
+  const open = {status:"active",preferredStart:{$gt:now}};
+  const page = query => query.skip(req.offset).limit(size+1).lean();
+
+  async function presence() {
+    const ids = await connectedProviders();
+    if (!ids) return {count:null,rows:[]};
+    const query = User.find({_id:{$in:ids},role:"provider",providerVerification:"approved",isActive:true});
+    if (kind !== "providers") return {count:await query.countDocuments(),rows:[]};
+    const [count,people] = await Promise.all([
+      query.clone().countDocuments(),
+      page(query.select("name serviceAreas serviceCategories").sort({name:1,_id:1})),
+    ]);
+    const paused = new Set((await Availability.distinct("provider",{
+      provider:{$in:people.map(p=>p._id)},online:false,
+    })).map(String));
+    return {count,rows:people.map(p=>({...p,accepting:!paused.has(String(p._id))}))};
+  }
+
+  const [providers,inProgress,upcoming,pastStart,requests,byArea,records] = await Promise.all([
+    presence(),
+    Booking.countDocuments(active), Booking.countDocuments(scheduled), Booking.countDocuments(late),
+    ServiceRequest.countDocuments(open),
+    ServiceRequest.aggregate([{$match:open},{$group:{_id:"$area",count:{$sum:1}}},
+      {$sort:{count:-1,_id:1}},{$limit:5}]),
+    kind==="providers" ? null : kind==="requests"
+      ? page(ServiceRequest.find(open).select("requestId title category area urgent preferredStart customer createdAt")
+        .sort({urgent:-1,preferredStart:1,_id:1}))
+      : page(Booking.find({active,scheduled,late}[kind])
+        .select("jobTitle jobCategory serviceArea startTime endTime arrivedAt onTheWayAt workSubmittedAt")
+        .populate("provider","name").sort({startTime:1,_id:1})),
+  ]);
+  const rows = records ?? providers.rows;
+  res.json({asOf:now,counts:{active:inProgress,scheduled:upcoming,late:pastStart,
+    requests,providers:providers.count},byArea,rows:rows.slice(0,size),more:rows.length>size});
 });
 
 router.get("/reports",requireAccess("reports"),async (req,res) => {

@@ -2,6 +2,7 @@ import { requireAccess } from "../utils/adminAccess.js";
 import express from "express";
 import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
 import {
+  addStatement,
   createComplaint,
   getMyComplaints,
   getAllComplaints,
@@ -14,6 +15,7 @@ router.use(protect, requireAccess("cases"));
 
 router.post("/", authorizeRoles("customer", "provider"), createComplaint);
 
+router.post("/:complaintId/statements", authorizeRoles("customer", "provider"), addStatement);
 router.get("/me", authorizeRoles("customer", "provider"), getMyComplaints);
 
 router.get("/", authorizeRoles("admin"), getAllComplaints);

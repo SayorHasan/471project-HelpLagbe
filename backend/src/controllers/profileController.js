@@ -92,6 +92,28 @@ export const updateMyProfile = async (req, res) => {
         user.serviceLocation = body.serviceLocation;
       }
 
+      if (body.servicePackages !== undefined) {
+        const packages = body.servicePackages;
+        const keys = new Set();
+        if (!Array.isArray(packages) || packages.length > 30)
+          return res.status(400).json({message:"Choose up to 30 packages."});
+        for (const item of packages) {
+          if (!item || typeof item.category !== "string" || !user.serviceCategories.includes(item.category) ||
+              !["Basic","Standard","Premium"].includes(item.tier) ||
+              typeof item.scope !== "string" || !item.scope.trim() || item.scope.length > 300 ||
+              !Number.isInteger(item.price) || item.price < 1 || item.price > 10000000 ||
+              !Number.isInteger(item.minutes) || item.minutes < 15 || item.minutes > 1440)
+            return res.status(400).json({message:"Check the category, scope, whole taka price and duration of each package."});
+          const key = JSON.stringify([item.category,item.tier]);
+          if (keys.has(key)) return res.status(400).json({message:"Use each tier once per category."});
+          keys.add(key);
+        }
+        user.servicePackages = packages.map(({category,tier,scope,price,minutes}) =>
+          ({category,tier,scope:scope.trim(),price,minutes}));
+      } else if (body.serviceCategories !== undefined) {
+        user.servicePackages = (user.servicePackages || []).filter(p=>user.serviceCategories.includes(p.category));
+      }
+
       if (body.serviceCharges !== undefined) {
         if (!Array.isArray(body.serviceCharges)) {
           return res.status(400).json({
@@ -317,7 +339,7 @@ export const getProviderPublicProfile = async (req, res) => {
       providerVerification: "approved",
       isActive: true,
     }).select(
-      "name profileImage skills experienceYears serviceCategories serviceAreas serviceCharges portfolioImages createdAt"
+      "name profileImage skills experienceYears serviceCategories serviceAreas serviceCharges servicePackages portfolioImages createdAt"
     );
 
     if (!provider) {
