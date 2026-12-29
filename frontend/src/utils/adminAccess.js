@@ -1,5 +1,5 @@
 const sections = {
-  live:"matching", users:"users", providers:"providers", bookings:"users", disputes:"cases", complaints:"cases", finance:"finance",
+  executive:"controls", live:"matching", users:"users", providers:"providers", bookings:"users", disputes:"cases", complaints:"cases", finance:"finance",
   "audit-logs":"audit", unmatched:"requests", reports:"reports", people:"users", jobs:"bookings",
 };
 export function hasAccess(user,permission) {

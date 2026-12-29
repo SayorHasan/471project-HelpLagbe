@@ -1,3 +1,4 @@
+import { RecentPros } from "../../components/Business";
 import { useCatalogue } from "../../services/catalogue";
 import { T } from "../../Language";
 import { useEffect, useRef, useState } from "react";
@@ -90,7 +91,7 @@ function Packages({ provider, filters, canRequest }) {
   return <details className="directory-packages" open={Boolean(filters.packages)}>
     <summary><T>Service packages</T> ({options.length})</summary>
     {options.map(pack => <section key={pack._id || pack.category + pack.tier}>
-      <strong>{pack.category} · {pack.tier}</strong>
+      <strong>{pack.category} · {pack.tier}{pack.instant && " · Instant option"}</strong>
       <span>৳{pack.price.toLocaleString("en-BD")} · {pack.minutes} <T>minutes</T></span>
       <p>{pack.scope}</p>
       {filters.start && pack.minutes !== Number(filters.duration) &&
@@ -673,6 +674,7 @@ export default function FindProfessionals() {
         </>
       )}
 
+      <RecentPros />
       {selectedProvider && (
         <div
           className="professional-quick-view-backdrop"

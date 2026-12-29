@@ -68,6 +68,7 @@ const availabilitySchema = new mongoose.Schema(
         default: 0,
     },
 
+    revisitSlots: [{ booking: mongoose.Schema.Types.ObjectId, startTime:Date, endTime:Date }],
     timezone: {
       type: String,
       default: "Asia/Dhaka",

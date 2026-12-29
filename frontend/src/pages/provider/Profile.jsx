@@ -174,7 +174,7 @@ function ProviderProfile() {
         serviceAreas,
         serviceLocation: serviceLocationCoordinates,
         serviceCharges,
-        servicePackages:packages.map(item=>({...item,price:Number(item.price),minutes:Number(item.minutes)})),
+        servicePackages:packages.map(item=>({...item,price:Number(item.price),minutes:Number(item.minutes),discountCap:Number(item.discountCap || 0),warrantyDays:Number(item.warrantyDays || 0)})),
       });
  
       const saved = response.profile;
@@ -532,6 +532,15 @@ function ProviderProfile() {
                 <label>Minutes<select value={item.minutes} onChange={change("minutes")}>
                   {[...new Set([30,60,90,120,180,240,480,Number(item.minutes)])].map(n=><option key={n}>{n}</option>)}
                 </select></label>
+                <label className="feature-wide">
+                  <input type="checkbox" checked={!!item.instant} onChange={e=>setPackages(packages.map((p,n)=>n===i?{...p,instant:e.target.checked}:p))} />
+                  Allow customers to book this scope immediately during available hours
+                </label>
+                {item.instant && <>
+                  <label>Maximum provider-funded coupon (%)<input type="number" min="0" max="50" value={item.discountCap ?? 0} onChange={change("discountCap")}/></label>
+                  <label>Warranty days<input type="number" min="0" max="365" value={item.warrantyDays ?? 0} onChange={change("warrantyDays")}/></label>
+                  <small className="feature-wide">Zero disables discounts or warranty. A coupon reduces your agreed price.</small>
+                </>}
                 <label className="feature-wide">What's included<textarea maxLength={300} required value={item.scope} onChange={change("scope")}/></label>
                 <button type="button" onClick={()=>setPackages(packages.filter((_,n)=>n!==i))}><T>Remove</T></button>
               </div>;

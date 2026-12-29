@@ -1,3 +1,4 @@
+import api from "../../services/api";
 import { useCatalogue } from "../../services/catalogue";
 import { SavedPlaces, PriceRange } from "../../components/customer/CustomerTools";
 import { T } from "../../Language";
@@ -60,7 +61,7 @@ const emptyForm = (service) => ({
 });
  
 function CreateRequest() {
-  useCatalogue();
+  const catalogue = useCatalogue();
   const navigate = useNavigate();
   const { requestId } = useParams();
   const isEditing = Boolean(requestId);
@@ -94,6 +95,27 @@ function CreateRequest() {
   const repeatDays = !isEditing && !formData.urgent ? interval : 0;
   const options = directProvider?.servicePackages?.filter(p=>p.category===formData.category) || [];
   const pack = options.find(p=>p.tier===tier && p.price===Number(formData.budget) && p.minutes===Number(formData.estimatedDurationMinutes));
+  const [instant, setInstant] = useState(false);
+  const [coupon, setCoupon] = useState("");
+  const [preview, setPreview] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const eligible = pack?.instant && !repeatDays && !isEditing && catalogue.instantEnabled !== false &&
+    formData.description.trim() === pack.scope;
+  const code = catalogue.couponsEnabled !== false && pack?.discountCap ? coupon.trim().toUpperCase() : "";
+  const termsKey = JSON.stringify([targetId,pack?.category,pack?.tier,pack?.price,pack?.minutes,pack?.scope,code]);
+  const discount = preview?.key === termsKey ? preview.pricing.discount : 0;
+  const total = pack?.price - discount;
+  async function checkCoupon() {
+    setChecking(true);
+    setError("");
+    try {
+      const { data } = await api.post("/business/preview",{providerId:targetId,category:pack.category,tier:pack.tier,code});
+      setPreview({...data,key:termsKey});
+    } catch (err) {
+      setPreview(null);
+      setError(err.response?.data?.message || "Coupon unavailable.");
+    } finally { setChecking(false); }
+  }
   const [loading, setLoading] = useState(isEditing || Boolean(targetId));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -324,7 +346,19 @@ function CreateRequest() {
           requestData.packageTier=pack.tier;
           requestData.packageScope=pack.scope;
         }
-        await createServiceRequest(requestData);
+        if (instant) {
+          if (!eligible || (code && !discount)) {
+            setError("Review the package and apply or clear the coupon first.");
+            return;
+          }
+          if (!window.confirm("Confirm this booking for ৳" + total.toLocaleString("en-BD") + " at " + formData.preferredStart.replace("T"," ") + " (Dhaka)?")) return;
+          Object.assign(requestData, {instant:true, coupon:code, expectedPrice:total, expectedWarranty:pack.warrantyDays || 0});
+        }
+        const result = await createServiceRequest(requestData);
+        if (result.booking?._id) {
+          navigate("/customer/bookings/"+result.booking._id);
+          return;
+        }
       }
       navigate("/customer/requests");
     } catch (requestError) {
@@ -807,6 +841,20 @@ function CreateRequest() {
                 </li>)}</ol>}
               </>}
             </div>}
+                {(eligible || instant) && <section className="hl-panel">
+                  <label><input type="checkbox" checked={instant} onChange={e=>setInstant(e.target.checked)} /> Book instantly without a quotation</label>
+                  {!eligible && <p role="alert">Restore the original package scope, price, duration and single visit or turn instant booking off.</p>}
+                  {eligible && instant && <>
+                    <strong>{pack.tier} · {pack.minutes} min · {pack.warrantyDays || 0} warranty days</strong>
+                    {!!pack.discountCap && catalogue.couponsEnabled !== false && <div className="hl-row">
+                      <label>Coupon<input value={coupon} maxLength={24} onChange={e=>setCoupon(e.target.value)}/></label>
+                      <button type="button" disabled={!code || checking} onClick={checkCoupon}>Apply coupon</button>
+                    </div>}
+                    <span>Package ৳{pack.price} − Discount ৳{discount}</span>
+                    <strong>Total ৳{total.toLocaleString("en-BD")}</strong>
+                    <small>Only the listed scope is included. Payment is due after completion.</small>
+                  </>}
+                </section>}
             <div className="request-form-submit-area">
               <div className="request-submit-note">
                 <ShieldCheck size={18} />
@@ -823,8 +871,8 @@ function CreateRequest() {
                     <T>Cancel request</T>
                   </button>
                 )}
-                <button type="submit" className="request-submit-button" disabled={saving || directUnavailable}>
-                  {saving ? "Saving request..." : isEditing ? "Save Changes" : repeatDays ? "Submit "+visits+" requests" : "Submit Request"}
+                <button type="submit" className="request-submit-button" disabled={saving || directUnavailable || checking || catalogue.maintenance || (instant && (!eligible || (!!code && !discount)))}>
+                  {saving ? "Saving request..." : instant ? "Confirm instant booking" : isEditing ? "Save Changes" : repeatDays ? "Submit "+visits+" requests" : "Submit Request"}
                   {!saving && <Send size={17} />}
                 </button>
               </div>

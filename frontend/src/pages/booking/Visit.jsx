@@ -1,3 +1,4 @@
+import { Revisit, Charges } from "../../components/Business";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../../services/api";
@@ -63,6 +64,8 @@ export default function Visit({ booking, customer, refresh, early, now }) {
         <Link to={report}><T>Report a problem</T></Link>
       </div> : <T>Awaiting customer review and completion code.</T>)}
     </>}
+    <Charges job={booking}/>
+    {done && (warrantyUntil || booking.revisit) && <Revisit job={booking} customer={customer} refresh={refresh}/>}
     {done && customer && <T>{booking.paymentStatus === "paid"
       ? "Download your invoice and rate the service." : "Complete payment to get your invoice."}</T>}
     {!!booking.warrantyDays && <span>{booking.warrantyDays} <T>warranty days</T>

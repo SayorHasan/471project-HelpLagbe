@@ -69,7 +69,10 @@ async function downloadDocument(booking, kind) {
     field("Category", booking.jobCategory || booking.request?.category || "Not recorded", 803);
     field("Scheduled time (Dhaka)", date(booking.startTime) +
       (booking.endTime ? "  –  " + date(booking.endTime) : ""), 938);
-    field("Agreed service charge", money(booking.agreedPrice), 1073);
+      if (booking.pricing?.discount) {
+        field("Package less coupon " + booking.pricing.coupon,
+          money(booking.pricing.packagePrice) + " − " + money(booking.pricing.discount), 1073);
+      } else field("Agreed service charge", money(booking.agreedPrice), 1073);
     banner("Invoice total", money(booking.agreedPrice), 1195);
     text("Status: " + (refunded ? "Refunded in full" : booking.paymentStatus || "unpaid"), 1430);
     text("This invoice lists service charges. It is not proof of payment.", 1490, 26, "#526172");

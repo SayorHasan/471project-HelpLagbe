@@ -3,6 +3,7 @@ import { SERVICE_AREAS, SERVICE_CATEGORIES } from "../utils/serviceOptions.js";
 export const Config = mongoose.model("MarketplaceConfig", new mongoose.Schema({
   key: { type: String, unique: true },
   areas: [String], categories: [String], archivedAreas: [String], archivedCategories: [String],
+  maintenance:Boolean, instantEnabled:Boolean, couponsEnabled:Boolean,
   announcement: String, version: { type: Number, default: 0 },
 }));
 const defaults = { areas: [...SERVICE_AREAS], categories: [...SERVICE_CATEGORIES] };

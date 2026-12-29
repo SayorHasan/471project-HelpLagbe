@@ -102,14 +102,17 @@ export const updateMyProfile = async (req, res) => {
               !["Basic","Standard","Premium"].includes(item.tier) ||
               typeof item.scope !== "string" || !item.scope.trim() || item.scope.length > 300 ||
               !Number.isInteger(item.price) || item.price < 1 || item.price > 10000000 ||
+              (item.instant !== undefined && typeof item.instant !== "boolean") ||
+              [ ["discountCap", 50], ["warrantyDays", 365] ].some(([key,max]) => item[key] !== undefined &&
+                (!Number.isInteger(item[key]) || item[key] < 0 || item[key] > max)) ||
               !Number.isInteger(item.minutes) || item.minutes < 15 || item.minutes > 1440)
             return res.status(400).json({message:"Check the category, scope, whole taka price and duration of each package."});
           const key = JSON.stringify([item.category,item.tier]);
           if (keys.has(key)) return res.status(400).json({message:"Use each tier once per category."});
           keys.add(key);
         }
-        user.servicePackages = packages.map(({category,tier,scope,price,minutes}) =>
-          ({category,tier,scope:scope.trim(),price,minutes}));
+        user.servicePackages = packages.map(({category,tier,scope,price,minutes,instant=false,discountCap=0,warrantyDays=0}) =>
+          ({category,tier,scope:scope.trim(),price,minutes,instant,discountCap,warrantyDays}));
       } else if (body.serviceCategories !== undefined) {
         user.servicePackages = (user.servicePackages || []).filter(p=>user.serviceCategories.includes(p.category));
       }

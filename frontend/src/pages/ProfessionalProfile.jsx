@@ -1,3 +1,5 @@
+import { rememberProfessional } from "../utils/business";
+import { useAuth } from "../context/useAuth";
 import { Favourite } from "../components/customer/CustomerTools";
 import { T } from "../Language";
 import { useEffect, useState } from "react";
@@ -84,6 +86,11 @@ export default function ProfessionalProfile() {
 
   const currentResult = profileResult?.id === id ? profileResult : null;
   const pro = currentResult?.professional;
+  const {user,loading} = useAuth();
+  const owner = user?.id || user?._id || "guest";
+  useEffect(() => {
+    if (!loading && pro) rememberProfessional(owner,pro);
+  },[owner,loading,pro]);
   const error = currentResult?.error;
 
   if (error) {

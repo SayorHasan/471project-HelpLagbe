@@ -20,7 +20,7 @@ const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" });
 export function conflicts(schedule, bookings, start, end) {
   const gap = (schedule?.bufferMinutes || 0) * 60000;
   let count = 0;
-  for (const b of bookings) {
+  for (const b of [...bookings, ...(schedule?.revisitSlots || [])]) {
     const from = new Date(b.startTime);
     if (b.status === "cancelled") continue;
     if (schedule?.dailyLimit && day.format(from) === day.format(start) && ++count >= schedule.dailyLimit) return true;

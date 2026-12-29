@@ -2,7 +2,7 @@ import { T } from "./Language";
 import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import ProtectedRoute from "./layouts/ProtectedRoute";
-import DashboardLayout from "./layouts/DashboardLayout";
+const DashboardLayout = lazy(() => import("./layouts/DashboardLayout"));
 import ApprovedProviderRoute from "./layouts/ApprovedProviderRoute";
 import EarlyStartPrompt from "./components/common/EarlyStartPrompt";
 import PaymentDuePrompt from "./components/common/PaymentDuePrompt";
@@ -37,6 +37,7 @@ const BookingPayment = lazy(() => import("./pages/booking/BookingPayment"));
 const FindProfessionals = lazy(() => import("./pages/customer/FindProfessionals"));
 const ProfessionalProfile = lazy(() => import("./pages/ProfessionalProfile"));
 const Workspace = lazy(() => import("./pages/booking/Workspace"));
+const BusinessPage = lazy(() => import("./pages/BusinessPage"));
 const ServiceHistory = lazy(() => import("./pages/history/ServiceHistory"));
 const MyComplaints = lazy(() => import("./pages/complaints/MyComplaints"));
 const AdminComplaints = lazy(() => import("./pages/admin/Complaints"));
@@ -96,7 +97,8 @@ function App() {
         <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
           <Route element={<DashboardLayout />}>
             <Route
-              path="/customer/dashboard"
+              path="/customer/household" element={<BusinessPage />} />
+              <Route path="/customer/dashboard"
               element={<CustomerDashboard />}
             />
             <Route
@@ -150,7 +152,8 @@ function App() {
         <Route element={<ProtectedRoute allowedRoles={["provider"]} />}>
           <Route element={<DashboardLayout />}>
             <Route
-              path="/provider/dashboard"
+              path="/provider/business" element={<BusinessPage />} />
+              <Route path="/provider/dashboard"
               element={<ProviderDashboard />}
             />
  
@@ -213,7 +216,8 @@ function App() {
         <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
           <Route element={<DashboardLayout />}>
             <Route
-              path="/admin/dashboard"
+              path="/admin/executive" element={<BusinessPage />} />
+              <Route path="/admin/dashboard"
               element={<AdminDashboard />}
             />
             <Route path="/admin/live" element={<LiveOperations />} />

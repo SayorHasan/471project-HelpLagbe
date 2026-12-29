@@ -1,3 +1,5 @@
+import { instantBooking } from "../services/instant.js";
+import { publishBooking } from "./bookingController.js";
 import { acceptsNewJob } from "../services/catalogue.js";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -379,6 +381,10 @@ export const createServiceRequest = async (req, res) => {
         return res.status(409).json({message:"Package details changed. Reload and choose the package again."});
       data.requestedPackage = selected;
     }
+    if (body.instant && (!targetProvider || !data.requestedPackage || repeat || body.instant !== true)) {
+      return res.status(400).json({message:"Choose a single, fixed package for instant booking."});
+    }
+    let confirmed;
     const visits = Array.from({length:repeat?.count ?? 1}, (_,i)=>
       new Date(+new Date(data.preferredStart)+i*(repeat?.days ?? 0)*86400000));
     const seriesId = repeat ? new mongoose.Types.ObjectId() : null;
@@ -417,6 +423,10 @@ export const createServiceRequest = async (req, res) => {
             { session }
           );
 
+          if (body.instant) {
+            confirmed = await instantBooking(serviceRequest,body,req.user,session);
+            continue;
+          }
           const providerMatchFilter = targetProvider
             ? null
             : buildProviderMatchFilter(serviceRequest);
@@ -454,6 +464,10 @@ export const createServiceRequest = async (req, res) => {
     }
 
     keepUploadedFiles = true;
+    if (confirmed) {
+      publishBooking(confirmed);
+      return res.status(201).json({success:true, booking:confirmed.booking});
+    }
     emitProviderNotifications(providerNotifications);
 
     for (const serviceRequest of created) {
@@ -477,6 +491,7 @@ export const createServiceRequest = async (req, res) => {
       ...(seriesId && {seriesId,visitIds:created.map(item=>item._id)}),
     });
   } catch (error) {
+    if (error.statusCode) return res.status(error.statusCode).json({message:error.message});
     console.error("Create service request error:", error);
     return res.status(500).json({
       success: false,

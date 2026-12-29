@@ -1,3 +1,4 @@
+import { Maintenance, WorkspaceSearch } from "../components/Business";
 import { ThemeToggle, WorkspaceGuide } from "../components/Preferences";
 import { adminPage, adminWorkspace } from "../utils/adminAccess";
 import { Announcement, PushSettings } from "../components/WorkspaceTools";
@@ -46,6 +47,7 @@ import "./dashboard.css";
 const navigation = {
   customer: [
     { label: "Overview", path: "/customer/dashboard", icon: LayoutDashboard },
+    { label: "Household records", path: "/customer/household", icon: ClipboardList },
     { label: "My Requests", path: "/customer/requests", icon: ClipboardList },
     { label: "My Bookings", path: "/customer/bookings", icon: BriefcaseBusiness },
     { label: "Service History", path: "/customer/history", icon: History },
@@ -56,6 +58,7 @@ const navigation = {
   ],
   provider: [
     { label: "Overview", path: "/provider/dashboard", icon: LayoutDashboard },
+    { label: "My business", path: "/provider/business", icon: BriefcaseBusiness },
     { label: "Find Requests", path: "/provider/requests", icon: ClipboardList },
     { label: "My Quotations", path: "/provider/quotations", icon: HandCoins },
     { label: "My Bookings", path: "/provider/bookings", icon: BriefcaseBusiness },
@@ -69,6 +72,7 @@ const navigation = {
   ],
   admin: [
     { label: "Overview", path: "/admin/dashboard", icon: LayoutDashboard },
+    { label: "Executive dashboard", path: "/admin/executive", icon: Activity },
     { label: "Live Operations", path: "/admin/live", icon: Activity },
     { label: "Global Search", path: "/admin/search", icon: Search },
     { label: "Needs Attention", path: "/admin/attention", icon: MessageSquareWarning },
@@ -719,6 +723,7 @@ function DashboardLayout() {
           </div>
 
           <div className="dashboard-header-actions">
+            <WorkspaceSearch menu={menuItems} user={user} />
             <ThemeToggle />
             <LanguageSwitch />
             <div className="notification-control" ref={notificationPanelRef}>
@@ -760,6 +765,7 @@ function DashboardLayout() {
         </header>
 
         <section className="dashboard-content">
+          <Maintenance />
           <Announcement />
           {location.pathname.endsWith("/dashboard") && <WorkspaceGuide key={user.id || user._id} user={user} menu={menuItems}/>}
           <Outlet />

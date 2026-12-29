@@ -19,6 +19,10 @@ const createAdmin = async () => {
       throw new Error("Admin password must contain at least 8 characters.");
     }
 
+    const adminLevel = process.argv[2] ?? "super";
+    if (process.argv.length > 3 || !["super","operations","support","finance"].includes(adminLevel)) {
+      throw new Error("Choose super, operations, support or finance.");
+    }
     await mongoose.connect(process.env.MONGODB_URI);
 
     const email = process.env.ADMIN_EMAIL.toLowerCase().trim();
@@ -46,11 +50,14 @@ const createAdmin = async () => {
       email,
       password: hashedPassword,
       role: "admin",
+      adminLevel,
+      emailVerified: true,
       providerVerification: "not-applicable",
       isActive: true,
     });
 
     console.log("Admin account created successfully.");
+    console.log(`Admin level: ${adminLevel}`);
     console.log(`Admin email: ${email}`);
   } catch (error) {
     console.error("Admin creation failed:", error.message);

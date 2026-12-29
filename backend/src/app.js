@@ -1,3 +1,4 @@
+import business from "./routes/business.js";
 import express from "express";
 import cors from "cors";
 import { randomUUID } from "node:crypto";
@@ -113,10 +114,18 @@ app.get("/api/health/ready", (req, res) => {
   });
 });
 
-app.use("/api", async (_req, _res, next) => {
-  if (mongoose.connection.readyState === 1) await refreshCatalogue();
+app.use("/api", async (req, res, next) => {
+  if (mongoose.connection.readyState === 1) {
+    const config = await refreshCatalogue();
+    // Keep administration, existing jobs, messaging, payment callbacks and support available.
+    if (config.maintenance && req.method === "POST" &&
+        /^\/(service-requests\/?$|quotations(?:\/|$)|bookings\/accept\/)/i.test(req.path)) {
+      return res.status(503).json({message:"Maintenance in progress. New jobs and offers are temporarily paused."});
+    }
+  }
   next();
 });
+app.use("/api/business", business);
 app.use("/api/push", pushRoutes);
 app.use("/api/operations", operations);
 app.use("/api/auth", authRoutes);

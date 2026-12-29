@@ -20,6 +20,7 @@ router.get("/catalogue", async (_, res) => {
   res.set("Cache-Control", "no-store").json({
     areas: config.areas.filter(a => !config.archivedAreas.includes(a)),
     categories: config.categories.filter(c => !config.archivedCategories.includes(c)),
+    maintenance:!!config.maintenance, instantEnabled:config.instantEnabled !== false, couponsEnabled:config.couponsEnabled !== false,
     announcement: config.announcement || "",
   });
 });

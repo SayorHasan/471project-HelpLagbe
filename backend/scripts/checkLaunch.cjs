@@ -608,6 +608,38 @@ const {
       await api(finance,"complaints?disputes=true",undefined,403);
       await m.model("Complaint").updateOne({_id:dispute._id},{$set:{status:"resolved"}});
       await api(c,statementPath,{text:"Closed"},404);
+      // Provider consent, transactional discounts and reserved revisit hours.
+      await api(finance,"business/controls",undefined,403);
+      await api(c,"business/executive",undefined,403);
+      await api(admin,"business/coupons",{code:"DEMO10",limit:2,percent:10,expires:"2039-01-01"},201);
+      await api(p,"availability/tools",{online:true,dailyLimit:0,bufferMinutes:0,radiusKm:0},200,"PUT");
+      const instant = {...series,description:pack.scope,repeat:undefined,preferredStart:"2037-06-10T06:00:00Z",
+        instant:true,coupon:"DEMO10",expectedPrice:810,expectedWarranty:14};
+      await api(c,"service-requests",instant,409);
+      await api(p,"profile/me",{...listing,servicePackages:[{...pack,instant:true,warrantyDays:14,discountCap:10}]},200,"PUT");
+      await api(c,"service-requests",{...instant,expectedPrice:1},409);
+      const fixed = (await api(c,"service-requests",instant,201)).booking;
+      assert.equal(fixed.agreedPrice,810);
+      assert.equal(fixed.pricing.discount,90);
+      await api(c,"service-requests",instant,409);
+      assert.equal((await api(admin,"business/controls")).coupons[0].used,1);
+      assert.equal((await api(c,"business/search?q="+fixed._id)).rows[0].id,fixed._id);
+      await api(p,"business/expenses",{date:"2025-02-01",amount:123,category:"Transport"},201);
+      const expense=(await api(p,"business/records")).expenses[0];
+      await api(c,"business/expenses/"+expense._id,undefined,403,"DELETE");
+      await api(p,"business/expenses/"+expense._id,undefined,200,"DELETE");
+      await Booking.updateOne({_id:fixed._id},{$set:{status:"completed",warrantyUntil:new Date("2037-06-24")}});
+      const revisit="business/revisit/"+fixed._id;
+      await api(c,revisit,{action:"request",issue:"Missed a room",start:"2037-06-11T10:00"});
+      await api(p,revisit,{action:"approve"});
+      await api(c,"service-requests",{...instant,preferredStart:"2037-06-11T04:00:00Z"},409);
+      assert.equal((await api(c,"business/records")).jobs.find(j=>j._id===fixed._id).revisit.status,"scheduled");
+      await api(admin,"business/executive");
+      for (const value of [true,false]) {
+        const {config}=await api(admin,"business/controls");
+        await api(admin,"business/controls",{key:"maintenance",value,version:config.version},200,"PATCH");
+        if (value) await api(c,"service-requests",instant,503);
+      }
       // Round-trip actual BSON documents and indexes to a separate disposable database.
       const source = m.connection.db;
       const restored = m.connection.getClient().db("restore_check");

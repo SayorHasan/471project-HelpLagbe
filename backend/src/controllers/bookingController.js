@@ -171,9 +171,327 @@ const applyBookingProgress = async ({
   );
 };
 
+// Both acceptance paths share the same eligibility, slot lock and transactional writes.
+export async function bookOffer({ user, requestId, quotationId, session, pricing }) {
+  let booking, targetProvider, quotationProviderIds, confirmationAlerts;
+  const serviceRequest = await ServiceRequest.findById(requestId).session(
+    session
+  );
+
+  if (
+    !serviceRequest ||
+    (user.role === "customer" &&
+      serviceRequest.customer.toString() !== user._id.toString())
+  ) {
+    const error = new Error("Service request not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  if (serviceRequest.status !== "active") {
+    const error = new Error("This service request is no longer open.");
+    error.statusCode = 409;
+    throw error;
+  }
+
+  // Find the selected quotation
+  const quotation = await Quotation.findOne({
+    _id: quotationId,
+    request: requestId,
+  }).session(session);
+
+  if (!quotation) {
+    const error = new Error("Quotation not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  if (!canProviderAccessRequest(serviceRequest, quotation.provider)) {
+    const error = new Error("This quotation does not belong to the selected professional.");
+    error.statusCode = 403;
+    throw error;
+  }
+  targetProvider = serviceRequest.targetProvider;
+
+  const requestQuotations = await Quotation.find({
+    request: serviceRequest._id,
+  })
+    .select("provider")
+    .session(session)
+    .lean();
+  quotationProviderIds = requestQuotations.map(
+    (requestQuotation) => requestQuotation.provider
+  );
+
+  const isCustomer =
+    user.role === "customer" &&
+    serviceRequest.customer.toString() === user._id.toString();
+  const isProvider =
+    user.role === "provider" &&
+    quotation.provider.toString() === user._id.toString();
+  if (!isCustomer && !isProvider) {
+    const error = new Error(
+      "You are not authorized to accept this quotation."
+    );
+    error.statusCode = 403;
+    throw error;
+  }
+
+  if (quotation.status !== "pending") {
+    const error = new Error("This quotation is no longer available.");
+    error.statusCode = 409;
+    throw error;
+  }
+
+  if (
+    !canRespondToQuotation({
+      quotation,
+      serviceRequest,
+      user: user,
+    })
+  ) {
+    const error = new Error(
+      "You cannot accept your own latest offer. Wait for the other participant to respond."
+    );
+    error.statusCode = 409;
+    throw error;
+  }
+
+  const latestOffer = getLatestQuotationOffer(quotation);
+  if (!latestOffer) {
+    const error = new Error("This quotation has no valid offer.");
+    error.statusCode = 409;
+    throw error;
+  }
+
+  // Verify that the provider is still active and approved
+  const provider = await User.findById(
+    quotation.provider
+  ).session(session);
+
+  if (
+    !provider ||
+    !provider.isActive ||
+    provider.role !== "provider" ||
+    !providerMatchesRequest(provider, serviceRequest)
+  ) {
+    const error = new Error(
+      "This provider is no longer eligible for hiring."
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  // Calculate the booking period
+  const startTime = new Date(serviceRequest.preferredStart);
+
+  const endTime = new Date(
+    startTime.getTime() +
+    quotation.estimatedDurationMinutes * 60 * 1000
+  );
+
+  if (startTime <= new Date()) {
+    const error = new Error(
+      "The requested service time has already passed."
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  // Retrieve provider availability
+  const availability = await Availability.findOne({
+    provider: quotation.provider,
+  }).session(session);
+
+  // Lock the provider's availability document.
+  // Concurrent booking transactions for this provider
+  // will conflict and be retried by MongoDB.
+  if (!availability) {
+    const error = new Error(NO_SCHEDULE_MESSAGE);
+    error.statusCode = 409;
+    throw error;
+  }
+
+  const lockResult = await Availability.updateOne(
+    { _id: availability._id },
+    { $inc: { bookingVersion: 1 } },
+    { session }
+  );
+
+  if (lockResult.matchedCount !== 1) {
+    const error = new Error(
+      "Could not verify provider availability."
+    );
+    error.statusCode = 409;
+    throw error;
+  }
+
+  // Check working days, hours, holidays and unavailable periods
+  const availabilityCheck = checkProviderAvailability(
+    availability,
+    startTime,
+    endTime
+  );
+
+  if (!reachable(availability, provider, serviceRequest)) throw Object.assign(new Error("Provider is offline or outside their travel radius."), { statusCode: 409 });
+  if (!availabilityCheck.available) {
+    const error = new Error(availabilityCheck.message);
+    error.statusCode = 409;
+    throw error;
+  }
+
+  // Check existing bookings for time conflicts
+  const conflictingBooking = conflicts(availability,
+    await getProviderBusyBookings([quotation.provider], session), startTime, endTime);
+
+  if (conflictingBooking) {
+    const error = new Error(
+      "Provider already has a booking during this time."
+    );
+    error.statusCode = 409;
+    throw error;
+  }
+
+  const bookedAt = new Date();
+  const bookedEvent = {
+    status: "booked",
+    changedAt: bookedAt,
+    changedBy: user._id,
+  };
+  const previousHistory = serviceRequest.statusHistory?.length
+    ? serviceRequest.statusHistory
+    : quotation.statusHistory?.length
+      ? quotation.statusHistory
+      : createInitialHistory(serviceRequest, quotation, {
+          createdAt: bookedAt,
+        }).slice(0, 2);
+  const statusHistory = [...previousHistory, bookedEvent];
+
+  // Create the booking
+  const createdBookings = await Booking.create(
+    [
+      {
+        request: serviceRequest._id,
+        quotation: quotation._id,
+        customer: serviceRequest.customer,
+        provider: quotation.provider,
+        startTime,
+        endTime,
+        warrantyDays: quotation.warrantyDays || 0,
+        agreedPrice: latestOffer.price,
+        pricing,
+        jobTitle: serviceRequest.title || serviceRequest.category,
+        jobCategory: serviceRequest.category,
+        jobDescription: serviceRequest.description,
+        serviceAddress: serviceRequest.address,
+        serviceArea: serviceRequest.area || "",
+        progressStatus: "booked",
+        statusHistory,
+      },
+    ],
+    { session }
+  );
+
+  booking = createdBookings[0];
+  confirmationAlerts = await createBookingAlerts(booking, "Booking confirmed", session);
+
+  // Mark the selected quotation as accepted
+  const quotationUpdate = await Quotation.updateOne(
+    {
+      _id: quotation._id,
+      status: "pending",
+    },
+    {
+      $set: {
+        status: "accepted",
+        progressStatus: "booked",
+        statusHistory,
+      },
+    },
+    { session }
+  );
+
+  if (quotationUpdate.modifiedCount !== 1) {
+    const error = new Error(
+      "Could not accept the selected quotation."
+    );
+    error.statusCode = 409;
+    throw error;
+  }
+
+  // Close all competing pending quotations
+  await Quotation.updateMany(
+    {
+      request: serviceRequest._id,
+      _id: { $ne: quotation._id },
+      status: "pending",
+    },
+    {
+      $set: {
+        status: "closed",
+        progressStatus: "booked",
+        statusHistory,
+      },
+    },
+    { session }
+  );
+
+  // Mark the service request as hired
+  const requestUpdate = await ServiceRequest.updateOne(
+    {
+      _id: serviceRequest._id,
+      status: "active",
+    },
+    {
+      $set: {
+        status: "hired",
+        progressStatus: "booked",
+        statusHistory,
+        hiredQuotation: quotation._id,
+        booking: booking._id,
+      },
+    },
+    { session }
+  );
+
+  if (requestUpdate.modifiedCount !== 1) {
+    const error = new Error(
+      "Could not update the service request."
+    );
+    error.statusCode = 409;
+    throw error;
+  }
+  return { booking, targetProvider, quotationProviderIds, confirmationAlerts };
+}
+
+export function publishBooking({ booking, targetProvider, quotationProviderIds, confirmationAlerts }) {
+  publishAlerts(confirmationAlerts);
+  emitToUsers(
+    [booking.customer, booking.provider],
+    "booking:created",
+    {
+      bookingId: booking._id.toString(),
+      requestId: booking.request.toString(),
+      status: booking.status,
+    }
+  );
+  emitToUsers(
+    [booking.customer, ...quotationProviderIds],
+    "quotation:updated",
+    {
+      requestId: booking.request.toString(),
+      quotationId: booking.quotation.toString(),
+    }
+  );
+  emitRequestToProviders(targetProvider, {
+    requestId: booking.request.toString(),
+    status: "hired",
+  });
+
+}
+
 // Customer accepts a quotation and creates a booking
 export const acceptQuotation = async (req, res) => {
-  let confirmationAlerts = [];
   const session = await mongoose.startSession();
 
   try {
@@ -188,322 +506,12 @@ export const acceptQuotation = async (req, res) => {
       });
     }
 
-    let booking;
-    let targetProvider = null;
-    let quotationProviderIds = [];
-
+    let result;
     await session.withTransaction(async () => {
-      const serviceRequest = await ServiceRequest.findById(requestId).session(
-        session
-      );
-
-      if (
-        !serviceRequest ||
-        (req.user.role === "customer" &&
-          serviceRequest.customer.toString() !== req.user._id.toString())
-      ) {
-        const error = new Error("Service request not found.");
-        error.statusCode = 404;
-        throw error;
-      }
-
-      if (serviceRequest.status !== "active") {
-        const error = new Error("This service request is no longer open.");
-        error.statusCode = 409;
-        throw error;
-      }
-
-      // Find the selected quotation
-      const quotation = await Quotation.findOne({
-        _id: quotationId,
-        request: requestId,
-      }).session(session);
-
-      if (!quotation) {
-        const error = new Error("Quotation not found.");
-        error.statusCode = 404;
-        throw error;
-      }
-
-      if (!canProviderAccessRequest(serviceRequest, quotation.provider)) {
-        const error = new Error("This quotation does not belong to the selected professional.");
-        error.statusCode = 403;
-        throw error;
-      }
-      targetProvider = serviceRequest.targetProvider;
-
-      const requestQuotations = await Quotation.find({
-        request: serviceRequest._id,
-      })
-        .select("provider")
-        .session(session)
-        .lean();
-      quotationProviderIds = requestQuotations.map(
-        (requestQuotation) => requestQuotation.provider
-      );
-
-      const isCustomer =
-        req.user.role === "customer" &&
-        serviceRequest.customer.toString() === req.user._id.toString();
-      const isProvider =
-        req.user.role === "provider" &&
-        quotation.provider.toString() === req.user._id.toString();
-      if (!isCustomer && !isProvider) {
-        const error = new Error(
-          "You are not authorized to accept this quotation."
-        );
-        error.statusCode = 403;
-        throw error;
-      }
-
-      if (quotation.status !== "pending") {
-        const error = new Error("This quotation is no longer available.");
-        error.statusCode = 409;
-        throw error;
-      }
-
-      if (
-        !canRespondToQuotation({
-          quotation,
-          serviceRequest,
-          user: req.user,
-        })
-      ) {
-        const error = new Error(
-          "You cannot accept your own latest offer. Wait for the other participant to respond."
-        );
-        error.statusCode = 409;
-        throw error;
-      }
-
-      const latestOffer = getLatestQuotationOffer(quotation);
-      if (!latestOffer) {
-        const error = new Error("This quotation has no valid offer.");
-        error.statusCode = 409;
-        throw error;
-      }
-
-      // Verify that the provider is still active and approved
-      const provider = await User.findById(
-        quotation.provider
-      ).session(session);
-
-      if (
-        !provider ||
-        !provider.isActive ||
-        provider.role !== "provider" ||
-        !providerMatchesRequest(provider, serviceRequest)
-      ) {
-        const error = new Error(
-          "This provider is no longer eligible for hiring."
-        );
-        error.statusCode = 400;
-        throw error;
-      }
-
-      // Calculate the booking period
-      const startTime = new Date(serviceRequest.preferredStart);
-
-      const endTime = new Date(
-        startTime.getTime() +
-        quotation.estimatedDurationMinutes * 60 * 1000
-      );
-
-      if (startTime <= new Date()) {
-        const error = new Error(
-          "The requested service time has already passed."
-        );
-        error.statusCode = 400;
-        throw error;
-      }
-
-      // Retrieve provider availability
-      const availability = await Availability.findOne({
-        provider: quotation.provider,
-      }).session(session);
-
-      // Lock the provider's availability document.
-      // Concurrent booking transactions for this provider
-      // will conflict and be retried by MongoDB.
-      if (!availability) {
-        const error = new Error(NO_SCHEDULE_MESSAGE);
-        error.statusCode = 409;
-        throw error;
-      }
-
-      const lockResult = await Availability.updateOne(
-        { _id: availability._id },
-        { $inc: { bookingVersion: 1 } },
-        { session }
-      );
-
-      if (lockResult.matchedCount !== 1) {
-        const error = new Error(
-          "Could not verify provider availability."
-        );
-        error.statusCode = 409;
-        throw error;
-      }
-
-      // Check working days, hours, holidays and unavailable periods
-      const availabilityCheck = checkProviderAvailability(
-        availability,
-        startTime,
-        endTime
-      );
-
-      if (!reachable(availability, provider, serviceRequest)) throw Object.assign(new Error("Provider is offline or outside their travel radius."), { statusCode: 409 });
-      if (!availabilityCheck.available) {
-        const error = new Error(availabilityCheck.message);
-        error.statusCode = 409;
-        throw error;
-      }
-
-      // Check existing bookings for time conflicts
-      const conflictingBooking = conflicts(availability,
-        await getProviderBusyBookings([quotation.provider], session), startTime, endTime);
-
-      if (conflictingBooking) {
-        const error = new Error(
-          "Provider already has a booking during this time."
-        );
-        error.statusCode = 409;
-        throw error;
-      }
-
-      const bookedAt = new Date();
-      const bookedEvent = {
-        status: "booked",
-        changedAt: bookedAt,
-        changedBy: req.user._id,
-      };
-      const previousHistory = serviceRequest.statusHistory?.length
-        ? serviceRequest.statusHistory
-        : quotation.statusHistory?.length
-          ? quotation.statusHistory
-          : createInitialHistory(serviceRequest, quotation, {
-              createdAt: bookedAt,
-            }).slice(0, 2);
-      const statusHistory = [...previousHistory, bookedEvent];
-
-      // Create the booking
-      const createdBookings = await Booking.create(
-        [
-          {
-            request: serviceRequest._id,
-            quotation: quotation._id,
-            customer: serviceRequest.customer,
-            provider: quotation.provider,
-            startTime,
-            endTime,
-            warrantyDays: quotation.warrantyDays || 0,
-            agreedPrice: latestOffer.price,
-            jobTitle: serviceRequest.title || serviceRequest.category,
-            jobCategory: serviceRequest.category,
-            jobDescription: serviceRequest.description,
-            serviceAddress: serviceRequest.address,
-            serviceArea: serviceRequest.area || "",
-            progressStatus: "booked",
-            statusHistory,
-          },
-        ],
-        { session }
-      );
-
-      booking = createdBookings[0];
-      confirmationAlerts = await createBookingAlerts(booking, "Booking confirmed", session);
-
-      // Mark the selected quotation as accepted
-      const quotationUpdate = await Quotation.updateOne(
-        {
-          _id: quotation._id,
-          status: "pending",
-        },
-        {
-          $set: {
-            status: "accepted",
-            progressStatus: "booked",
-            statusHistory,
-          },
-        },
-        { session }
-      );
-
-      if (quotationUpdate.modifiedCount !== 1) {
-        const error = new Error(
-          "Could not accept the selected quotation."
-        );
-        error.statusCode = 409;
-        throw error;
-      }
-
-      // Close all competing pending quotations
-      await Quotation.updateMany(
-        {
-          request: serviceRequest._id,
-          _id: { $ne: quotation._id },
-          status: "pending",
-        },
-        {
-          $set: {
-            status: "closed",
-            progressStatus: "booked",
-            statusHistory,
-          },
-        },
-        { session }
-      );
-
-      // Mark the service request as hired
-      const requestUpdate = await ServiceRequest.updateOne(
-        {
-          _id: serviceRequest._id,
-          status: "active",
-        },
-        {
-          $set: {
-            status: "hired",
-            progressStatus: "booked",
-            statusHistory,
-            hiredQuotation: quotation._id,
-            booking: booking._id,
-          },
-        },
-        { session }
-      );
-
-      if (requestUpdate.modifiedCount !== 1) {
-        const error = new Error(
-          "Could not update the service request."
-        );
-        error.statusCode = 409;
-        throw error;
-      }
+      result = await bookOffer({ user: req.user, requestId, quotationId, session });
     });
-
-    publishAlerts(confirmationAlerts);
-    emitToUsers(
-      [booking.customer, booking.provider],
-      "booking:created",
-      {
-        bookingId: booking._id.toString(),
-        requestId: booking.request.toString(),
-        status: booking.status,
-      }
-    );
-    emitToUsers(
-      [booking.customer, ...quotationProviderIds],
-      "quotation:updated",
-      {
-        requestId: booking.request.toString(),
-        quotationId: booking.quotation.toString(),
-      }
-    );
-    emitRequestToProviders(targetProvider, {
-      requestId: booking.request.toString(),
-      status: "hired",
-    });
-
+    const { booking } = result;
+    publishBooking(result);
     const bookingTime = formatEmailBookingTime(booking.startTime);
     if (req.user.role === "provider") {
       const acceptanceEmailAlert = getProviderAcceptanceEmailAlert({

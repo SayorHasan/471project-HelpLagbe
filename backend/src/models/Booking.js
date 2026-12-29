@@ -85,6 +85,12 @@ quotation: {
       default: "",
     },
  
+    pricing: {type: new mongoose.Schema({
+      packagePrice:Number, discount:Number, coupon:String, tier:String,
+    },{_id:false})},
+    revisit: {type: new mongoose.Schema({
+      issue:String, startTime:Date, endTime:Date, status:String, response:String, requestedAt:Date,
+    },{_id:false})},
     agreedPrice: {
       type: Number,
       required: true,

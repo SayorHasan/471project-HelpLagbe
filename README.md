@@ -150,7 +150,18 @@ There are two separate decisions. **Account role** chooses the workspace. **Admi
 
 ### Create the first or a recovery Super Admin
 
-Run `npm run create-admin` in `backend` against the intended database, using a **new email** and the three `ADMIN_*` variables above. The script requires at least eight password characters. It hashes the password and creates an active administrator. The current permissions code treats an administrator without an explicit level as `super` for backward compatibility. This applies to the setup script and legacy admins. Review those accounts before launch.
+Run `npm run create-admin` in `backend` against the intended database, using a **new email** and the three `ADMIN_*` variables above. The script requires at least eight password characters. It hashes the password and creates an active administrator. The current permissions code treats an administrator without an explicit level as `super` for backward compatibility. Review legacy accounts before launch. The script now sets the level explicitly and defaults to Super Admin.
+
+For multiple staff accounts, check `MONGODB_URI` first. Set a fresh `ADMIN_NAME`, `ADMIN_EMAIL` and unique private `ADMIN_PASSWORD` in `backend/.env` for **each** account. From the backend directory run only the command for that person's level.
+
+| Command | Typical responsibilities |
+|---|---|
+| `npm run create-admin -- support` | Customer cases and investigations |
+| `npm run create-admin -- operations` | Provider verification and live operations |
+| `npm run create-admin -- finance` | Refunds, withdrawals and reconciliation |
+| `npm run create-admin -- super` | Full access including permissions, coupons and platform controls |
+
+Remove bootstrap credentials after setup. Use separate browser profiles to test several accounts simultaneously. Tabs in one profile share the session.
 
 If the email already belongs to an administrator, the script exits without changing its level or password. If it belongs to a customer or provider, the script refuses the duplicate. Changing `ADMIN_PASSWORD` and rerunning the script does not reset a password. For a lost login, use Forgot Password with working email. If locked out of an instance you own, bootstrap a separate recovery account, review the old account and remove unnecessary privileges afterward.
 
@@ -205,7 +216,7 @@ Use three separate browser profiles for the admin, customer and provider. Two ta
 | Post an open job | From Overview choose Find a Service or open `/customer/requests/new`. Enter a title, category, description, map location, preferred Dhaka time and duration. Add an optional budget and reference images. Submit, then check My Requests. |
 | Choose a location | Click the map, drag the marker, pick a search result or allow current location. Confirm the suggested area. Use the manual selection or custom area option where appropriate. Save the pin as Home, Office or Family to reuse it. Replacing a slot changes its saved address. |
 | Estimate the budget | Pick a category and area. Use estimate fills the budget, which you can edit. The local median uses up to 50 recent completed jobs when at least three exist. Otherwise it uses up to 50 approved providers' listed per-job rates. With no sample, leave it blank or set your own. |
-| Request one provider | Choose a professional or a Basic, Standard or Premium package on their profile. Check the recipient, price, duration and scope. A direct request goes only to that provider. Editing the price or duration can turn a package into a custom request. A provider must still quote. |
+| Request one provider | Choose a professional or a Basic, Standard or Premium package on their profile. Check the recipient, price, duration and scope. A direct request goes only to that provider. Editing the price or duration can turn a package into a custom request. A quote is required unless the customer confirms an eligible instant package. |
 | Request urgent service | Select Urgent repair for a one-time job. Urgency flags the job for providers. It does not guarantee immediate attendance. |
 | Repeat a service | Choose Weekly or Every two weeks, then 2–8 total visits. Review the preview dates. Submission creates separate requests together at the same Dhaka time. The budget applies per visit. Accept each quote separately. There is no automatic charge. Editing or cancelling one visit leaves the others intact. |
 | Compare offers | In My Requests open quotations. Compare price, duration, scope, warranty, provider rating and availability. Use counteroffer or decline where available. Confirm the correct provider before accepting. Check My Bookings afterward. |
@@ -402,3 +413,12 @@ Use separate development and production databases and credentials. A public depl
 | A tester hits a rate limit | Wait for the limit window. Registration allows 20 attempts per IP per hour in demo mode and five normally. Do not disable global protections for a presentation. |
 
 **When reporting a bug**, include the role, browser, screen, approximate time in Dhaka, expected result, actual result, sanitized request ID and HTTP status. Never include passwords, cookies, tokens, identity documents, private addresses or full payment details.
+
+
+## Instant jobs and workspace tools
+
+- Providers opt individual packages into instant booking in My Profile. Set the maximum coupon discount and guarantee period there. Customers choose a fixed package, keep its scope, price and duration unchanged, and select a single visit. Review the breakdown before confirming. The server rechecks availability and terms before booking.
+- Super Admins open `/admin/executive` for 30-day results, coupon limits and expiry, instant booking and coupon switches. Maintenance pauses new requests, quotations and acceptance. Existing bookings, payments and support stay available. A redeemed coupon use stays consumed after cancellation.
+- Customers open `/customer/household` to find completed services and spending by address. For eligible work, request a free revisit in booking details. The provider reviews the proposed time and the customer confirms resolution. Find Professionals stores up to six recent profiles locally and offers a clear action.
+- Providers open `/provider/business` for the printable skill passport, performance score and monthly profit after recorded expenses. Record expenses manually. The score weights normalized ratings and completion rate equally.
+- Use Ctrl+K or Command+K inside a workspace to find pages and permitted records. Admins can also use Global Search for investigations.
