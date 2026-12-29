@@ -23,7 +23,7 @@ import { customerServices } from "../../services/serviceCatalog";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 
 function CustomerDashboard() {
-  const { user } = useAuth();
+  const { user, workspaceVersion } = useAuth();
   const socket = useRealtimeSocket();
 
   const [requests, setRequests] = useState([]);
@@ -36,7 +36,9 @@ function CustomerDashboard() {
       try {
         const data = await getMyServiceRequests();
         if (active) {
-          setRequests(data.serviceRequests || []);
+          setRequests((data.serviceRequests || []).map(request =>
+            request.booking?._id ? { ...request, status: "hired" } : request
+          ));
           setError("");
         }
       } catch (error) {
@@ -68,31 +70,35 @@ function CustomerDashboard() {
         socket.off("booking:created", fetchRequests);
       }
     };
-  }, [socket]);
+  }, [socket, workspaceVersion]);
 
   const stats = [
     {
+      to: "/customer/requests",
       label: "Total Requests",
       value: requests.length,
       icon: ClipboardList,
       description: "All your service requests",
     },
     {
+      to: "/customer/requests?status=active",
       label: "Active Requests",
       value: requests.filter((request) => request.status === "active").length,
       icon: Clock3,
       description: "Waiting for a hiring decision",
     },
     {
+      to: "/customer/requests?status=hired",
       label: "Hired Requests",
       value: requests.filter((request) => request.status === "hired").length,
       icon: BriefcaseBusiness,
       description: "Professionals hired",
     },
     {
+      to: "/customer/requests?status=cancelled",
       label: "Cancelled Requests",
       value: requests.filter(
-        (request) => request.status === "cancelled" && !request.booking
+        (request) => request.status === "cancelled"
       ).length,
       icon: XCircle,
       description: "Cancelled before hiring a professional",
@@ -193,17 +199,17 @@ function CustomerDashboard() {
           const Icon = stat.icon;
 
           return (
-            <div className="customer-stat-card" key={stat.label}>
+            <Link to={stat.to} className="customer-stat-card overview-link" key={stat.label}>
               <div className="customer-stat-top">
                 <div className="customer-stat-icon">
                   <Icon size={21} />
                 </div>
-                <span>{stat.label}</span>
+                <span><T>{stat.label}</T></span>
               </div>
 
-              <h2>{loading ? "..." : stat.value}</h2>
-              <p>{stat.description}</p>
-            </div>
+              <h2>{loading ? "…" : error ? "—" : stat.value}</h2>
+              <p><T>{stat.description}</T></p>
+            </Link>
           );
         })}
       </section>

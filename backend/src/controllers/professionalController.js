@@ -16,6 +16,16 @@ import {
 import { paginationMetadata, parsePagination } from "../utils/pagination.js";
 import { collectPaginatedCandidates } from "../utils/paginatedCandidateScan.js";
 import { buildAreaMatchCondition } from "../utils/areaMatching.js";
+import { directoryFilters } from "../utils/directoryFilters.js";
+
+async function completedJobCounts(ids) {
+  if (!ids.length) return new Map();
+  const rows = await Booking.aggregate([
+    { $match: { provider: { $in: ids }, status: "completed" } },
+    { $group: { _id: "$provider", count: { $sum: 1 } } },
+  ]);
+  return new Map(rows.map(row => [String(row._id), row.count]));
+}
 
 const getRatingSummaries = async (providerIds) => {
   if (providerIds.length === 0) return new Map();
@@ -112,8 +122,9 @@ export const searchProfessionals = async (req, res) => {
       area,
       minExperience,
       minRating,
-      availableNow,
+      availableNow: requestedNow,
     } = req.query;
+    const availableNow = req.query.start ? "true" : requestedNow;
 
     const minimumRating =
       minRating === undefined || minRating === "" ? 0 : Number(minRating);
@@ -129,9 +140,9 @@ export const searchProfessionals = async (req, res) => {
     }
 
     if (
-      availableNow !== undefined &&
-      availableNow !== "true" &&
-      availableNow !== "false"
+      requestedNow !== undefined &&
+      requestedNow !== "true" &&
+      requestedNow !== "false"
     ) {
       return res.status(400).json({
         success: false,
@@ -144,8 +155,11 @@ export const searchProfessionals = async (req, res) => {
       return res.status(400).json({ success: false, message: filterError });
     }
 
+    const directory = directoryFilters(req.query);
+    if (directory.error) return res.status(400).json({ success: false, message: directory.error });
     // Only show verified, active providers
     const filter = {
+      ...directory.filter,
       role: "provider",
       providerVerification: "approved",
       isActive: true,
@@ -170,7 +184,7 @@ export const searchProfessionals = async (req, res) => {
 
     // The public directory preview needs completed work, but no portfolios,
     // private contact details, or live calendar checks.
-    if (req.query.view === "home" && area && !keyword && !minimumRating && availableNow !== "true") {
+    if (req.query.view === "home" && !directory.score && area && !keyword && !minimumRating && availableNow !== "true") {
       const [providers, total] = await Promise.all([
         User.find(filter)
           .select("name profileImage serviceCategories serviceAreas serviceCharges")
@@ -178,14 +192,10 @@ export const searchProfessionals = async (req, res) => {
         User.countDocuments(filter),
       ]);
       const ids = providers.map((provider) => provider._id);
-      const [ratings, completed] = await Promise.all([
+      const [ratings, jobs] = await Promise.all([
         getRatingSummaries(ids),
-        Booking.aggregate([
-          { $match: { provider: { $in: ids }, status: "completed" } },
-          { $group: { _id: "$provider", count: { $sum: 1 } } },
-        ]),
+        completedJobCounts(ids),
       ]);
-      const jobs = new Map(completed.map((row) => [String(row._id), row.count]));
       const professionals = providers.map((provider) => {
         const id = String(provider._id);
         const rating = ratings.get(id);
@@ -201,15 +211,14 @@ export const searchProfessionals = async (req, res) => {
       });
     }
 
-    const now = new Date();
-    const availabilityWindowEnd = new Date(now.getTime() + 30 * 60 * 1000);
+    const { from: now, end: availabilityWindowEnd } = directory;
     const queryCandidates = () =>
       User.find(filter)
-        .select("name profileImage skills experienceYears serviceCategories serviceAreas serviceCharges portfolioImages")
+        .select("name profileImage skills experienceYears serviceCategories serviceAreas serviceCharges servicePackages portfolioImages")
         .sort({ experienceYears: -1, name: 1, _id: 1 });
     const shouldRank = Boolean(keyword?.trim());
     const canPaginateInDatabase =
-      !shouldRank && minimumRating === 0 && availableNow !== "true";
+      !shouldRank && !directory.score && minimumRating === 0 && availableNow !== "true";
 
     let paginatedProfessionals;
     let total;
@@ -244,9 +253,9 @@ export const searchProfessionals = async (req, res) => {
             availabilityWindowEnd,
           });
         },
-        score: shouldRank
+        score: directory.score ?? (shouldRank
           ? (provider) => professionalSearchScore(provider, terms)
-          : undefined,
+          : undefined),
         skip: pagination.skip,
         limit: pagination.limit,
       });
@@ -254,6 +263,8 @@ export const searchProfessionals = async (req, res) => {
       total = result.total;
     }
 
+    const jobs = await completedJobCounts(paginatedProfessionals.map(pro => pro._id));
+    for (const pro of paginatedProfessionals) pro.completedJobs = jobs.get(String(pro._id)) || 0;
     const metadata = paginationMetadata(
       pagination.page,
       pagination.limit,

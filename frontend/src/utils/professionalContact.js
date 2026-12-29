@@ -12,9 +12,14 @@ export function activeBookingByProvider(bookings = []) {
   return result;
 }
 
-export function directRequestPath(providerId, category = "", area = "") {
+export function directRequestPath(providerId, category = "", area = "", visit = {}) {
   const params = new URLSearchParams({ provider: providerId });
   if (category) params.set("category", category);
   if (area) params.set("area", area);
+  if (visit.tier) params.set("tier", visit.tier);
+  if (visit.start) {
+    params.set("start", visit.start);
+    params.set("duration", visit.duration || "60");
+  }
   return `/customer/requests/new?${params}`;
 }

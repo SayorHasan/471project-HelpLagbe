@@ -2,7 +2,7 @@ import { AccountHeader, PasswordInput } from "./AuthControls";
 import api from "../services/api";
 import { T } from "../Language";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Check, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import "./auth.css";
@@ -10,6 +10,7 @@ import "./auth.css";
 function Login() {
   const { login, resendVerification, getAuthErrorMessage } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -44,7 +45,11 @@ function Login() {
         provider: "/provider/dashboard",
         admin: "/admin/dashboard",
       };
-      navigate(dashboardPaths[data.user.role] || "/");
+      if (data.user.role === "customer" && state?.from?.pathname === "/customer/requests/new") {
+        navigate({ pathname: "/customer/requests/new", search: state.from.search }, { replace: true });
+      } else {
+        navigate(dashboardPaths[data.user.role] || "/");
+      }
     } catch (loginError) {
       setAppeal(loginError.response?.data?.code === "PROVIDER_SUSPENDED" ? "" : null);
       if (loginError.response?.data?.code === "EMAIL_NOT_VERIFIED") {

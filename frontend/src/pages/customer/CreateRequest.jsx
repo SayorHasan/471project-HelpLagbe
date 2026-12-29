@@ -73,7 +73,21 @@ function CreateRequest() {
   const selectedService = customerServices.find(
     (service) => service.id === searchParams.get("service")
   );
-  const [formData, setFormData] = useState(() => emptyForm(selectedService));
+  const [formData, setFormData] = useState(() => {
+    const initial = emptyForm(selectedService);
+    if (isEditing) return initial;
+    if (serviceRequestCategories.includes(suggestedCategory)) initial.category = suggestedCategory;
+    if (SERVICE_AREAS.includes(suggestedArea)) initial.area = suggestedArea;
+    const start = searchParams.get("start");
+    const duration = searchParams.get("duration");
+    if (start && start > getMinDateTime() && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(start)) {
+      initial.preferredStart = start;
+      if (["30","60","90","120","180","240","480"].includes(duration)) {
+        initial.estimatedDurationMinutes = duration;
+      }
+    }
+    return initial;
+  });
   const [interval,setIntervalDays] = useState(0);
   const [visits,setVisits] = useState(2);
   const [tier,setTier] = useState("");
@@ -604,6 +618,8 @@ function CreateRequest() {
                     value={formData.estimatedDurationMinutes}
                     onChange={handleChange}
                   >
+                    {formData.estimatedDurationMinutes && !["30","60","90","120","180","240","480"].includes(String(formData.estimatedDurationMinutes)) &&
+                      <option value={formData.estimatedDurationMinutes}>{formData.estimatedDurationMinutes} min</option>}
                     <option value="30">30 minutes</option>
                     <option value="60">1 hour</option>
                     <option value="90">1 hour 30 minutes</option>

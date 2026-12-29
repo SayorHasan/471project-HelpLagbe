@@ -3,9 +3,6 @@ import api from "./api";
 export const getWorkspace = (bookingId) =>
   api.get(`/workspaces/${bookingId}`).then((res) => res.data);
 
-export const getMessages = (bookingId) =>
-  api.get(`/workspaces/${bookingId}/messages`).then((res) => res.data);
-
 export const sendMessage = (bookingId, text) =>
   api.post(`/workspaces/${bookingId}/messages`, { text }).then((res) => res.data);
 

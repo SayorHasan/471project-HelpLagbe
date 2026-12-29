@@ -15,7 +15,17 @@ export function ProviderTools({ edit = false }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => {
-    api.get("/availability/tools").then(r => setData(r.data)).catch(() => setMessage("Could not load job preferences."));
+    const controller = new AbortController();
+    api.get("/availability/tools", { signal: controller.signal }).then(({ data }) => {
+      if (!data?.settings || !data.stats || !data.checklist) {
+        setMessage("Could not load job preferences.");
+        return;
+      }
+      setData(data);
+    }).catch(() => {
+      if (!controller.signal.aborted) setMessage("Could not load job preferences.");
+    });
+    return () => controller.abort();
   }, []);
   if (!data) return message ? <p className="visit-panel" role="alert"><T>{message}</T></p> :
     <div className="workspace-skeleton" role="status"><T>Job preferences</T>…</div>;

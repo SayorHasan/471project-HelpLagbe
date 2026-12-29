@@ -1,5 +1,5 @@
 import { ThemeToggle, WorkspaceGuide } from "../components/Preferences";
-import { adminPage } from "../utils/adminAccess";
+import { adminPage, adminWorkspace } from "../utils/adminAccess";
 import { Announcement, PushSettings } from "../components/WorkspaceTools";
 import { T, LanguageSwitch } from "../Language";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
@@ -661,7 +661,7 @@ function DashboardLayout() {
           <UserAvatar className="sidebar-avatar" user={user} aria-hidden="true" />
           <div className="sidebar-user-copy">
             <h4>{user.name}</h4>
-            <p>{user.role}</p>
+            <p><T>{user.role === "admin" ? adminWorkspace(user).label : user.role}</T></p>
           </div>
         </div>
 

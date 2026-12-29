@@ -51,8 +51,3 @@ export const deletePortfolioImage = async (imageId) => {
   const response = await api.delete(`/profile/me/portfolio/${imageId}`);
   return response.data;
 };
-
-export const getProviderPublicProfile = async (providerId) => {
-  const response = await api.get(`/profile/providers/${providerId}`);
-  return response.data;
-};

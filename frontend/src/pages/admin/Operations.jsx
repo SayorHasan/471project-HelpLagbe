@@ -102,49 +102,17 @@ export default function Operations({ refreshVersion, pending }) {
     (archive ? "Archive " : value ? "Publish " : "Clear ") + (value || "the announcement") + "?");
   const total = rows => rows.reduce((sum,r) => sum+r.count,0);
   const queues = [
+    ["Needs Attention", "attention", MessageSquareWarning, "Review open queues"],
     ["Provider verification", "providers", ShieldCheck, pending == null ? "Applications" : pending+" pending"],
-    ["Complaint cases", "complaints", MessageSquareWarning, deadlines.length ? "Review deadlines" : "No open cases"],
+    ["Complaint cases", "complaints", ScrollText, deadlines.length ? "Review deadlines" : "No open cases"],
     ["Account actions", "users", UserRoundCog, appeals.length ? "Review appeals" : "Users"],
     ["Refunds and withdrawals", "finance", Wallet, "Finance"],
+    ["Unmatched requests", "unmatched", MapPin, "Waiting for quotes"],
     ["Audit log", "audit-logs", ScrollText, "History"],
   ];
 
-  return <section className="ops">
-    <div className="ma-split">
-      <section className="ma-card">
-        <div className="ma-title">
-          <h2><T>Business performance</T></h2>
-          <label className="ma-period"><CalendarDays size={15} />
-            <select aria-label="Reporting period" value={days} onChange={e => setDays(Number(e.target.value))}>
-              {[7,30,90].map(n => <option key={n} value={n}>Last {n} days</option>)}
-            </select>
-          </label>
-        </div>
-{money && <>
-        <div className="ma-money" aria-busy={data.period !== days}>
-          <span><CircleDollarSign size={17} /> <T>Payments received</T></span>
-          <strong>{taka(money.gross)}</strong>
-          <div><span><T>After refunds</T><b>{taka((money.gross||0)-(money.refunded||0))}</b></span>
-            <span><T>Platform commissions</T><b>{taka(money.commission)}</b></span></div>
-        </div>
-</>}
-        <div className="ma-growth">
-          {[[count(growth,"customer"),"New customers"],[count(growth,"provider"),"New providers"],
-            [total(cancellations),"Cancellations"]].map(([n,label]) =>
-              <div key={label}><b>{n.toLocaleString("en-BD")}</b><T>{label}</T></div>)}
-        </div>
-{money && <>
-        <small>Refunds and commissions apply to payments received in this period.</small>
-</>}
-      </section>
-      <section className="ma-card ma-queue">
-        <h2><T>Admin shortcuts</T></h2>
-        {queues.filter(([,path]) => adminPage(user,"/admin/"+path)).map(([name,path,Icon,note]) => <Link key={path} to={"/admin/"+path}>
-          <span className="ma-icon"><Icon size={18}/></span>
-          <span><T>{name}</T><small>{note}</small></span><ArrowRight size={16}/>
-        </Link>)}
-      </section>
-    </div>
+  const shortcuts = queues.filter(([,path]) => adminPage(user, "/admin/" + path));
+  const demandPanels = <>
     <div className="ma-split">
       <section className="ma-card">
         <div className="ma-title"><h2><MapPin size={19}/> <T>Dhaka service demand</T></h2>
@@ -191,6 +159,8 @@ export default function Operations({ refreshVersion, pending }) {
         </div>
       </section>
     </div>
+  </>;
+  const support = <>
 {hasAccess(user,"cases") && <>
     <h2 className="ma-section"><T>Support and trust</T></h2>
     <div className="ma-split">
@@ -202,7 +172,7 @@ export default function Operations({ refreshVersion, pending }) {
       <section className="ma-card">
         <h3><T>Accounts to review</T></h3><small>Three or more cancellations in the selected period.</small>
         {!flags.length && <p className="ma-empty">No accounts flagged.</p>}
-        {flags.map(f => <article key={f._id}><b>{f.name} · {f.count} cancellations</b><small>{f._id}</small></article>)}
+        {flags.map(f => <article key={f._id}><Link to={"/admin/people/" + f._id}>{f.name} · {f.count} cancellations →</Link><small>{f._id}</small></article>)}
       </section>
     </div>
 </>}
@@ -210,9 +180,10 @@ export default function Operations({ refreshVersion, pending }) {
     <section className="ma-card">
       <div className="ma-title"><h3><T>Suspension appeals</T></h3><span className="ma-pill">{appeals.length} listed</span></div>
       {!appeals.length && <p>No appeals awaiting a decision.</p>}
-      {appeals.map(a => <article key={a._id}><b>{a.name}</b> · <When value={a.appeal.submittedAt} />
+      {appeals.map(a => <article key={a._id}><Link to={"/admin/people/" + a._id}>{a.name} →</Link> · <When value={a.appeal.submittedAt} />
         <p>{a.appeal.message}</p><form onSubmit={e => {
           e.preventDefault();
+          if (!e.nativeEvent.submitter) return;
           const approve = e.nativeEvent.submitter.value === "approve";
           save("appeals/"+a._id,{approve,reason:e.currentTarget.elements.reason.value},approve ? "Restore provider access?" : "Decline appeal?");
         }}>
@@ -221,7 +192,9 @@ export default function Operations({ refreshVersion, pending }) {
         </form></article>)}
     </section>
 </>}
-{hasAccess(user,"finance") || hasAccess(user,"matching") && <>
+  </>;
+  const tools = <>
+{(hasAccess(user,"finance") || hasAccess(user,"matching")) && <>
     <h2 className="ma-section"><T>Reports and settings</T></h2>
 </>}
     {hasAccess(user,"finance") && <Ledger refreshVersion={refreshVersion} />}
@@ -245,6 +218,49 @@ export default function Operations({ refreshVersion, pending }) {
       })}</div>
     </details>
 </>}
+  </>;
+
+  return <section className="ops">
+    <div className="ma-split ma-performance">
+      <section className="ma-card">
+        <div className="ma-title">
+          <h2><T>Business performance</T></h2>
+          <label className="ma-period"><CalendarDays size={15} />
+            <select aria-label="Reporting period" value={days} onChange={e => setDays(Number(e.target.value))}>
+              {[7,30,90].map(n => <option key={n} value={n}>Last {n} days</option>)}
+            </select>
+          </label>
+        </div>
+{money && <>
+        <div className="ma-money" aria-busy={data.period !== days}>
+          <span><CircleDollarSign size={17} /> <T>Payments received</T></span>
+          <strong>{taka(money.gross)}</strong>
+          <div><span><T>After refunds</T><b>{taka((money.gross||0)-(money.refunded||0))}</b></span>
+            <span><T>Platform commissions</T><b>{taka(money.commission)}</b></span></div>
+        </div>
+</>}
+        <div className="ma-growth">
+          {[[count(growth,"customer"),"New customers"],[count(growth,"provider"),"New providers"],
+            [total(cancellations),"Cancellations"]].map(([n,label]) =>
+              <div key={label}><b>{n.toLocaleString("en-BD")}</b><T>{label}</T></div>)}
+        </div>
+{money && <>
+        <small>Refunds and commissions apply to payments received in this period.</small>
+</>}
+      </section>
+      <section className="ma-card ma-queue">
+        <h2><T>Admin shortcuts</T></h2>
+        {shortcuts.map(([name,path,Icon,note]) => <Link key={path} to={"/admin/"+path}>
+          <span className="ma-icon"><Icon size={18}/></span>
+          <span><T>{name}</T><small><T>{note}</T></small></span><ArrowRight size={16}/>
+        </Link>)}
+      </section>
+    </div>
+    {user.adminLevel === "support" && support}
+    {user.adminLevel === "finance" && tools}
+    {demandPanels}
+    {user.adminLevel !== "support" && support}
+    {user.adminLevel !== "finance" && tools}
     {message && <div className="ma-feedback" role="status">{message}<button onClick={() => setMessage("")}>Dismiss</button></div>}
   </section>;
 }

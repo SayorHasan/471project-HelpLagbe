@@ -1,3 +1,4 @@
+import { T } from "../../Language";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowRight, Search, Download, AlertCircle } from "lucide-react";
@@ -47,21 +48,30 @@ export function SearchBox() {
     }}>
       <Search size={18}/><input type="search" name="q" required minLength={2} maxLength={100}
         defaultValue={params.get("q") || ""} placeholder={label} aria-label={label}/>
-      <button>Search</button>
+      <button><T>Search</T></button>
     </form>
-    {hasAccess(user,"reports") && <Link to="/admin/reports"><Download size={16}/> Business reports</Link>}
+    {hasAccess(user,"reports") && <Link to="/admin/reports"><Download size={16}/> <T>Business reports</T></Link>}
   </div>;
 }
 
 export function Attention() {
   const { workspaceVersion } = useAuth();
-  return <Resource key={workspaceVersion} path="/attention">{({counts})=>
-    <section className="ma-card">
-      <div className="ma-title"><h2><AlertCircle size={18}/>Needs attention</h2><small>Open a queue to investigate</small></div>
-      <div className="desk-counts">{Object.entries(counts).map(([key,n])=>
-        <Link key={key} to={queuePath(key)}><b className={n ? "desk-count" : ""}>{n}</b>{queues[key]}<ArrowRight size={14}/></Link>)}</div>
-    </section>}
-  </Resource>;
+  const [onlyOpen, setOnlyOpen] = useState(false);
+  return <Resource key={workspaceVersion} path="/attention">{({counts}) => {
+    const entries = Object.entries(counts).sort(([,a],[,b]) => Number(b > 0) - Number(a > 0));
+    const visible = onlyOpen ? entries.filter(([,n]) => n > 0) : entries;
+    return <section className="ma-card">
+      <div className="ma-title">
+        <h2><AlertCircle size={18}/><T>Needs attention</T></h2>
+        <button type="button" className="queue-filter" aria-pressed={onlyOpen}
+          onClick={() => setOnlyOpen(value => !value)}><T>Hide empty queues</T></button>
+      </div>
+      <div className="desk-counts">{visible.map(([key,n]) =>
+        <Link key={key} to={queuePath(key)}><b className={n ? "desk-count" : ""}>{n}</b>
+          <T>{queues[key]}</T><ArrowRight size={14}/></Link>)}</div>
+      {!visible.length && <p role="status"><T>No items need your attention.</T></p>}
+    </section>;
+  }}</Resource>;
 }
 
 function Group({ title, items, children }) {
@@ -225,6 +235,7 @@ function AttentionList({kind,rows}) {
 
 function Reports({ rows }) {
   const [error,setError] = useState("");
+  if (!rows.length) return <p role="status"><T>No records in this period.</T></p>;
   const columns = Object.keys(rows[0]);
   const labels = columns.map(key => key[0].toUpperCase()+key.slice(1));
   const values = rows.map(row=>columns.map(c=>typeof row[c]==="number"?Number(row[c].toFixed(2)):row[c]));

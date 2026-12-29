@@ -12,7 +12,10 @@ function usePreferences() {
   useEffect(() => {
     let active = true;
     api.get("/customer-tools").then(r => {
-      if (active) setData(r.data);
+      if (active) setData({
+        providers: Array.isArray(r.data?.providers) ? r.data.providers : [],
+        addresses: r.data?.addresses ?? {},
+      });
     }).catch(() => { if (active) setMessage("Could not load saved items."); });
     return () => { active = false; };
   }, []);
@@ -41,7 +44,7 @@ export function Favourite({ provider }) {
   const saved = data.providers.some(p => p._id === provider._id);
   return <div className="visit-actions customer-favourite">
     <button type="button" disabled={busy} aria-pressed={saved} onClick={() =>
-      update("providers/" + provider._id, { ...data, providers: saved ? [] : [provider] }, saved ? undefined : {})}>
+      update("providers/" + provider._id, { ...data, providers: saved ? data.providers.filter(p => p._id !== provider._id) : [...data.providers, provider] }, saved ? undefined : {})}>
       <T>{saved ? "♥ Remove favourite" : "♡ Save favourite"}</T>
     </button><Feedback message={message}/>
   </div>;

@@ -58,10 +58,10 @@
   .ma-arrow { top:12px; right:10px; }
 }
 @container admin (max-width:520px) {
-  .ma-heading { display:grid; grid-template-columns:1fr auto; }
-  .ma-heading > div { display:contents; }
-  .ma-heading h1,.ma-heading p:last-child { grid-column:1/-1; margin:0; }
-  .ma-heading button { grid-column:2; grid-row:1; padding:7px 10px; }
+  .market-admin .ma-heading { display:flex; align-items:flex-start; flex-direction:column; }
+  .ma-heading > div { min-width:0; }
+  .ma-heading h1,.ma-heading p:last-child { margin:0; }
+  .ma-heading button { padding:9px 12px; }
 }
 
 /* Leave one sticky bar on phones so the header cannot cover the navigation. */
@@ -69,4 +69,46 @@
   .dashboard-layout:has(.market-admin) .dashboard-header { position:relative; z-index:10; }
   .dashboard-layout:has(.market-admin) .dashboard-sidebar { z-index:20; }
   .market-admin :is(button,input,select) { min-height:40px; }
+}
+
+.market-admin .ma-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.market-admin .ma-actions a,
+.market-admin .desk-search a {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  font-size:13px; padding:10px 15px; min-height:42px; border-radius:11px;
+}
+.market-admin .ma-actions a, .market-admin .desk-search button,
+.market-admin .queue-filter[aria-pressed=true], .market-admin form button:last-child {
+  background:var(--accent-primary); border-color:var(--accent-primary); color:white;
+}
+.market-admin .ma-actions a:hover, .market-admin .desk-search button:hover,
+.market-admin .queue-filter[aria-pressed=true]:hover { background:var(--accent-primary-hover); color:white; }
+.market-admin .desk-search a { border:1px solid var(--ma-line); background:var(--bg-surface); }
+.market-admin .desk-search form { margin:0; min-width:0; flex-wrap:nowrap; }
+.market-admin .desk-search form:focus-within { border-color:var(--ma-accent); box-shadow:0 0 0 3px #ce174317; }
+.market-admin .desk-search form input { flex:1 1 0; min-width:0; }
+.market-admin .ma-heading > div { min-width:0; }
+.market-admin .ma-heading h1 { margin-block:5px; }
+.market-admin .ma-card, .market-admin .ma-metrics > *, .market-admin .ops > details {
+  border-radius:var(--card-radius); box-shadow:var(--shadow-ambient); background:var(--bg-surface);
+}
+.market-admin .ma-performance > .ma-card:first-child { justify-content:space-between; }
+.market-admin .ma-performance .ma-growth { background:var(--bg-canvas); padding:16px; border-radius:12px; }
+.market-admin .ma-performance .ma-queue { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr)); gap:10px; }
+.market-admin .ma-queue h2 { grid-column:1/-1; margin:0; }
+.market-admin .ma-performance .ma-queue a { border:1px solid var(--ma-line); padding:10px; border-radius:11px; gap:8px; }
+.market-admin .ma-queue a:hover,.market-admin .desk-search a:hover { border-color:var(--ma-accent); }
+.market-admin .desk-counts a { min-width:0; min-height:54px; }
+.market-admin .desk-counts b,.market-admin .ma-metrics strong { font-variant-numeric:tabular-nums; }
+.market-admin .ma-arrow { pointer-events:none; }
+.market-admin.finance-queue { max-width:1050px; }
+.finance-queue .ma-card { padding:var(--card-inset); gap:8px; display:grid; grid-template-columns:minmax(0,1fr); }
+.finance-queue .ma-title strong { font-size:20px; font-variant-numeric:tabular-nums; }
+.finance-queue .job-tools { margin:8px 0 0; box-shadow:none; background:var(--bg-canvas); }
+.finance-queue nav { justify-content:center; }
+@container admin (max-width:520px) {
+  .market-admin .ma-actions { width:100%; }
+  .market-admin .ma-actions :is(button,a) { flex:auto; }
+  .market-admin .ma-metrics > :last-child { padding-right:32px; flex-wrap:wrap; }
+  .market-admin .desk-search a { width:100%; }
 }

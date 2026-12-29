@@ -37,8 +37,3 @@ export const cancelServiceRequest = async (requestId, cancellationReason) => {
   );
   return response.data;
 };
-
-export const getOpenServiceRequests = async () => {
-  const response = await api.get("/service-requests/open");
-  return response.data;
-};

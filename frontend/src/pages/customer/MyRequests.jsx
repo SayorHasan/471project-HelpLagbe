@@ -1,7 +1,7 @@
 import "../../components/customer/CustomerTools.css";
 import { T } from "../../Language";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ClipboardList,
@@ -54,7 +54,15 @@ function MyRequests() {
   const [cancellingId, setCancellingId] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [sortOrder, setSortOrder] = useState("soonest");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [params, setParams] = useSearchParams();
+  const statusFilter = ["active", "hired", "cancelled"].includes(params.get("status"))
+    ? params.get("status") : "all";
+  const setStatusFilter = (status) => {
+    const next = new URLSearchParams(params);
+    if (status === "all") next.delete("status");
+    else next.set("status", status);
+    setParams(next, { replace: true });
+  };
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {

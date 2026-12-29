@@ -133,6 +133,7 @@ function ProviderDashboard() {
 
   const stats = [
     {
+      to: "/provider/requests",
       label: "Available Requests",
       value:
         dashboardData.requests === null ? "—" : openRequests.length,
@@ -140,6 +141,7 @@ function ProviderDashboard() {
       description: "Requests matching your services",
     },
     {
+      to: "/provider/quotations",
       label: "Submitted Quotes",
       value:
         dashboardData.quotations === null
@@ -149,6 +151,7 @@ function ProviderDashboard() {
       description: "Your submitted quotations",
     },
     {
+      to: "/provider/bookings",
       label: "Upcoming Jobs",
       value:
         dashboardData.bookings === null ? "—" : upcomingBookings.length,
@@ -156,6 +159,7 @@ function ProviderDashboard() {
       description: "Scheduled service bookings",
     },
     {
+      to: "/provider/history",
       label: "Completed Job Value",
       value:
         dashboardData.bookings === null
@@ -165,6 +169,7 @@ function ProviderDashboard() {
       description: "Agreed value of completed bookings",
     },
     {
+      to: "/provider/reviews",
       label: "Average Rating",
       value:
         dashboardData.reviewCount === null
@@ -249,17 +254,17 @@ function ProviderDashboard() {
           const Icon = stat.icon;
 
           return (
-            <div className="provider-stat-card" key={stat.label}>
+            <Link to={!isApproved && stat.to === "/provider/requests" ? "/provider/profile" : stat.to} className="provider-stat-card overview-link" key={stat.label}>
               <div className="provider-stat-heading">
                 <div className="provider-stat-icon">
                   <Icon size={20} />
                 </div>
-                <span>{stat.label}</span>
+                <span><T>{stat.label}</T></span>
               </div>
 
               <h2>{loading ? "..." : stat.value}</h2>
-              <p>{stat.description}</p>
-            </div>
+              <p><T>{stat.description}</T></p>
+            </Link>
           );
         })}
       </section>
@@ -278,14 +283,14 @@ function ProviderDashboard() {
 
         <div className="provider-action-grid">
           <Link
-            to="/provider/requests"
+            to={isApproved ? "/provider/requests" : "/provider/profile"}
             className="provider-action-card"
           >
             <div className="provider-action-icon">
               <BriefcaseBusiness size={23} />
             </div>
-            <h3><T>Find Requests</T></h3>
-            <p>Discover service opportunities.</p>
+            <h3><T>{isApproved ? "Find Requests" : "My Profile"}</T></h3>
+            <p><T>{isApproved ? "Discover service opportunities." : "Review your provider application."}</T></p>
             <ArrowRight size={17} />
           </Link>
 
