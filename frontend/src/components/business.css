@@ -100,8 +100,35 @@ html[data-theme=dark] :is(.hl-passport,.hl-revisit) :is(.hl-tag,h2 svg) {color:#
   .hl-metrics strong {font-size:17px}
   .hl-metrics>div {padding:10px}
 }
+.hl-passport {gap:20px}
+.passport-identity,.passport-actions {display:flex;align-items:center;flex-wrap:wrap;gap:16px}
+.passport-identity {border-top:1px solid var(--border-hairline);padding-top:20px}
+.passport-identity>div:first-of-type {flex:1 1 190px;min-width:0}
+.passport-photo {display:grid;place-items:center;flex:none;width:64px;height:64px;border-radius:50%;overflow:hidden;background:#08776a;color:white;font:750 24px var(--font-heading)}
+.passport-photo img {width:100%;height:100%;object-fit:cover}
+.passport-identity .hl-tag {gap:6px;margin-top:6px}
+.passport-identity .hl-row {align-items:center}
+.passport-actions {gap:10px;max-width:100%}
+.hl-passport .hl-profile-link {display:inline-flex;align-items:center;justify-content:center;min-height:42px;color:white;background:var(--accent-primary);padding:9px 15px;font-size:13px;border-radius:11px}
+.hl-passport .hl-profile-link:hover {background:var(--accent-primary-hover);text-decoration:none}
+.passport-services {display:grid;gap:10px}
+.passport-services ul {display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
+.passport-services li {background:var(--bg-canvas);border:1px solid var(--border-hairline);border-radius:20px;font-size:13px;padding:5px 12px}
+.passport-help {border-top:1px solid var(--border-hairline);padding-top:10px;color:var(--ink-secondary);font-size:13px}
+.passport-help summary {min-height:40px;align-content:center}
+@media screen and (max-width:640px){
+  .hl-passport {gap:14px}
+  .passport-identity {gap:12px;padding-top:14px}
+  .passport-photo {width:48px;height:48px}
+  .passport-identity>div:first-of-type {flex-basis:140px}
+  .passport-actions {width:100%}
+  .passport-actions>* {flex:1 1 155px}
+}
 @media print{
-  .hl-profile-link::after {content:attr(href);display:block}
+  .hl-passport :is(.passport-services a,.passport-help,.hl-profile-link svg) {display:none}
+  .hl-passport .hl-profile-link::before {content:"HelpLagbe · "}
+  .hl-passport .hl-profile-link::after {content:attr(href);display:block}
+  .hl-passport .passport-actions {display:block;width:100%}
 
   body:has(.hl-passport) * {visibility:hidden}
   body:has(.hl-passport) .hl-passport,body:has(.hl-passport) .hl-passport * {visibility:visible;color:#111;background:white;box-shadow:none}

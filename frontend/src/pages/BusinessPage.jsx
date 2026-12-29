@@ -1,4 +1,5 @@
-import { ChartColumn, SlidersHorizontal, TicketPercent, Wallet, Printer, RefreshCw, BadgeCheck, History, ShieldCheck } from "lucide-react";
+import { ExternalLink, ChartColumn, SlidersHorizontal, TicketPercent, Wallet, Printer, RefreshCw, BadgeCheck, History, ShieldCheck } from "lucide-react";
+import UserAvatar from "../components/common/UserAvatar";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
@@ -75,24 +76,43 @@ function Provider({data,user,save,busy,refresh}) {
   const profile=window.location.origin+"/professionals/"+(user.id || user._id);
   return <>
     <section className="hl-panel hl-passport">
-      <div className="hl-line"><h2><BadgeCheck/>Digital skill passport</h2><div className="hl-row"><small>HelpLagbe · {localDate(new Date())}</small>{refresh}</div></div>
-      <h3>{user.name}</h3>
-      <strong className="hl-tag">{data.approved?"Approved service provider":"Verification pending or inactive"}</strong>
-      <p>{data.categories?.length ? data.categories.join(" · ")+" · " : ""}{data.years || 0} years of experience</p>
-      <p>Self-reported skills · {data.skills?.join(", ") || "None listed"}</p>
-      <Metrics items={[["Completed jobs",completed],["Completion",pct(completed,closed)],
-        ["Rating",rating?.reviews ? rating.average.toFixed(1)+" / 5 ("+rating.reviews+")":"New"],
-        ["Performance",score==null?"Unrated":score+" / 100"]]}/>
-      <small>Equal weight for customer rating and completion across closed jobs, including cancellations by either side. Informational only. Both a review and closed work are required.</small>
-      {data.approved && <div className="hl-line"><a className="hl-profile-link" href={profile}>View public profile →</a>
-        <button onClick={()=>window.print()}><Printer size={16}/>Print or save PDF</button></div>}
+      <div className="hl-line">
+        <h2><BadgeCheck/>Digital skill passport</h2>
+        <div className="hl-row"><small>{new Date().toLocaleDateString("en-GB",{dateStyle:"medium",timeZone:"Asia/Dhaka"})}</small>{refresh}</div>
+      </div>
+      <div className="passport-identity">
+        <UserAvatar user={user} className="passport-photo" aria-hidden="true"/>
+        <div>
+          <h3>{user.name}</h3>
+          <div className="hl-row">
+            {data.approved ? <span className="hl-tag"><BadgeCheck size={16}/>Approved provider</span> : <small>Verification pending or inactive</small>}
+            {data.years>0 && <small>{data.years} {data.years===1?"year":"years"} of experience</small>}
+          </div>
+        </div>
+        {data.approved && <div className="passport-actions">
+          <a className="hl-profile-link" href={profile} target="_blank" rel="noopener noreferrer">View public profile <ExternalLink size={15}/></a>
+          <button onClick={()=>window.print()}><Printer size={16}/>Print or save PDF</button>
+        </div>}
+      </div>
+      <Metrics items={[["Completed jobs",completed],["Completion rate",pct(completed,closed)],
+        [rating?.reviews ? "Rating · "+rating.reviews+(rating.reviews===1?" review":" reviews") : "Rating",rating?.reviews ? rating.average.toFixed(1)+" / 5":"New"],
+        ["Performance score",score==null?"Unrated":score+" / 100"]]}/>
+      <div className="passport-services">
+        <div className="hl-line"><strong>Services</strong><Link to="/provider/profile">Edit profile</Link></div>
+        <ul>{[...new Set(data.categories)].map(category=><li key={category}>{category}</li>)}</ul>
+        {!!data.skills?.length && <p>Self-reported skills · {[...new Set(data.skills)].join(", ")}</p>}
+      </div>
+      <details className="passport-help">
+        <summary>How is my performance score calculated?</summary>
+        <p>Your average customer rating and completion rate each count for half. Closed jobs include cancellations by either party. Your score appears after your first review and closed job.</p>
+      </details>
     </section>
     <section className="hl-panel"><div className="hl-line"><h2><Wallet/>Expenses and profit</h2>
-      <label>Dhaka month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
+      <label>Reporting month (Dhaka)<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
     </div>
     <Metrics items={[["Received",money(ledger.paid/100)],["Refunds",money(ledger.refunded/100)],
       ["Commission",money(ledger.fees/100)],["Expenses",money(spent)],["Net profit",money(income-spent)]]}/>
-    <small>Paid completed jobs by receipt month, less refunds, recorded commission and expenses. Clear month for all time. Unpaid work is excluded.</small>
+    <small>Net profit uses payments received for completed jobs, minus refunds, commission and expenses. Clear the month to see all time.</small>
     <form className="hl-row hl-entry" onSubmit={async e=>{
       e.preventDefault();
       const form=e.currentTarget;
