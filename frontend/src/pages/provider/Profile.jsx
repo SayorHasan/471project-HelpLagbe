@@ -532,7 +532,7 @@ function ProviderProfile() {
                 <label>Minutes<select value={item.minutes} onChange={change("minutes")}>
                   {[...new Set([30,60,90,120,180,240,480,Number(item.minutes)])].map(n=><option key={n}>{n}</option>)}
                 </select></label>
-                <label className="feature-wide">
+                <label className="feature-wide hl-check">
                   <input type="checkbox" checked={!!item.instant} onChange={e=>setPackages(packages.map((p,n)=>n===i?{...p,instant:e.target.checked}:p))} />
                   Allow customers to book this scope immediately during available hours
                 </label>

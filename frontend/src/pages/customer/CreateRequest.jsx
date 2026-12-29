@@ -841,24 +841,24 @@ function CreateRequest() {
                 </li>)}</ol>}
               </>}
             </div>}
-                {(eligible || instant) && <section className="hl-panel">
-                  <label><input type="checkbox" checked={instant} onChange={e=>setInstant(e.target.checked)} /> Book instantly without a quotation</label>
+                {(eligible || instant) && <section className="hl-panel hl-instant">
+                  <label className="hl-check"><input type="checkbox" checked={instant} onChange={e=>setInstant(e.target.checked)} /> Book instantly without a quotation</label>
                   {!eligible && <p role="alert">Restore the original package scope, price, duration and single visit or turn instant booking off.</p>}
                   {eligible && instant && <>
-                    <strong>{pack.tier} · {pack.minutes} min · {pack.warrantyDays || 0} warranty days</strong>
+                    <strong>{pack.tier} · {pack.minutes} min · {pack.warrantyDays ? pack.warrantyDays+" warranty days" : "No warranty"}</strong>
                     {!!pack.discountCap && catalogue.couponsEnabled !== false && <div className="hl-row">
                       <label>Coupon<input value={coupon} maxLength={24} onChange={e=>setCoupon(e.target.value)}/></label>
                       <button type="button" disabled={!code || checking} onClick={checkCoupon}>Apply coupon</button>
                     </div>}
-                    <span>Package ৳{pack.price} − Discount ৳{discount}</span>
-                    <strong>Total ৳{total.toLocaleString("en-BD")}</strong>
+                    {!!discount && <span>Package ৳{pack.price.toLocaleString("en-BD")} − discount ৳{discount.toLocaleString("en-BD")}</span>}
+                    <div className="hl-line"><strong>Total</strong><strong>৳{total.toLocaleString("en-BD")}</strong></div>
                     <small>Only the listed scope is included. Payment is due after completion.</small>
                   </>}
                 </section>}
             <div className="request-form-submit-area">
               <div className="request-submit-note">
                 <ShieldCheck size={18} />
-                <span>{directUnavailable ? "Choose an available professional to send this request." : selectedProvider ? "Your request will only be sent to the selected professional." : "Your request will be shared with approved professionals."}</span>
+                <span>{instant && eligible ? "Confirming reserves this time with your professional." : directUnavailable ? "Choose an available professional to send this request." : selectedProvider ? "Your request will only be sent to the selected professional." : "Your request will be shared with approved professionals."}</span>
               </div>
               <div className="request-submit-actions">
                 {isEditing && (

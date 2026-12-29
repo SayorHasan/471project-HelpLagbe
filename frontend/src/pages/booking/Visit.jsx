@@ -33,7 +33,7 @@ export default function Visit({ booking, customer, refresh, early, now }) {
   }
 
   return <section className={customer ? "visit-panel customer-kit customer-visit" : "visit-panel"}>
-    <strong>৳{booking.agreedPrice.toLocaleString()} · {date(booking.startTime)} (Dhaka)</strong>
+    <strong>{date(booking.startTime)} (Dhaka)</strong>
     {waiting && <>
       <b><T>{arrivedAt ? (customer ? "Provider has arrived" : "Arrived") : onTheWayAt ? (customer ? "Provider on the way" : "On the way") : "Booking confirmed"}</T></b>
       {!customer && !arrivedAt && <div className="visit-actions">
@@ -68,7 +68,7 @@ export default function Visit({ booking, customer, refresh, early, now }) {
     {done && (warrantyUntil || booking.revisit) && <Revisit job={booking} customer={customer} refresh={refresh}/>}
     {done && customer && <T>{booking.paymentStatus === "paid"
       ? "Download your invoice and rate the service." : "Complete payment to get your invoice."}</T>}
-    {!!booking.warrantyDays && <span>{booking.warrantyDays} <T>warranty days</T>
+    {!!booking.warrantyDays && !(done && (warrantyUntil || booking.revisit)) && <span>{booking.warrantyDays} <T>warranty days</T>
       {warrantyUntil && <> · <T>Warranty ends</T> {date(warrantyUntil)} (Dhaka)</>}</span>}
     <div className="visit-actions">
       <Link to={customer ? "/customer/history" : "/provider/history"}><T>Service History</T></Link>
@@ -76,7 +76,7 @@ export default function Visit({ booking, customer, refresh, early, now }) {
         <BookAgain booking={booking} />
         <Favourite provider={booking.provider} />
         {warrantyUntil && new Date(warrantyUntil).getTime() > now &&
-          <Link to={report + "&warranty=1"}><T>Request warranty support</T></Link>}
+          <Link to={report + "&warranty=1"}><T>Report a warranty problem</T></Link>}
       </>}
     </div>
     {error && <p role="alert">{error}</p>}

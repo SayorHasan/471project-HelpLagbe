@@ -1,7 +1,7 @@
 import { money, when, readRecent } from "../utils/business";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Search } from "lucide-react";
+import { Search, History, ShieldCheck, X, ChevronRight, CircleUserRound } from "lucide-react";
 import api from "../services/api";
 import { useAuth } from "../context/useAuth";
 import { useCatalogue } from "../services/catalogue";
@@ -9,16 +9,19 @@ import "./business.css";
 
 export function Maintenance() {
   const {maintenance} = useCatalogue();
-  return maintenance ? <p className="hl-panel" role="status">Maintenance · New requests, quotations and booking confirmations are paused. Existing appointments, payments and support remain available.</p> : null;
+  return maintenance ? <p className="hl-panel hl-maintenance" role="status">Maintenance · New requests, quotations and booking confirmations are paused. Existing appointments, payments and support remain available.</p> : null;
 }
 
 export function Charges({job}) {
   const price = job.pricing;
-  return <details className="hl-panel">
-    <summary>Price breakdown · {money(job.agreedPrice)}</summary>
-    <p>{price ? price.tier + " package" : "Accepted offer"} · {money(price?.packagePrice ?? job.agreedPrice)}</p>
-    {!!price?.discount && <p>Coupon {price.coupon} · −{money(price.discount)}</p>}
-    <strong>Agreed total · {money(job.agreedPrice)}</strong>
+  return <details className="hl-panel hl-charges">
+    <summary>Price breakdown</summary>
+    <div className="hl-line"><span>{price ? price.tier + " package" : "Accepted offer"}</span>
+      <strong>{money(price?.packagePrice ?? job.agreedPrice)}</strong></div>
+    {!!price?.discount && <>
+      <div className="hl-line"><span>Coupon {price.coupon}</span><strong>−{money(price.discount)}</strong></div>
+      <div className="hl-line"><strong>Agreed total</strong><strong>{money(job.agreedPrice)}</strong></div>
+    </>}
     <p>Payment · {job.paymentStatus}{job.refund?.status && " · Refund " + job.refund.status}</p>
     <small>No extra customer fee is added. Materials are included only when agreed in the scope.</small>
   </details>;
@@ -40,11 +43,12 @@ export function Revisit({job,customer,refresh}) {
     } catch (err) { setMessage(err.response?.data?.message || "Could not update revisit."); }
     finally { setBusy(false); }
   }
-  return <section className="hl-panel">
-    <strong>Warranty revisit · No charge · 60 minutes</strong>
-    {v && <p>{v.status} · {when(v.startTime)} Dhaka<br/>{v.issue}<br/>{v.response}</p>}
+  return <section className="hl-panel hl-revisit">
+    <div className="hl-line"><h2><ShieldCheck/>Warranty revisit</h2><span className="hl-tag">Free · 60 min</span></div>
+    {job.warrantyUntil && <small>Warranty {open?"ends":"ended"} {when(job.warrantyUntil)} (Dhaka)</small>}
+    {v && <div><strong className="hl-tag">{v.status}</strong> {when(v.startTime)} Dhaka<p>{v.issue}</p>{v.response && <p>Provider response · {v.response}</p>}</div>}
     {customer && open && (!v || v.status==="declined") && <>
-      <label>Issue<textarea maxLength={500} value={issue} onChange={e=>setIssue(e.target.value)}/></label>
+      <label>What needs fixing?<textarea rows={3} maxLength={500} value={issue} onChange={e=>setIssue(e.target.value)}/></label>
       <label>Preferred time in Dhaka<input type="datetime-local" value={start} onChange={e=>setStart(e.target.value)}/></label>
       <button disabled={busy || !issue.trim() || !start} onClick={()=>act("request")}>Request revisit</button>
     </>}
@@ -99,12 +103,13 @@ export function WorkspaceSearch({menu,user}) {
         }
       }}>
         <input type="search" aria-label="Search pages and records" placeholder="Page, booking, service or ID" value={term} onChange={e=>setTerm(e.target.value)} maxLength={90}/>
-        {admin && <button disabled={q.length<2}>Search records</button>}
-        <button type="button" onClick={()=>dialog.current.close()}>Close</button>
+        {admin && <button type="submit" disabled={q.length<2}>Search records</button>}
+        <button type="button" aria-label="Close search" onClick={()=>dialog.current.close()}><X size={17}/></button>
       </form>
-      {pages.map(item=><Link key={item.path} to={item.path} onClick={()=>dialog.current.close()}>{item.label} →</Link>)}
+      {pages.length>0 && <small>Workspace pages</small>}
+      {pages.map(item=><Link key={item.path} to={item.path} onClick={()=>dialog.current.close()}>{item.label}<ChevronRight size={16}/></Link>)}
       {!admin && q.length>=2 && (matches?.q!==q ? <p>Searching…</p> : matches.error ? <p>Search unavailable.</p> :
-        matches.rows?.length ? matches.rows.map(row=><Link key={row.path+row.id} to={row.path} onClick={()=>dialog.current.close()}>{row.label} · {row.status}</Link>)
+        matches.rows?.length ? <><small>Matching records</small>{matches.rows.map(row=><Link key={row.path+row.id} to={row.path} onClick={()=>dialog.current.close()}>{row.label} · {row.status}</Link>)}</>
           : <p>No matching records.</p>)}
     </dialog>
   </>;
@@ -116,9 +121,9 @@ export function RecentPros() {
   const [hidden,setHidden]=useState(false);
   const profiles=readRecent(key);
   if (!profiles.length || hidden) return null;
-  return <section className="hl-panel"><div className="hl-row"><strong>Recently viewed</strong>
+  return <section className="hl-panel hl-recent"><div className="hl-line"><h2><History/>Recently viewed</h2>
     <button type="button" onClick={()=>{localStorage.removeItem(key);setHidden(true);}}>Clear history</button></div>
-    <div className="hl-row">{profiles.map(p=><Link key={p.id} to={"/professionals/"+p.id}>{p.name} →</Link>)}</div>
+    <div className="hl-row">{profiles.map(p=><Link key={p.id} to={"/professionals/"+p.id}><CircleUserRound size={17}/>{p.name}</Link>)}</div>
   </section>;
 }
 

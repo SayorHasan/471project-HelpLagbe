@@ -1,7 +1,7 @@
 .hl-business,.hl-panel,.hl-metrics {display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
 .hl-business {max-width:1120px;margin:auto;line-height:1.55}
 .hl-panel,.hl-metrics>div {background:var(--bg-surface);border:1px solid var(--border-hairline);border-radius:var(--card-radius);padding:var(--card-inset);box-shadow:var(--shadow-ambient);color:var(--ink-primary);overflow-wrap:anywhere}
-.hl-panel {gap:12px;font-size:14px}
+.hl-panel {gap:16px;font-size:14px}
 .hl-panel :is(h2,p) {margin:0}
 .hl-panel small,.hl-panel p {color:var(--ink-secondary)}
 .hl-panel small {font-size:13px}
@@ -15,7 +15,7 @@
 .hl-panel input[type=checkbox] {width:18px;height:18px;vertical-align:middle;accent-color:var(--accent-primary)}
 .hl-panel summary {cursor:pointer;font-weight:700;padding:6px 0}
 .hl-business button,.hl-panel button,.hl-search {display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 15px;border-radius:11px;font:600 13px var(--font-body);cursor:pointer;color:var(--ink-primary);background:var(--bg-surface);border:1px solid var(--border-hairline);justify-self:start}
-.hl-panel button[aria-checked=true],.hl-business form button {color:white;background:var(--accent-primary)}
+.hl-business form button,.hl-dialog button[type=submit],.hl-revisit button:first-of-type,.hl-instant .hl-row button {color:white;background:var(--accent-primary);border-color:transparent}
 .hl-business a,.hl-panel a {color:var(--night-link,var(--accent-primary));font-weight:600;text-decoration:none}
 .hl-panel a:hover,.hl-business a:hover {text-decoration:underline}
 .hl-business button:hover,.hl-panel button:hover,.hl-search:hover {box-shadow:var(--shadow-raised);border-color:var(--accent-primary)}
@@ -26,11 +26,74 @@
 .hl-passport {border-top:4px solid #098477}
 .hl-feedback {position:sticky;bottom:75px;border-radius:12px;background:#102844;color:white;padding:12px 16px;z-index:5}
 .hl-dialog:not([open]) {display:none}
-.hl-dialog[open] {margin:auto;width:min(540px,94vw);max-height:78dvh;overflow:auto}
+.hl-dialog[open] {margin:auto;width:min(590px,94vw);max-height:78dvh;overflow:auto}
 .hl-dialog::backdrop {background:#10284488;backdrop-filter:blur(5px)}
-.hl-dialog .hl-row input {flex:1 1 180px}
-.hl-dialog a {padding:9px 0;border-bottom:1px solid var(--border-hairline)}
+.hl-dialog .hl-row input {flex:1 1 160px;margin:0}
+.hl-dialog a {display:flex;align-items:center;justify-content:space-between;padding:11px 12px;border-radius:10px;color:var(--ink-primary)}
+
+.hl-panel h2 {display:flex;align-items:center;gap:10px;font:750 18px/1.4 var(--font-heading);letter-spacing:-.025em}
+.hl-panel h2 svg {width:34px;height:34px;flex:none;padding:7px;color:var(--night-link,var(--accent-primary));background:color-mix(in srgb,currentColor 9%,transparent);border-radius:11px}
+.hl-panel svg {flex:none}
+.hl-panel :is(button,a),.hl-business button,.hl-search {gap:8px;max-width:100%;white-space:normal;overflow-wrap:anywhere;transition:background .17s,border-color .17s,box-shadow .17s}
+.hl-panel button:disabled {cursor:not-allowed;opacity:.56;box-shadow:none;border-color:transparent}
+.hl-panel :is(button,a,input,select,textarea,summary):focus-visible,.hl-search:focus-visible,.hl-business button:focus-visible {outline:3px solid color-mix(in srgb,var(--accent-primary) 35%,transparent);outline-offset:2px}
+.hl-panel :is(input:not([type=checkbox]),select,textarea) {font-weight:450;background:var(--bg-surface);box-sizing:border-box;max-width:100%}
+.hl-panel :is(input,select,textarea):focus {border-color:var(--accent-primary)}
+.hl-panel .hl-line>.hl-row {align-items:center}
+.hl-panel .hl-line>* {min-width:0;max-width:100%}
+.hl-panel .hl-line>label {flex:0 1 185px}
+.hl-panel .hl-line>button[role=switch] {border:none;padding:0;gap:9px;background:transparent;box-shadow:none}
+.hl-panel button[role=switch]::after {content:"";width:40px;height:23px;border-radius:16px;background:radial-gradient(circle at 12px center,white 8px,transparent 9px) #758399}
+.hl-panel button[role=switch][aria-checked=true]::after {background:radial-gradient(circle at 28px center,white 8px,transparent 9px) #087d70}
+.hl-panel button[role=switch]:hover::after {box-shadow:0 0 0 4px var(--bg-canvas)}
+.hl-tag,.hl-panel .hl-tag {display:inline-flex;justify-self:start;align-items:center;max-width:100%;font-size:12px;font-weight:650;border-radius:12px;padding:5px 10px;background:var(--bg-canvas);color:var(--ink-secondary)}
+.hl-passport h3 {margin:0;font:800 24px/1.25 var(--font-heading)}
+.hl-passport .hl-tag,.hl-revisit .hl-tag,.hl-passport h2 svg {background:color-mix(in srgb,#0a9988 10%,transparent);color:#08776a}
+html[data-theme=dark] :is(.hl-passport,.hl-revisit) :is(.hl-tag,h2 svg) {color:#64e4cb}
+.hl-metrics strong,.hl-cost,.hl-charges strong {font-variant-numeric:tabular-nums;letter-spacing:-.025em}
+.hl-metrics>div {border:none;border-radius:12px;display:flex;flex-direction:column;justify-content:space-between}
+.hl-metrics>div:last-child {background:color-mix(in srgb,var(--accent-primary) 7%,var(--bg-surface))}
+.hl-passport .hl-metrics>div:last-child {background:color-mix(in srgb,#0a9988 10%,var(--bg-surface))}
+.hl-panel .hl-entry,.hl-panel .hl-filters {padding:16px;background:var(--bg-canvas);border-radius:14px}
+.hl-panel .hl-entry {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto}
+.hl-line:has(.hl-cost)>div {flex:1 1 170px}
+.hl-cost {margin-left:auto}
+.hl-panel .hl-filters label:first-child {flex:3 1 240px}
+.feature-box label.hl-check,.hl-panel label.hl-check {display:flex;align-items:center;gap:10px;min-height:42px;cursor:pointer}
+.feature-box .hl-check input[type=checkbox],.hl-panel .hl-check input[type=checkbox] {flex:none;min-width:18px;min-height:18px;width:18px;height:18px;margin:0;padding:0;cursor:pointer;accent-color:var(--accent-primary)}
+.hl-panel article.hl-line>div:first-child {flex:1 1 290px;display:grid;gap:5px}
+.hl-panel article.hl-line .hl-row {align-items:center}
+.hl-panel article.hl-line a {display:inline-flex;align-items:center;min-height:42px}
+.hl-panel article b {font-size:16px}
+.hl-panel .hl-empty,.hl-business>.hl-empty {padding:24px 14px;border:1px dashed var(--border-hairline);border-radius:12px;text-align:center;background:var(--bg-canvas)}
+.hl-maintenance,.hl-business [role=alert],.hl-instant [role=alert] {border-inline-start:4px solid #d98a26;padding:14px;background:color-mix(in srgb,#d98a26 10%,var(--bg-surface))}
+.hl-panel.hl-dialog {gap:4px;padding:16px;box-shadow:var(--shadow-floating);overscroll-behavior:contain}
+.hl-dialog form {position:sticky;top:-16px;padding:10px 0;background:var(--bg-surface)}
+.hl-dialog small {font-weight:650;padding:10px 12px 4px}
+.hl-dialog a:hover,.hl-dialog a:focus-visible,.hl-recent a:hover {text-decoration:none;background:var(--bg-canvas)}
+.hl-recent {margin-block:16px}
+.hl-recent .hl-row a {display:inline-flex;align-items:center;min-height:40px;border:1px solid var(--border-hairline);border-radius:24px;padding:8px 14px;color:var(--ink-primary)}
+.visit-panel .hl-panel,.hl-instant {padding:16px;background:var(--bg-canvas);box-shadow:none;border-radius:12px;gap:12px}
+.hl-charges[open] summary {margin-bottom:8px}
+.hl-charges[open] p {margin-top:10px}
+.hl-charges summary::marker {color:var(--accent-primary)}
+.hl-instant:has(input:checked) {border-color:var(--accent-primary)}
+.hl-instant .hl-line {font-size:17px}
+@media(max-width:1200px){
+  .hl-panel .hl-entry {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hl-panel .hl-entry button {grid-column:1/-1}
+}
 @media(max-width:600px){
+  .hl-panel h2 {font-size:16px}
+  .hl-panel .hl-entry,.hl-panel .hl-filters {padding:12px}
+  .hl-panel .hl-entry {grid-template-columns:minmax(0,1fr)}
+  .hl-panel .hl-entry button,.hl-panel .hl-line>label {width:100%;flex-basis:100%}
+  .hl-panel :is(input:not([type=checkbox]),select,textarea) {font-size:16px}
+  .hl-panel .hl-metrics>div:last-child:nth-child(odd) {grid-column:1/-1}
+  .hl-dialog .hl-row {gap:6px}
+  .hl-dialog .hl-row button:last-child {padding:8px}
+  .hl-dialog .hl-row button:not(:last-child) {order:3;width:100%}
+
   .dashboard-layout .dashboard-header-actions {gap:5px}
   .dashboard-header:has(.hl-search) {flex-wrap:wrap;row-gap:6px;height:auto}
   .hl-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -38,6 +101,8 @@
   .hl-metrics>div {padding:10px}
 }
 @media print{
+  .hl-profile-link::after {content:attr(href);display:block}
+
   body:has(.hl-passport) * {visibility:hidden}
   body:has(.hl-passport) .hl-passport,body:has(.hl-passport) .hl-passport * {visibility:visible;color:#111;background:white;box-shadow:none}
   body:has(.hl-passport) .hl-passport {position:absolute;inset:0 auto auto 0;width:100%;padding:24px}

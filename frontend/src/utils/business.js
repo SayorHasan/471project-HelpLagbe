@@ -1,4 +1,4 @@
-export const money = value => "৳" + Number(value || 0).toLocaleString("en-BD",{maximumFractionDigits:2});
+export const money = value => (value < 0 ? "−৳" : "৳") + Math.abs(Number(value || 0)).toLocaleString("en-BD",{maximumFractionDigits:2});
 export const when = value => new Date(value).toLocaleString("en-GB",{timeZone:"Asia/Dhaka",dateStyle:"medium",timeStyle:"short"});
 
 export function readRecent(key) {
