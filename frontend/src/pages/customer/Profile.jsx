@@ -5,20 +5,18 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   CalendarDays,
-  Camera,
   Mail,
   Pencil,
   Phone,
   Save,
   Search,
-  ShieldCheck,
-  Trash2,
+  Star,
   UserRound,
   X,
 } from "lucide-react";
 
 import { useAuth } from "../../context/useAuth";
-import UserAvatar from "../../components/common/UserAvatar";
+import ProfileHeader from "../../components/common/ProfileHeader";
 import {
   getCustomerProfile,
   updateCustomerProfile,
@@ -233,14 +231,9 @@ function Profile() {
   }
 
   return (
-    <div className="customer-profile-page">
-      <section className="customer-profile-heading">
-        <div>
-          <span className="dashboard-eyebrow">CUSTOMER WORKSPACE</span>
-          <h1><T>My Profile</T></h1>
-          <p>View and update the contact details on your account.</p>
-        </div>
-        <div className="customer-welcome-actions">
+    <div className="customer-profile-page account-page">
+      {profile && <ProfileHeader profile={profile} busy={photoBusy} uploading={photoBusy}
+        onChange={handlePhotoChange} onRemove={handlePhotoRemove}>
           <Link to="/professionals" className="profile-secondary-button">
             <Search size={16} />
             <T>Find a professional</T>
@@ -255,11 +248,7 @@ function Profile() {
               <T>Edit Profile</T>
             </button>
           )}
-        </div>
-      </section>
-
-      {profile && <SavedPlaces />}
-              {profile && <PhoneVerification key={profile.phone} />}
+      </ProfileHeader>}
       {error && <div className="customer-profile-message profile-error" role="alert">{error}</div>}
       {success && <div className="customer-profile-message profile-success" role="status">{success}</div>}
 
@@ -269,44 +258,7 @@ function Profile() {
         </div>
       ) : profile ? (
         <section className="customer-profile-card">
-          <div className="customer-profile-card-heading">
-            <div className="customer-profile-photo">
-              <UserAvatar className="customer-profile-avatar" user={profile} />
-              <div className="customer-profile-photo-actions">
-                <label className="customer-profile-photo-button">
-                  <Camera size={14} />
-                  {photoBusy ? "Saving..." : "Change photo"}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handlePhotoChange}
-                    disabled={photoBusy}
-                    hidden
-                  />
-                </label>
-                {profile.profileImage && (
-                  <button
-                    type="button"
-                    className="customer-profile-photo-remove"
-                    onClick={handlePhotoRemove}
-                    disabled={photoBusy}
-                  >
-                    <Trash2 size={14} />
-                    <T>Remove</T>
-                  </button>
-                )}
-              </div>
-            </div>
-            <div>
-              <span className="customer-profile-eyebrow">ACCOUNT DETAILS</span>
-              <h2>{profile.name}</h2>
-              <span className="customer-profile-role">
-                <ShieldCheck size={14} />
-                {profile.role}
-              </span>
-            </div>
-          </div>
-
+          <h2 className="account-title"><UserRound size={18}/><T>Personal Information</T></h2>
           {editing ? (
             <form className="customer-profile-form" onSubmit={handleSubmit}>
               <div className="customer-profile-field">
@@ -380,10 +332,6 @@ function Profile() {
                 <div><span><T>Phone number</T></span><strong>{profile.phone || "Not provided"}</strong></div>
               </div>
               <div className="customer-profile-detail">
-                <ShieldCheck size={18} />
-                <div><span>Account role</span><strong>{profile.role}</strong></div>
-              </div>
-              <div className="customer-profile-detail">
                 <CalendarDays size={18} />
                 <div><span>Member since</span><strong>{formatAccountDate(profile.createdAt)}</strong></div>
               </div>
@@ -392,8 +340,12 @@ function Profile() {
         </section>
       ) : null}
 
-      <section className="customer-profile-card customer-reviews-card">
-        <h2>Ratings &amp; Reviews</h2>
+      {profile && <>
+        <div id="profile-verification" tabIndex={-1}><PhoneVerification key={profile.phone} /></div>
+        <div id="profile-saved" tabIndex={-1}><SavedPlaces /></div>
+      </>}
+      <section id="profile-reviews" tabIndex={-1} className="customer-profile-card customer-reviews-card">
+        <h2 className="account-title"><Star size={18}/><T>Ratings &amp; Reviews</T></h2>
         {reviewsError ? (
           <p role="alert">{reviewsError}</p>
         ) : !reviewSummary ? (

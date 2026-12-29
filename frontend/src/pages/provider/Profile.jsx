@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   BriefcaseBusiness,
-  Camera,
   ExternalLink,
   Image,
   Plus,
@@ -16,7 +15,7 @@ import {
 } from "lucide-react";
  
 import { useAuth } from "../../context/useAuth";
-import UserAvatar from "../../components/common/UserAvatar";
+import ProfileHeader from "../../components/common/ProfileHeader";
 import {
   getMyProfile,
   updateMyProfile,
@@ -303,61 +302,18 @@ function ProviderProfile() {
   }
  
   return (
-    <div className="provider-profile-page">
-      <div className="pp-header">
-        <span className="pp-eyebrow">PROVIDER ACCOUNT</span>
-        <h1><T>My Profile</T></h1>
-        <p>Customers see your skills, services, charges and portfolio.</p>
-      </div>
- 
+    <div className="provider-profile-page account-page">
       {error && <div className="pp-alert error">{error}</div>}
       {success && <div className="pp-alert success">{success}</div>}
  
-      {profile && <PhoneVerification key={profile.phone} />}
-      <section className="pp-card pp-top">
-        <div className="pp-photo">
-          <UserAvatar className="pp-photo-letter" user={profile} />
- 
-          <label className="pp-photo-button">
-            <Camera size={16} />
-            {uploading ? "Uploading..." : "Change photo"}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handlePhotoChange}
-              disabled={uploading || isSaving}
-              hidden
-            />
-          </label>
-          {profile.profileImage && (
-            <button
-              type="button"
-              className="pp-photo-remove"
-              onClick={handlePhotoRemove}
-              disabled={uploading || isSaving}
-            >
-              <T>Remove photo</T>
-            </button>
-          )}
-        </div>
- 
-        <div>
-          <h2>{profile.name}</h2>
-          <p className="pp-muted">{profile.email}</p>
-          <span className={`pp-badge ${profile.providerVerification}`}>
-            Verification: {profile.providerVerification}
-          </span>
-          {profile.providerVerification === "approved" && (
-            <Link to={`/professionals/${profile._id}`} className="pp-public-link">
-              <ExternalLink size={15} />
-              <T>View my public profile</T>
-            </Link>
-          )}
-        </div>
-      </section>
- 
+      <ProfileHeader provider profile={profile} busy={uploading || isSaving} uploading={uploading}
+        onChange={handlePhotoChange} onRemove={handlePhotoRemove}>
+        {profile.providerVerification === "approved" &&
+          <Link to={"/professionals/"+profile._id} className="account-primary"><ExternalLink size={16}/><T>View my public profile</T></Link>}
+      </ProfileHeader>
+
       <form onSubmit={handleSave} onChange={() => setSaveFeedback(null)}>
-        <section className="pp-card">
+        <section className="pp-card" id="profile-personal" tabIndex={-1}>
           <div className="pp-card-heading">
             <UserRound size={20} />
             <h2><T>Personal Information</T></h2>
@@ -389,7 +345,7 @@ function ProviderProfile() {
           </div>
         </section>
  
-        <section className="pp-card">
+        <section className="pp-card" id="profile-work" tabIndex={-1}>
           <div className="pp-card-heading">
             <BriefcaseBusiness size={20} />
             <h2><T>Work Details</T></h2>
@@ -418,7 +374,7 @@ function ProviderProfile() {
           </div>
  
           <div className="pp-field">
-            <label><T>Service categories</T></label>
+            <label><T>Service categories</T> <span className="account-count">{serviceCategories.length}</span></label>
             <div className="pp-checkbox-grid">
               {serviceRequestCategories.map((category) => (
                 <label key={category} className="pp-checkbox">
@@ -435,8 +391,8 @@ function ProviderProfile() {
             </div>
           </div>
  
-          <div className="pp-field">
-            <label><T>Areas you serve</T></label>
+          <div className="pp-field" id="profile-area" tabIndex={-1}>
+            <label><T>Areas you serve</T> <span className="account-count">{serviceAreas.length}</span></label>
             <div className="pp-checkbox-grid">
               {SERVICE_AREAS.map((area) => (
                 <label key={area} className="pp-checkbox">
@@ -484,7 +440,7 @@ function ProviderProfile() {
             />
           </div>
 
-          <div className="pp-field">
+          <div className="pp-field" id="profile-prices" tabIndex={-1}>
             <label><T>Service charges (BDT)</T></label>
  
             {serviceCategories.length === 0 ? (
@@ -549,6 +505,7 @@ function ProviderProfile() {
               category:serviceCategories[0],tier:"Basic",minutes:60,price:"",scope:"",
             }])}><T>Add package</T></button>
           </div>
+          <div className="account-save">
           {saveFeedback && (
             <div
               className={`pp-alert ${saveFeedback.type}`}
@@ -566,10 +523,12 @@ function ProviderProfile() {
             <Save size={18} />
             <T>{isSaving ? "Saving..." : "Save Profile"}</T>
           </button>
+          </div>
         </section>
       </form>
+      <div id="profile-verification" tabIndex={-1}><PhoneVerification key={profile.phone} /></div>
  
-      <section className="pp-card">
+      <section className="pp-card" id="profile-portfolio" tabIndex={-1}>
         <div className="pp-card-heading">
           <Image size={20} />
           <h2><T>Portfolio</T></h2>
@@ -623,7 +582,7 @@ function ProviderProfile() {
         )}
       </section>
  
-      <section className="pp-card">
+      <section className="pp-card" id="profile-reviews" tabIndex={-1}>
         <div className="pp-card-heading">
           <Star size={20} />
           <h2><T>Ratings & Reviews</T></h2>
