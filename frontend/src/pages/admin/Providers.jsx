@@ -21,6 +21,7 @@ import {
   updateProviderStatus,
 } from "../../services/adminService";
 import ReasonDialog from "../../components/admin/ReasonDialog";
+import { refreshWorkspaceState } from "../../utils/workspaceState";
 import "./providers.css";
 
 const rejectionReasons = [
@@ -136,7 +137,12 @@ function Providers() {
       setProcessingId(providerId);
       setError("");
 
+<<<<<<< HEAD
       await updateProviderStatus(providerId, status, { checks: checks[providerId] });
+=======
+      await updateProviderStatus(providerId, status);
+      refreshWorkspaceState();
+>>>>>>> 777ea14 (admin fix)
 
       setProviders((currentProviders) =>
         currentProviders.filter(
@@ -165,6 +171,7 @@ function Providers() {
       setProcessingId(providerId);
       setError("");
       await updateProviderStatus(providerId, "rejected", { reasonCode, reason });
+      refreshWorkspaceState();
       setProviders((current) =>
         current.filter((provider) => provider._id !== providerId)
       );

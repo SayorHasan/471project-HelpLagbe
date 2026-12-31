@@ -3,7 +3,7 @@ import Complaint from "../models/Complaint.js";
 import User from "../models/User.js";
 import { createAdministrativeNotifications } from "./administrativeNotifications.js";
 import { notifyAllAdmins } from "./adminAlerts.js";
-import { createComplaintSlaDueAt } from "./complaintSla.js";
+import { createComplaintSlaDueAt, getComplaintPriority, getComplaintSlaHours } from "./complaintSla.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 const OPEN_COMPLAINT_MIN_AGE_MS = 12 * HOUR_MS;
@@ -37,13 +37,19 @@ export const selectComplaintReminders = (complaints, now) => {
   return complaints.flatMap((complaint) => {
     const createdAt = timestamp(complaint.createdAt);
     if (createdAt === null) return [];
+    const priority = complaint.priority || getComplaintPriority(complaint.category);
+    const urgent = priority === "CRITICAL";
+    const high = priority === "HIGH";
+    const openAge = urgent ? HOUR_MS : high ? 3 * HOUR_MS : OPEN_COMPLAINT_MIN_AGE_MS;
+    const openInterval = urgent ? HOUR_MS / 2 : high ? 2 * HOUR_MS : OPEN_COMPLAINT_REMINDER_INTERVAL_MS;
+    const reviewInterval = urgent ? HOUR_MS / 2 : high ? 2 * HOUR_MS : IN_REVIEW_REMINDER_INTERVAL_MS;
 
     if (
       complaint.status === "open" &&
-      nowTime - createdAt >= OPEN_COMPLAINT_MIN_AGE_MS &&
+      nowTime - createdAt >= openAge &&
       isAdminReminderDue(
         complaint.lastAdminReminderAt,
-        OPEN_COMPLAINT_REMINDER_INTERVAL_MS,
+        openInterval,
         now
       )
     ) {
@@ -54,7 +60,7 @@ export const selectComplaintReminders = (complaints, now) => {
       complaint.status === "in-review" &&
       isAdminReminderDue(
         complaint.lastAdminReminderAt,
-        IN_REVIEW_REMINDER_INTERVAL_MS,
+        reviewInterval,
         now
       )
     ) {
@@ -96,11 +102,11 @@ const sendComplaintReminder = async (reminder, now) => {
   const { complaint, kind } = reminder;
   const dueAt = complaint.slaDueAt
     ? new Date(complaint.slaDueAt)
-    : createComplaintSlaDueAt(complaint.createdAt);
+    : createComplaintSlaDueAt(complaint.createdAt, complaint.priority || getComplaintPriority(complaint.category));
   const overdue = dueAt <= now;
   const message = overdue
     ? `Complaint '${complaint.subject}' is overdue; it was due ${formatDueTime(dueAt)}.`
-    : `Complaint '${complaint.subject}' must be reviewed within 24 hours, due ${formatDueTime(dueAt)}.`;
+    : `Complaint '${complaint.subject}' must be reviewed within ${getComplaintSlaHours(complaint.priority || getComplaintPriority(complaint.category))} hours, due ${formatDueTime(dueAt)}.`;
   const alert = {
     type: "admin-complaint-reminder",
     title: kind === "open" ? "Complaint review reminder" : "Complaint follow-up",
@@ -165,16 +171,16 @@ export const runAdminReminders = async (now = new Date()) => {
     await Promise.all([
       Complaint.find({
         status: "open",
-        createdAt: { $lte: new Date(nowTime - OPEN_COMPLAINT_MIN_AGE_MS) },
-        ...reminderDateFilter(nowDate, OPEN_COMPLAINT_REMINDER_INTERVAL_MS),
+        createdAt: { $lte: new Date(nowTime - HOUR_MS) },
+        ...reminderDateFilter(nowDate, HOUR_MS / 2),
       })
-        .select("subject status createdAt slaDueAt assignedTo handledBy lastAdminReminderAt")
+        .select("subject status priority createdAt slaDueAt assignedTo handledBy lastAdminReminderAt")
         .lean(),
       Complaint.find({
         status: "in-review",
-        ...reminderDateFilter(nowDate, IN_REVIEW_REMINDER_INTERVAL_MS),
+        ...reminderDateFilter(nowDate, HOUR_MS / 2),
       })
-        .select("subject status createdAt slaDueAt assignedTo handledBy lastAdminReminderAt")
+        .select("subject status priority createdAt slaDueAt assignedTo handledBy lastAdminReminderAt")
         .lean(),
       User.find({
         role: "provider",

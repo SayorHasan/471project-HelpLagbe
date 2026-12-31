@@ -1,7 +1,18 @@
 const SLA_WINDOW_HOURS = 24;
 
-export const createComplaintSlaDueAt = (createdAt) =>
-  new Date(new Date(createdAt).getTime() + SLA_WINDOW_HOURS * 60 * 60 * 1000);
+export const getComplaintPriority = (category) => {
+  if (["harassment", "safety", "fraud", "behavior"].includes(category)) return "CRITICAL";
+  if (["payment", "cancellation", "no-show", "no_show"].includes(category)) return "HIGH";
+  return "STANDARD";
+};
+
+export const getComplaintSlaHours = (priority) =>
+  priority === "CRITICAL" ? 2 : priority === "HIGH" ? 6 : SLA_WINDOW_HOURS;
+
+export const createComplaintSlaDueAt = (createdAt, priority = "STANDARD") =>
+  new Date(new Date(createdAt).getTime() + getComplaintSlaHours(
+    ["CRITICAL", "HIGH", "STANDARD"].includes(priority) ? priority : getComplaintPriority(priority)
+  ) * 60 * 60 * 1000);
 
 export const getComplaintSla = (complaint, now = new Date()) => {
   const dueAt = complaint.slaDueAt ? new Date(complaint.slaDueAt) : null;
@@ -19,5 +30,5 @@ export const getComplaintSla = (complaint, now = new Date()) => {
     status = "on_track";
   }
 
-  return { dueAt, completedAt, status, targetHours: SLA_WINDOW_HOURS };
+  return { dueAt, completedAt, status, targetHours: getComplaintSlaHours(complaint.priority || getComplaintPriority(complaint.category)) };
 };

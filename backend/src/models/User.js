@@ -5,6 +5,7 @@ import {
   SERVICE_AREAS,
   CHARGE_UNITS,
 } from "../utils/serviceOptions.js";
+import { normalizeEmail, normalizePhone } from "../utils/identitySignals.js";
 
 const lifecycleHistorySchema = new mongoose.Schema(
   {
@@ -16,6 +17,7 @@ const lifecycleHistorySchema = new mongoose.Schema(
         "suspended",
         "reactivated",
         "role_changed",
+        "warned",
       ],
       required: true,
     },
@@ -103,6 +105,16 @@ const userSchema = new mongoose.Schema(
       maxlength: 30,
       default: "",
     },
+    normalizedEmail: { type: String, select: false },
+    normalizedPhone: { type: String, select: false },
+    registrationIp: { type: String, select: false },
+    lastLoginIp: { type: String, select: false },
+    deviceId: { type: String, select: false },
+    deviceIds: { type: [String], select: false, default: [] },
+    riskFlagged: { type: Boolean, default: false },
+    riskReason: { type: String, default: "" },
+    riskMatchedIp: { type: String, select: false, default: "" },
+    riskFlaggedAt: { type: Date, default: null },
 
     profileImage: {
       type: String,
@@ -154,6 +166,9 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    underReview: { type: Boolean, default: false },
+    underReviewReason: { type: String, default: "" },
+    warningCount: { type: Number, min: 0, default: 0 },
 
     lifecycleHistory: {
       type: [lifecycleHistorySchema],
@@ -250,6 +265,14 @@ userSchema.index({
 userSchema.index({ role: 1, providerVerification: 1, createdAt: -1, _id: -1 });
 userSchema.index({ role: 1, createdAt: -1, _id: -1 });
 userSchema.index({ createdAt: -1, _id: -1 });
+userSchema.index({ normalizedEmail: 1 });
+userSchema.index({ normalizedPhone: 1 });
+userSchema.index({ isActive: 1, riskFlagged: 1, createdAt: -1 });
+
+userSchema.pre("save", function () {
+  if (this.isModified("email")) this.normalizedEmail = normalizeEmail(this.email);
+  if (this.isModified("phone")) this.normalizedPhone = normalizePhone(this.phone);
+});
 
 userSchema.index({ createdAt: -1, role: 1 });
 const User = mongoose.model("User", userSchema);

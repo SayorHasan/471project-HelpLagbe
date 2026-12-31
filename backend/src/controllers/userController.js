@@ -5,6 +5,7 @@ import {
 import { sendVerificationEmail } from "../services/accountEmailService.js";
 import { disconnectUserSockets } from "../realtime.js";
 import { clearAuthCookie } from "../utils/authCookies.js";
+import { normalizeEmail, normalizePhone } from "../utils/identitySignals.js";
 
 const serializeProfile = (user) => ({
   id: user._id,
@@ -86,6 +87,8 @@ export const updateCustomerProfile = async (req, res) => {
     updatedUser.name = name;
     updatedUser.email = email;
     updatedUser.phone = phone;
+    updatedUser.normalizedEmail = normalizeEmail(email);
+    updatedUser.normalizedPhone = normalizePhone(phone);
     let verificationToken;
     if (emailChanged) {
       verificationToken = createAccountToken();

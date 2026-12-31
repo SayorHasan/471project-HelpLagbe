@@ -76,7 +76,9 @@ const createImageUpload = (
   extensions = imageExtensions,
   typeErrorMessage = "Only JPG, PNG, or WEBP images are allowed."
 ) => {
-  const uploadFolder = path.resolve(process.cwd(), "uploads", folder);
+  const uploadFolder = folder.startsWith("private/")
+    ? path.resolve(process.cwd(), folder)
+    : path.resolve(process.cwd(), "uploads", folder);
   fs.mkdirSync(uploadFolder, { recursive: true });
 
   return multer({
@@ -151,6 +153,11 @@ export const uploadProviderVerificationDocument = handleUpload(
 export const uploadWorkspaceImage = handleUpload(
   createImageUpload("workspace", 5 * 1024 * 1024, 1).single("image"),
   "Image must be 5 MB or smaller."
+);
+export const uploadComplaintEvidence = handleUpload(
+  createImageUpload("private/complaint-evidence", 5 * 1024 * 1024, 5, verificationDocumentExtensions,
+    "Only PDF, JPG, PNG, or WEBP evidence is allowed.").array("evidence", 5),
+  "Each evidence file must be 5 MB or smaller.", verificationDocumentExtensions
 );
 
 function handleUpload(upload, sizeMessage, allowedExtensions = imageExtensions) {

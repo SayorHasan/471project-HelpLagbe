@@ -28,6 +28,8 @@ import {
 } from "../utils/serviceOptions.js";
 import { removeUploadedFiles } from "../middleware/uploadMiddleware.js";
 import { notifyAllAdmins } from "../utils/adminAlerts.js";
+import { getRegistrationSignals, getRequestIp, getDeviceId, normalizeEmail, normalizePhone } from "../utils/identitySignals.js";
+import { findRegistrationRisk } from "../utils/suspendedIdentities.js";
 
 const normalizeList = (value) => {
   let items = value;
@@ -135,14 +137,30 @@ export const register = async (req, res) => {
       );
     }
 
-    const existingUser = await User.findOne({ email: normalizedEmail });
-
-    if (existingUser) {
+    const signals = getRegistrationSignals(normalizedEmail, phone, req);
+    const risk = await findRegistrationRisk(signals);
+    if (risk.blocked) {
       return rejectRegistration(
         res,
         uploadedFile,
-        409,
-        "An account with this email already exists."
+        403,
+        "Registration is unavailable because this email, phone number, or device is linked to a suspended account. Contact support if you believe this is an error."
+      );
+    }
+
+    const existingUser = await User.findOne({
+      $or: [{ email: normalizedEmail }, { normalizedEmail: signals.email }],
+    });
+
+    if (existingUser) {
+      const suspended = existingUser.isActive === false && ["customer", "provider"].includes(existingUser.role);
+      return rejectRegistration(
+        res,
+        uploadedFile,
+        suspended ? 403 : 409,
+        suspended
+          ? "Registration is unavailable because this email is linked to a suspended account. Contact support if you believe this is an error."
+          : "An account with this email already exists."
       );
     }
 
@@ -246,6 +264,16 @@ export const register = async (req, res) => {
     createdUser = await User.create({
       name: name.trim(),
       email: normalizedEmail,
+      normalizedEmail: signals.email,
+      normalizedPhone: signals.phone,
+      registrationIp: signals.ip,
+      ...(signals.device ? { deviceId: signals.device, deviceIds: [signals.device] } : {}),
+      ...(risk.flaggedIp ? {
+        riskFlagged: true,
+        riskReason: "Suspicious IP / Duplicate Risk",
+        riskMatchedIp: risk.flaggedIp,
+        riskFlaggedAt: new Date(),
+      } : {}),
       password: hashedPassword,
       emailVerified: demo,
       ...(!demo && {
@@ -354,6 +382,16 @@ export const login = async (req, res) => {
       });
     }
 
+<<<<<<< HEAD
+=======
+    if (!user.isActive) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been suspended. Contact support if you believe this is an error.",
+      });
+    }
+
+>>>>>>> 777ea14 (admin fix)
     const isPasswordValid = await bcrypt.compare(
       password,
       user.password
@@ -389,6 +427,7 @@ export const login = async (req, res) => {
       });
     }
 
+<<<<<<< HEAD
     if (!Number.isInteger(user.tokenVersion) || user.tokenVersion < 0) {
       await User.updateOne(
         { _id: user._id },
@@ -398,6 +437,22 @@ export const login = async (req, res) => {
     }
 
     const csrfToken = startSession(req, res, user);
+=======
+    const ip = getRequestIp(req);
+    const device = getDeviceId(req);
+    if (ip || device) {
+      await User.updateOne({ _id: user._id }, {
+        $set: {
+          normalizedEmail: normalizeEmail(user.email),
+          normalizedPhone: normalizePhone(user.phone),
+          ...(ip ? { lastLoginIp: ip } : {}),
+          ...(device ? { deviceId: device } : {}),
+        },
+        ...(device ? { $addToSet: { deviceIds: device } } : {}),
+      });
+    }
+    const csrfToken = await startSession(req, res, user);
+>>>>>>> 777ea14 (admin fix)
 
     return res.status(200).json({
       success: true,

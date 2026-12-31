@@ -2,6 +2,7 @@ import ServiceRequest from "../models/ServiceRequest.js";
 import Quotation from "../models/Quotation.js";
 import Booking from "../models/Booking.js";
 import Complaint from "../models/Complaint.js";
+import User from "../models/User.js";
 import { findMarketplaceRequestsForProvider } from "./marketplaceRequests.js";
 import {
   canRespondToQuotation,
@@ -13,6 +14,18 @@ import {
 export const OPEN_BOOKING_STATUSES = ["confirmed", "in-progress"];
 export const UNRESOLVED_COMPLAINT_STATUSES = ["open", "in-review"];
 const QUOTATION_STATUSES_TO_CHECK = ["pending", "counter_declined", "terms_updated"];
+
+export const getAdminQueueCounts = async () => {
+  const [pendingVerifications, complaints] = await Promise.all([
+    User.countDocuments({
+      role: "provider",
+      providerVerification: "pending",
+      isActive: true,
+    }),
+    Complaint.countDocuments({ status: { $in: UNRESOLVED_COMPLAINT_STATUSES } }),
+  ]);
+  return { pendingVerifications, complaints };
+};
 
 export const EMPTY_SIDEBAR_COUNTS = Object.freeze({
   requests: 0,
@@ -116,6 +129,10 @@ export const getSidebarCounts = async (user, { getUnreadSummary }) => {
       complaints,
       unreadMessages: unread.totalUnread,
     };
+  }
+
+  if (user.role === "admin") {
+    return { ...EMPTY_SIDEBAR_COUNTS, ...await getAdminQueueCounts() };
   }
 
   return { ...EMPTY_SIDEBAR_COUNTS };

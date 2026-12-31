@@ -16,6 +16,10 @@ const adminNotificationActions = {
     path: "/admin/complaints",
     actionLabel: "Review complaint",
   },
+  "complaint-message": {
+    path: "/admin/complaints",
+    actionLabel: "View case",
+  },
   "admin-new-provider": {
     path: "/admin/providers",
     actionLabel: "Review provider",
@@ -35,10 +39,14 @@ export function getNotificationAction(event, payload, role) {
     return {
       title: payload.title,
       ...action,
+      ...(payload.targetPath ? { path: payload.targetPath } : {}),
       popup: true,
     };
   }
   if (!["customer", "provider"].includes(role)) return null;
+  if (event === "notification:new" && ["complaint-opened", "complaint-message", "complaint-updated"].includes(payload?.type) && payload.targetPath?.startsWith(`/${role}/complaints`)) {
+    return { title: payload.title, path: payload.targetPath, actionLabel: "View case", popup: true };
+  }
   const paymentTitle = Object.hasOwn(paymentTitles, payload?.paymentAction)
     ? paymentTitles[payload.paymentAction][role] : null;
   if (event === "booking:updated" && paymentTitle && isObjectId(payload.bookingId)) {

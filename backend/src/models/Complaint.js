@@ -23,6 +23,29 @@ const complaintTimelineSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const attachmentSchema = new mongoose.Schema({
+  storedName: { type: String, required: true },
+  originalName: { type: String, required: true },
+  mimeType: { type: String, required: true },
+  size: { type: Number, required: true },
+}, { _id: false });
+
+const caseMessageSchema = new mongoose.Schema({
+  sender: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  senderRole: { type: String, enum: ["customer", "provider", "admin"], required: true },
+  channel: { type: String, enum: ["complainant", "reported", "internal"], required: true },
+  text: { type: String, trim: true, maxlength: 2000, default: "" },
+  attachments: { type: [attachmentSchema], default: [] },
+  createdAt: { type: Date, default: Date.now, immutable: true },
+});
+
+const snapshotSchema = new mongoose.Schema({
+  capturedAt: { type: Date, required: true },
+  booking: { type: mongoose.Schema.Types.Mixed, required: true },
+  messages: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  digest: { type: String, required: true },
+}, { _id: false });
+
 const complaintSchema = new mongoose.Schema(
   {
     complainant: {
@@ -47,9 +70,14 @@ const complaintSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: ["service", "cancellation", "behavior", "other"],
+      enum: ["service", "service_quality", "cancellation", "behavior", "other", "harassment", "safety", "fraud", "payment", "no-show", "no_show"],
       required: true,
     },
+    priority: { type: String, enum: ["CRITICAL", "HIGH", "STANDARD"], default: "STANDARD" },
+    evidenceSnapshot: { type: snapshotSchema, default: undefined, immutable: true },
+    evidence: { type: [attachmentSchema], default: [] },
+    messages: { type: [caseMessageSchema], default: [] },
+    verdict: { type: String, enum: ["favor_complainant", "favor_reported", "mutual_settlement", "formal_warning", "account_suspended", "dismissed"], default: null },
     subject: {
       type: String,
       required: true,
@@ -123,6 +151,8 @@ complaintSchema.index({ status: 1, createdAt: -1, _id: -1 });
 complaintSchema.index({ createdAt: -1, _id: -1 });
 complaintSchema.index({ assignedTo: 1, status: 1, createdAt: -1 });
 complaintSchema.index({ status: 1, slaDueAt: 1 });
+complaintSchema.index({ againstUser: 1, status: 1, priority: 1 });
+complaintSchema.index({ booking: 1, status: 1 });
 
 const Complaint = mongoose.model("Complaint", complaintSchema);
 

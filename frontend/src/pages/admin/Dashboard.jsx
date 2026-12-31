@@ -6,7 +6,12 @@ import { Users, ShieldCheck, Clock3, RefreshCw, ClipboardList, CheckCircle2, Arr
 import { T } from "../../Language";
 import { useAuth } from "../../context/useAuth";
 import { getAdminDashboardSummary } from "../../services/adminService";
+<<<<<<< HEAD
 import Operations from "./Operations";
+=======
+import { serviceRequestCategories } from "../../services/serviceCatalog";
+import { subscribeToWorkspaceState } from "../../utils/workspaceState";
+>>>>>>> 777ea14 (admin fix)
 import "./dashboard.css";
 
 const metrics = [
@@ -27,6 +32,7 @@ export default function AdminDashboard() {
   const [error,setError] = useState("");
   useEffect(() => {
     let active = true;
+<<<<<<< HEAD
     getAdminDashboardSummary()
       .then(response => { if (active) { setSummary(response.summary); setError(""); } })
       .catch(e => { if (active) setError(e.response?.data?.message || "Unable to load platform metrics."); })
@@ -67,4 +73,202 @@ export default function AdminDashboard() {
     </section>
     <Operations refreshVersion={refreshKey} pending={summary?.pendingVerifications} />
   </div>;
+=======
+    let version = 0;
+
+    const loadSummary = async () => {
+      const current = ++version;
+      try {
+        const data = await getAdminDashboardSummary();
+        if (active && current === version) {
+          setSummary(data.summary);
+          setError("");
+        }
+      } catch (loadError) {
+        if (active && current === version) {
+          setError(
+            loadError.response?.data?.message ||
+              "Unable to load platform metrics."
+          );
+        }
+      } finally {
+        if (active && current === version) setLoading(false);
+      }
+    };
+
+    loadSummary();
+    const unsubscribe = subscribeToWorkspaceState(loadSummary);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const stats = [
+    {
+      label: "Total Users",
+      value: summary?.totalUsers,
+      icon: Users,
+      description: "Registered platform users",
+      to: "/admin/users",
+    },
+    {
+      label: "Verified Pros",
+      value: summary?.verifiedProviders,
+      icon: ShieldCheck,
+      description: "Approved provider accounts",
+      to: "/admin/users?role=provider&verification=approved",
+    },
+    {
+      label: "Pending Verification",
+      value: summary?.pendingVerifications,
+      icon: Clock3,
+      description: "Awaiting admin review",
+      to: "/admin/providers",
+    },
+    {
+      label: "Active Requests",
+      value: summary?.activeRequests,
+      icon: ClipboardList,
+      description: "Open customer requests",
+      to: "/admin/bookings",
+    },
+    {
+      label: "Completed Bookings",
+      value: summary?.completedBookings,
+      icon: CheckCircle2,
+      description: "Completed service jobs",
+      to: "/admin/bookings?status=completed",
+    },
+    {
+      label: "Open Complaints",
+      value: summary?.openComplaints,
+      icon: MessageSquareWarning,
+      description: "Unresolved support tickets",
+      to: "/admin/complaints",
+    },
+  ];
+
+  return (
+    <div className="admin-dashboard">
+      <section className="admin-welcome">
+        <div>
+          <span className="dashboard-eyebrow">ADMIN WORKSPACE</span>
+          <h1>Hello, {user.name.split(" ")[0]}</h1>
+          <p>Monitor and manage the HelpLagbe platform.</p>
+        </div>
+
+        <div className="admin-status">
+          <Activity size={17} />
+          Platform Administration
+        </div>
+      </section>
+
+      <section className="admin-stats">
+        {stats.map((stat) => {
+          const Icon = stat.icon;
+
+          return (
+            <Link className="admin-stat-card" to={stat.to} key={stat.label}>
+              <div className="admin-stat-icon"><Icon size={21} aria-hidden="true" /></div>
+              <span className="admin-stat-heading">{stat.label}</span>
+              <h2>{loading ? "..." : stat.value ?? "—"}</h2>
+              <p>{stat.description}</p>
+              <ArrowRight className="admin-stat-arrow" size={18} aria-hidden="true" />
+            </Link>
+          );
+        })}
+      </section>
+
+      {error && <p className="admin-dashboard-error" role="alert">{error}</p>}
+
+      <section className="admin-verification">
+        <div className="admin-section-heading">
+          <div>
+            <h2>Provider Verification</h2>
+            <p>Review new provider applications.</p>
+          </div>
+
+          <Link to="/admin/providers" className="admin-text-link">
+            View applications <ArrowRight size={16} />
+          </Link>
+        </div>
+
+        <div className="admin-empty-state">
+          <div className="admin-empty-icon">
+            <ShieldCheck size={30} />
+          </div>
+
+          <h3>Verification management</h3>
+          <p>
+            Review submitted provider documents and approve or reject
+            applications from the verification queue.
+          </p>
+
+          <Link to="/admin/providers" className="admin-action-button">
+            Manage providers
+          </Link>
+        </div>
+      </section>
+
+      <section className="admin-management">
+        <h2>Platform Management</h2>
+        <p>Quick access to administrative tools.</p>
+
+        <div className="admin-management-grid">
+          <Link to="/admin/providers" className="admin-management-card">
+            <ShieldCheck size={23} />
+            <h3>Provider Verification</h3>
+            <p>Review and manage provider applications.</p>
+            <ArrowRight size={17} />
+          </Link>
+
+          <Link to="/admin/complaints" className="admin-management-card">
+            <MessageSquareWarning size={23} />
+            <h3>Complaint Management</h3>
+            <p>Review reports and record resolution updates.</p>
+            <ArrowRight size={17} />
+          </Link>
+        </div>
+      </section>
+
+      <section className="admin-category-manager">
+        <div className="admin-section-heading">
+          <div>
+            <h2>Category Manager</h2>
+            <p>Current service categories available across HelpLagbe.</p>
+          </div>
+          <span className="admin-catalog-badge">
+            <Layers3 size={15} /> Read-only catalog
+          </span>
+        </div>
+
+        <p className="admin-catalog-note">
+          Category changes are managed in the shared service configuration.
+        </p>
+
+        <div className="admin-category-table-wrap">
+          <table className="admin-category-table">
+            <thead>
+              <tr>
+                <th scope="col">Category</th>
+                <th scope="col">Catalog status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {serviceRequestCategories.map((category) => (
+                <tr key={category}>
+                  <td>{category}</td>
+                  <td>
+                    <span className="admin-category-status">Available</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+>>>>>>> 777ea14 (admin fix)
 }

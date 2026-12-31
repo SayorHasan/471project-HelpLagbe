@@ -1,16 +1,23 @@
+<<<<<<< HEAD
 import { Link } from "react-router-dom";
 import { useAuth } from "../../context/useAuth";
 import { hasAccess } from "../../utils/adminAccess";
 import { T } from "../../Language";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
+=======
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
+>>>>>>> 777ea14 (admin fix)
 import {
   changeAdminUserRole,
   getAdminBookings,
   getAdminUsers,
-  setProviderSuspension,
+  setUserSuspension,
 } from "../../services/adminService";
 import ReasonDialog from "../../components/admin/ReasonDialog";
+import { refreshWorkspaceState } from "../../utils/workspaceState";
+import { useAuth } from "../../context/useAuth";
 import "./queues.css";
 
 const PAGE_SIZE = 20;
@@ -32,8 +39,14 @@ const SUSPENSION_REASON_LABELS = {
 function AdminQueues() {
   const { user } = useAuth();
   const { pathname } = useLocation();
+  const { user: admin } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isBookings = pathname.endsWith("/bookings");
-  const [filter, setFilter] = useState("");
+  const filter = searchParams.get(isBookings ? "status" : "role") || "";
+  const verification = !isBookings ? searchParams.get("verification") || "" : "";
+  const accountStatus = !isBookings ? searchParams.get("status") || "" : "";
+  const search = !isBookings ? searchParams.get("search") || "" : "";
+  const requestVersion = useRef(0);
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(true);
@@ -42,15 +55,20 @@ function AdminQueues() {
   const [actionTarget, setActionTarget] = useState(null);
   const [savingAction, setSavingAction] = useState(false);
 
-  const loadPage = useCallback(async (page = 1, append = false) => {
+  const loadPage = useCallback(async (page = 1, append = false, showLoading = true) => {
+    const version = ++requestVersion.current;
     try {
       if (append) setLoadingMore(true);
-      else setLoading(true);
+      else if (showLoading) setLoading(true);
       const params = { page, limit: PAGE_SIZE };
       if (filter) params[isBookings ? "status" : "role"] = filter;
+      if (verification) params.verification = verification;
+      if (accountStatus) params.status = accountStatus;
+      if (search.trim()) params.search = search.trim();
       const data = isBookings
         ? await getAdminBookings(params)
         : await getAdminUsers(params);
+      if (version !== requestVersion.current) return;
       const pageItems = data.items || [];
       setItems((current) => (append ? [...current, ...pageItems] : pageItems));
       setPagination({
@@ -60,17 +78,32 @@ function AdminQueues() {
       });
       setError("");
     } catch (loadError) {
-      setError(
-        loadError.response?.data?.message ||
-          `Unable to load ${isBookings ? "bookings" : "users"}.`
-      );
+      if (version === requestVersion.current) {
+        setError(
+          loadError.response?.data?.message ||
+            `Unable to load ${isBookings ? "bookings" : "users"}.`
+        );
+      }
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      if (version === requestVersion.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
-  }, [filter, isBookings]);
+  }, [accountStatus, filter, isBookings, search, verification]);
 
   const openAction = (type, user) => setActionTarget({ type, user });
+
+  const applyUpdatedUser = (updated) => {
+    if (!updated) return;
+    setItems((current) => {
+      if ((accountStatus === "active" && !updated.isActive) ||
+          (accountStatus === "suspended" && updated.isActive)) {
+        return current.filter((item) => item._id !== updated._id);
+      }
+      return current.map((item) => item._id === updated._id ? { ...item, ...updated } : item);
+    });
+  };
 
   const handleUserAction = async ({ reasonCode, reason, role }) => {
     if (!actionTarget) return;
@@ -78,17 +111,20 @@ function AdminQueues() {
     try {
       setSavingAction(true);
       setError("");
+      let updated;
       if (type === "role") {
-        await changeAdminUserRole(user._id, { role, reason });
+        updated = (await changeAdminUserRole(user._id, { role, reason })).user;
       } else {
-        await setProviderSuspension(user._id, {
+        updated = (await setUserSuspension(user._id, {
           suspended: true,
           reasonCode,
           reason,
-        });
+        })).user;
       }
+      applyUpdatedUser(updated);
+      refreshWorkspaceState();
       setActionTarget(null);
-      await loadPage(1);
+      await loadPage(1, false, false);
     } catch (actionError) {
       setError(
         actionError.response?.data?.message || "Unable to complete admin action."
@@ -98,15 +134,17 @@ function AdminQueues() {
     }
   };
 
-  const reactivateProvider = async (user) => {
-    if (!window.confirm(`Reactivate provider account for ${user.name}?`)) return;
+  const unsuspendUser = async (user) => {
+    if (!window.confirm(`Unsuspend ${user.name}'s account?`)) return;
     try {
       setSavingAction(true);
-      await setProviderSuspension(user._id, { suspended: false });
-      await loadPage(1);
+      const data = await setUserSuspension(user._id, { suspended: false });
+      applyUpdatedUser(data.user);
+      refreshWorkspaceState();
+      await loadPage(1, false, false);
     } catch (actionError) {
       setError(
-        actionError.response?.data?.message || "Unable to reactivate provider."
+        actionError.response?.data?.message || "Unable to unsuspend user."
       );
     } finally {
       setSavingAction(false);
@@ -115,13 +153,24 @@ function AdminQueues() {
 
   useEffect(() => {
     let active = true;
-    Promise.resolve().then(() => {
+    const timer = setTimeout(() => {
       if (active) loadPage();
-    });
+    }, search ? 250 : 0);
     return () => {
       active = false;
+      clearTimeout(timer);
+      requestVersion.current += 1;
     };
-  }, [loadPage]);
+  }, [loadPage, search]);
+
+  const setQueueParam = (key, value) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    });
+  };
 
   return (
     <section className="admin-queues">
@@ -137,7 +186,16 @@ function AdminQueues() {
         </div>
         <label>
           <span>{isBookings ? "Booking status" : "User role"}</span>
-          <select value={filter} onChange={(event) => setFilter(event.target.value)}>
+          <select value={filter} onChange={(event) => {
+            const value = event.target.value;
+            setSearchParams((current) => {
+              const next = new URLSearchParams(current);
+              if (value) next.set(isBookings ? "status" : "role", value);
+              else next.delete(isBookings ? "status" : "role");
+              if (!isBookings && value !== "provider") next.delete("verification");
+              return next;
+            });
+          }}>
             <option value="">All</option>
             {isBookings ? (
               <>
@@ -155,6 +213,43 @@ function AdminQueues() {
             )}
           </select>
         </label>
+        {!isBookings && filter === "provider" && (
+          <label>
+            <span>Verification</span>
+            <select value={verification} onChange={(event) => {
+              const value = event.target.value;
+              setSearchParams((current) => {
+                const next = new URLSearchParams(current);
+                if (value) next.set("verification", value);
+                else next.delete("verification");
+                return next;
+              });
+            }}>
+              <option value="">All</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </label>
+        )}
+        {!isBookings && (
+          <>
+            <label>
+              <span>Account status</span>
+              <select value={accountStatus} onChange={(event) => setQueueParam("status", event.target.value)}>
+                <option value="">All</option>
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+                <option value="flagged">Flagged Risk</option>
+              </select>
+            </label>
+            <label className="admin-queues-search">
+              <span>Search</span>
+              <input type="search" placeholder="Name, email, phone, or IP" value={search}
+                onChange={(event) => setQueueParam("search", event.target.value)} />
+            </label>
+          </>
+        )}
       </header>
 
       <p className="admin-queues-total">{pagination.total} total records</p>
@@ -177,12 +272,23 @@ function AdminQueues() {
                 </tr>
               ) : (
                 <tr>
+<<<<<<< HEAD
                   <th><T>Name</T></th>
                   <th><T>Email</T></th>
                   <th><T>Role</T></th>
                   <th><T>Account status</T></th>
                   <th><T>Joined</T></th>
                   <th><T>Admin actions</T></th>
+=======
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>IP addresses</th>
+                  <th>Role</th>
+                  <th>Account status</th>
+                  <th>Joined</th>
+                  <th>Admin actions</th>
+>>>>>>> 777ea14 (admin fix)
                 </tr>
               )}
             </thead>
@@ -200,12 +306,25 @@ function AdminQueues() {
                   <tr key={item._id}>
                     <td><Link to={"/admin/people/"+item._id}>{item.name}</Link></td>
                     <td>{item.email}</td>
+<<<<<<< HEAD
                     <td>{item.role === "admin" ? (item.adminLevel || "super")+" admin" : item.role}</td>
+=======
+                    <td>{item.phone || "—"}</td>
                     <td>
-                      {item.isActive ? "Active" : "Inactive"}
+                      {item.registrationIp && <div>Registration: {item.registrationIp}</div>}
+                      {item.lastLoginIp && <div>Last login: {item.lastLoginIp}</div>}
+                      {!item.registrationIp && !item.lastLoginIp && "—"}
+                    </td>
+                    <td>{item.role}</td>
+>>>>>>> 777ea14 (admin fix)
+                    <td>
+                      {item.isActive ? "Active" : "Suspended"}
                       {item.role === "provider" && item.providerVerification
                         ? ` · ${item.providerVerification}`
                         : ""}
+                      {item.riskFlagged && <span className="admin-queues-risk" title={item.riskReason || "Suspicious IP / Duplicate Risk"}>Suspicious IP / Duplicate Risk</span>}
+                      {item.underReview && <span className="admin-queues-risk" title={item.underReviewReason || "Repeat offender review"}>Under Review</span>}
+                      {item.warningCount > 0 && <span className="admin-queues-risk">Warnings: {item.warningCount}</span>}
                     </td>
                     <td>{new Date(item.createdAt).toLocaleDateString()}</td>
                     <td className="admin-queues-actions">
@@ -215,9 +334,15 @@ function AdminQueues() {
                         onClick={() => openAction("role", item)}
                         disabled={savingAction}
                       >
+<<<<<<< HEAD
                         <T>Change role</T>
                       </button>}
                       {hasAccess(user,"providers") && item.role === "provider" &&
+=======
+                        Change role
+                      </button>
+                      {["customer", "provider"].includes(item.role) && item._id !== (admin.id || admin._id) &&
+>>>>>>> 777ea14 (admin fix)
                         (item.isActive ? (
                           <button
                             type="button"
@@ -229,10 +354,14 @@ function AdminQueues() {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => reactivateProvider(item)}
+                            onClick={() => unsuspendUser(item)}
                             disabled={savingAction}
                           >
+<<<<<<< HEAD
                             <T>Reactivate</T>
+=======
+                            Unsuspend
+>>>>>>> 777ea14 (admin fix)
                           </button>
                         ))}
                     </td>
@@ -264,7 +393,7 @@ function AdminQueues() {
           description={
             actionTarget.type === "role"
               ? "Role changes revoke the user's existing sessions and are recorded in the audit log."
-              : "Select a suspension category and add the reason. The provider will receive a saved notification."
+              : "Select a suspension category and add the reason. The user will receive a saved notification."
           }
           reasonCodes={
             actionTarget.type === "suspend" ? SUSPENSION_REASONS : []
@@ -281,7 +410,7 @@ function AdminQueues() {
           }
           initialRole={actionTarget.user.role}
           submitLabel={
-            actionTarget.type === "role" ? "Change role" : "Suspend provider"
+            actionTarget.type === "role" ? "Change role" : "Suspend user"
           }
           saving={savingAction}
           onCancel={() => setActionTarget(null)}

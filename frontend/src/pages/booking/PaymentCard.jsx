@@ -82,6 +82,7 @@ export default function PaymentCard({ booking, isCustomer, isProvider, onPayment
 
   return (
     <section className={`bd-section bd-payment-card${focused ? " bd-payment-card-focused" : ""}`}>
+      {booking.hasActiveDispute && <p className="bd-payment-unavailable" role="status">Payout is on hold while a support dispute is open. Payment status is unchanged.</p>}
       <div className="bd-card-heading">
         <Receipt size={18} />
         <h2><T>Payment</T></h2>

@@ -385,6 +385,32 @@
   border-top: 1px solid #eef2ef;
 }
 
+.cp-priority { padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+.cp-priority-critical { color: #991b1b; background: #fee2e2; }
+.cp-priority-high { color: #9a3412; background: #ffedd5; }
+.cp-priority-standard { color: #334155; background: #e2e8f0; }
+.cp-case-actions, .cp-enforcement { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cp-enforcement { padding-top: 12px; border-top: 1px solid var(--border-hairline); }
+.cp-enforcement input, .cp-enforcement select, .cp-thread select, .cp-thread textarea, .cp-thread input { padding: 8px; border: 1px solid var(--border-hairline); border-radius: 8px; background: #fff; color: var(--ink-primary); }
+.cp-danger { background: #b91c1c; }
+.cp-danger:hover { background: #991b1b; }
+.cp-thread { padding-top: 12px; border-top: 1px solid var(--border-hairline); }
+.cp-thread h4 { margin: 0 0 8px; }
+.cp-thread form, .cp-thread label { display: grid; gap: 6px; }
+.cp-thread form { margin-top: 8px; }
+.cp-thread-message { padding: 8px 10px; margin: 6px 0; border-radius: 8px; background: #f1f5f9; }
+.cp-thread-message strong, .cp-thread-message small { display: block; }
+.cp-thread-message p { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cp-link-button { display: inline-flex; align-items: center; gap: 5px; padding: 4px; border: 0; background: transparent; color: var(--accent-primary); cursor: pointer; }
+.cp-modal-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: rgba(15,23,42,.45); }
+.cp-evidence-modal { width: min(720px, 100%); max-height: 85vh; overflow: auto; padding: 22px; border-radius: 16px; background: #fff; color: #142b3b; }
+.cp-evidence-modal header { display: flex; justify-content: space-between; align-items: center; }
+.cp-evidence-modal header button { border: 0; background: transparent; cursor: pointer; }
+.cp-evidence-details { display: grid; gap: 8px; margin: 12px 0; }
+.cp-evidence-details div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; }
+.cp-evidence-details dt { font-weight: 700; }
+.cp-evidence-hint { display: flex; align-items: center; gap: 6px; color: #64748b; }
+
 @media (max-width: 900px) {
   .cp-layout {
     grid-template-columns: 1fr;
