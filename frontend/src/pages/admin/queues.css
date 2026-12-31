@@ -6,6 +6,7 @@
 
 .admin-queues-heading {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: end;
   gap: 20px;
@@ -28,13 +29,29 @@
   font-size: 13px;
 }
 
-.admin-queues-heading select {
+.admin-queues-heading select,
+.admin-queues-heading input {
   min-width: 170px;
   padding: 10px 12px;
   border: 1px solid var(--border-hairline);
   border-radius: 10px;
   background: var(--bg-surface);
   color: var(--ink-primary);
+}
+
+.admin-queues-search { min-width: 220px; }
+
+.admin-queues-risk {
+  display: block;
+  width: fit-content;
+  margin-top: 6px;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: #fff3cd;
+  color: #854d0e;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .admin-queues-total {

@@ -7,7 +7,7 @@ const router = express.Router();
 router.get(
   "/sidebar-counts",
   protect,
-  authorizeRoles("customer", "provider"),
+  authorizeRoles("customer", "provider", "admin"),
   getDashboardSidebarCounts
 );
 

@@ -1,7 +1,6 @@
-import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import api from "../../services/api";
 import { T } from "../../Language";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   CalendarDays,
@@ -18,11 +17,15 @@ import {
 import { getComplaintBookings } from "../../services/historyService";
 import BookingSelector from "./BookingSelector";
 import { useAuth } from "../../context/useAuth";
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
+import { subscribeToWorkspaceState } from "../../utils/workspaceState";
+import { CaseThread, EvidenceButton } from "./CaseTools";
 import {
   categoryLabels,
   formatDate,
   getStatusIcon,
   statusLabels,
+  priorityHours,
 } from "./complaintHelpers";
 import "./complaints.css";
 
@@ -66,12 +69,15 @@ function MyComplaints() {
     if (submittedId || error) feedback.current?.scrollIntoView({ block: "nearest" });
   }, [submittedId, error]);
 
-  const loadComplaints = async (page = 1, isActive = () => true) => {
+  const [files,setFiles] = useState([]);
+  const [statusCounts,setStatusCounts] = useState({});
+  const loadComplaints = useCallback(async (page = 1, isActive = () => true) => {
     const append = page > 1;
     if (append) setLoadingMore(true);
     try {
       const data = await getMyComplaints({ page, limit: pageSize });
       if (!isActive()) return;
+      if (data.statusCounts) setStatusCounts(data.statusCounts);
       setCases((current) => {
         // A POST can finish before the initial GET, or shift a page boundary.
         const byId = new Map(current.items.map((item) => [item._id, item]));
@@ -93,7 +99,12 @@ function MyComplaints() {
     } finally {
       if (isActive()) setLoadingMore(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const caseId = params.get("case");
+    if (caseId && complaints.some((complaint) => complaint._id === caseId)) document.getElementById(`complaint-${caseId}`)?.scrollIntoView({ block: "start" });
+  }, [complaints, params]);
 
   useEffect(() => {
     let active = true;
@@ -110,14 +121,16 @@ function MyComplaints() {
     };
     loadPage();
     return () => { active = false; };
-  }, []);
+  }, [loadComplaints]);
 
   useEffect(()=>{
     let active = true;
     const refreshCase = () => loadComplaints(1,()=>active);
+    const unsubscribe = subscribeToWorkspaceState(refreshCase);
+    socket?.on("complaint:message",refreshCase);
     socket?.on("complaint:updated",refreshCase);
-    return ()=>{active=false; socket?.off("complaint:updated",refreshCase);};
-  },[socket]);
+    return ()=>{active=false; unsubscribe(); socket?.off("complaint:message",refreshCase); socket?.off("complaint:updated",refreshCase);};
+  },[socket,loadComplaints]);
 
   const handleChange = (event) => {
     setForm({ ...form, [event.target.name]: event.target.value });
@@ -137,7 +150,15 @@ function MyComplaints() {
     submitLock.current = true;
     setIsSubmitting(true);
     try {
-      const { complaint } = await createComplaint({ ...form, bookingId });
+      const fields = { ...form, bookingId };
+      const payload = files.length ? new FormData() : fields;
+      if (files.length) {
+        Object.entries(fields).forEach(([key,value])=>payload.append(key,value));
+        files.forEach(file=>payload.append("evidence",file));
+      }
+      const { complaint } = await createComplaint(payload);
+      setFiles([]);
+      setStatusCounts(counts=>({...counts, open:(counts.open || 0)+1}));
       const counterpart = user.role === "provider" ? selectedBooking?.customer : selectedBooking?.provider;
       const created = {
         ...complaint,
@@ -172,7 +193,7 @@ function MyComplaints() {
           <h1><T>Complaints</T></h1>
           <p>
             Had a problem with a service, a cancellation or someone's behaviour?
-            Tell us and track the case timeline and 24-hour resolution target.
+            Tell us and track the case timeline and priority-based resolution target.
           </p>
         </div>
         <div className="cp-hero-stats">
@@ -180,6 +201,7 @@ function MyComplaints() {
             <strong>{total}</strong>
             <span>Total complaints</span>
           </div>
+          <div><strong>{(statusCounts.open || 0) + (statusCounts["in-review"] || 0)}</strong><span>Unresolved</span></div>
         </div>
       </section>
 
@@ -236,11 +258,12 @@ function MyComplaints() {
               placeholder="What happened? Include dates and details."
             />
           </label>
+          <label>Evidence (optional, up to 5 files)<input key={submittedId || "evidence"} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(event) => setFiles([...event.target.files].slice(0, 5))} /></label>
 
           {error && <p ref={feedback} role="alert" className="cp-alert cp-alert-error">{error}</p>}
           {submittedId && (
             <p ref={feedback} role="status" className="cp-alert cp-alert-success">
-              Your complaint has been submitted. Our support team will review it within 24 hours.
+              Your complaint has been submitted. Resolution target · {priorityHours[complaints.find(item=>item._id===submittedId)?.priority] || 24} hours.
             </p>
           )}
 
@@ -268,7 +291,7 @@ function MyComplaints() {
 
           <div className="cp-list">
             {complaints.map((complaint) => (
-              <ComplaintCard key={complaint._id} complaint={complaint} update={statements=>
+              <ComplaintCard key={complaint._id} complaint={complaint} onMessage={()=>loadComplaints()} update={statements=>
                 setCases(prev=>({...prev,items:prev.items.map(item=>item._id===complaint._id ? {...item,statements} : item)}))}/>
             ))}
           </div>
@@ -288,7 +311,9 @@ function MyComplaints() {
   );
 }
 
-function ComplaintCard({ complaint, update }) {
+function ComplaintCard({ complaint, update, onMessage }) {
+  const {user} = useAuth();
+  const reported = (complaint.againstUser?._id || complaint.againstUser) === (user.id || user._id);
   const [text,setText] = useState("");
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
@@ -303,17 +328,20 @@ function ComplaintCard({ complaint, update }) {
     finally {setBusy(false);}
   }
   return (
-    <article className={`cp-card cp-card-${complaint.status}`}>
+    <article id={`complaint-${complaint._id}`} className={`cp-card cp-card-${complaint.status}`}>
       <div className="cp-card-top">
         <span className="cp-chip">{categoryLabels[complaint.category]}</span>
         <span className={`cp-status cp-status-${complaint.status}`}>
           {getStatusIcon(complaint.status)}
           {statusLabels[complaint.status]}
         </span>
+        <span className={`cp-priority cp-priority-${complaint.priority?.toLowerCase() || "standard"}`}>{complaint.priority || "STANDARD"}</span>
       </div>
 
       <h3>{complaint.subject}</h3>
       <p className="cp-description">{complaint.description}</p>
+      {reported && <p className="cp-alert cp-alert-error">A support case has been opened regarding this booking. You may submit your response and evidence below.</p>}
+      {complaint.evidence?.map((file) => <EvidenceButton key={file.storedName} complaint={complaint} file={file} />)}
 
       <div className="cp-meta">
         <span>
@@ -371,6 +399,7 @@ function ComplaintCard({ complaint, update }) {
           ))}
         </ol>
       )}
+      <CaseThread complaint={complaint} onMessage={onMessage} />
     </article>
   );
 }

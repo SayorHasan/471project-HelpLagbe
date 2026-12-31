@@ -135,6 +135,8 @@ quotation: {
     stripePaymentIntentId: { type: String, default: null },
     paymentPaidAt: { type: Date, default: null },
     paymentAmount: { type: Number, default: null },
+    hasActiveDispute: { type: Boolean, default: false },
+    payoutStatus: { type: String, enum: ["available", "held"], default: "available" },
     status: {
       type: String,
       enum: ["confirmed", "in-progress", "completed", "cancelled"],

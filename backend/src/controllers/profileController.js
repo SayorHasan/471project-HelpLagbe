@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import User from "../models/User.js";
 import { saveImageToDb, deleteImageFromDb } from "../utils/saveImageToDb.js";
 import { isValidLocationCoordinates } from "../utils/locationCoordinates.js";
+import { normalizePhone } from "../utils/identitySignals.js";
 
 const MAX_PORTFOLIO_IMAGES = 10;
 
@@ -56,6 +57,7 @@ export const updateMyProfile = async (req, res) => {
 
     if (body.phone !== undefined) {
       user.phone = body.phone.trim();
+      user.normalizedPhone = normalizePhone(user.phone);
     }
 
     if (body.address !== undefined) {

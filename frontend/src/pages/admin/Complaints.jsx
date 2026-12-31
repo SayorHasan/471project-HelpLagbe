@@ -1,10 +1,11 @@
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { T } from "../../Language";
-import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Inbox, RefreshCw, Save, ShieldAlert } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CalendarDays, FileSearch, Inbox, RefreshCw, Save, ShieldAlert } from "lucide-react";
 
 import {
   getAllComplaints,
+  enforceComplaint,
   updateComplaintStatus,
 } from "../../services/complaintService";
 import {
@@ -12,8 +13,12 @@ import {
   formatDate,
   getStatusIcon,
   statusLabels,
+  verdictLabels,
 } from "../complaints/complaintHelpers";
 import { useAuth } from "../../context/useAuth";
+import { useRealtimeSocket } from "../../context/useRealtimeSocket";
+import { refreshWorkspaceState, subscribeToWorkspaceState } from "../../utils/workspaceState";
+import { CaseThread, EvidenceDrawer } from "../complaints/CaseTools";
 import "../complaints/complaints.css";
 
 const filters = ["", "open", "in-review", "resolved", "rejected"];
@@ -23,6 +28,7 @@ function AdminComplaints() {
   const [params, setParams] = useSearchParams();
   const disputes = useLocation().pathname === "/admin/disputes";
   const complaintId = params.get("complaintId");
+  const socket = useRealtimeSocket();
   const currentAdminId = user.id || user._id;
   const [complaints, setComplaints] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 });
@@ -32,11 +38,19 @@ function AdminComplaints() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [savingId, setSavingId] = useState(null);
   const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [evidenceCase, setEvidenceCase] = useState(null);
+  const [enforcement, setEnforcement] = useState({});
+  const [statusCounts, setStatusCounts] = useState({});
+  const requestVersion = useRef(0);
+  const dirtyDrafts = useRef(new Set());
 
   const loadComplaints = useCallback(async (filter, page = 1, append = false) => {
+    const version = ++requestVersion.current;
     try {
       if (append) setLoadingMore(true);
       const data = await getAllComplaints(complaintId ? "" : filter, { page, limit: 20, complaintId, disputes });
+      if (version !== requestVersion.current) return;
       setComplaints((current) =>
         append ? [...current, ...data.complaints] : data.complaints
       );
@@ -45,6 +59,7 @@ function AdminComplaints() {
         total: data.total,
         totalPages: data.totalPages,
       });
+      if (data.statusCounts) setStatusCounts(data.statusCounts);
 
       const newDrafts = {};
       data.complaints.forEach((complaint) => {
@@ -53,15 +68,15 @@ function AdminComplaints() {
           adminNote: complaint.adminNote || "",
           assignedTo: complaint.assignedTo?._id || "",
           resolutionOutcome: complaint.resolutionOutcome || "",
+          verdict: complaint.verdict || "",
         };
       });
-      setDrafts((current) => ({ ...(append ? current : {}), ...newDrafts }));
+      setDrafts((current) => ({ ...newDrafts, ...Object.fromEntries(Object.entries(current).filter(([id]) => dirtyDrafts.current.has(id))) }));
       setError("");
     } catch (err) {
-      setError(err.response?.data?.message || "Could not load complaints.");
+      if (version === requestVersion.current) setError(err.response?.data?.message || "Could not load complaints.");
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      if (version === requestVersion.current) { setLoading(false); setLoadingMore(false); }
     }
   }, [complaintId,disputes]);
 
@@ -73,12 +88,42 @@ function AdminComplaints() {
     loadOnFilterChange();
   }, [loadComplaints, statusFilter]);
 
+  const addMessage = useCallback((id, message) => {
+    setComplaints((current) => current.map((complaint) => complaint._id === id &&
+      !complaint.messages?.some((entry) => entry._id === message._id)
+      ? { ...complaint, messages: [...(complaint.messages || []), message] } : complaint));
+  }, []);
+
+  useEffect(() => {
+    const changed = () => { loadComplaints(statusFilter); };
+    const message = (payload) => {
+      if (payload?.message) addMessage(payload.complaintId, payload.message);
+      refreshWorkspaceState();
+    };
+    const unsubscribe = subscribeToWorkspaceState(changed);
+    socket?.on("complaint:updated", changed);
+    socket?.on("complaint:message", message);
+    return () => { unsubscribe(); socket?.off("complaint:updated", changed); socket?.off("complaint:message", message); };
+  }, [addMessage, loadComplaints, socket, statusFilter]);
+
+  useEffect(() => {
+    if (!feedback) return undefined;
+    const timer = setTimeout(() => setFeedback(""), 4500);
+    return () => clearTimeout(timer);
+  }, [feedback]);
+
+  useEffect(() => {
+    const caseId = params.get("case");
+    if (caseId && complaints.some((complaint) => complaint._id === caseId)) document.getElementById(`complaint-${caseId}`)?.scrollIntoView({ block: "start" });
+  }, [complaints, params]);
+
   const changeFilter = (filter) => {
     setLoading(true);
     setStatusFilter(filter);
   };
 
   const updateDraft = (complaintId, field, value) => {
+    dirtyDrafts.current.add(complaintId);
     setDrafts((current) => ({
       ...current,
       [complaintId]: { ...current[complaintId], [field]: value },
@@ -89,7 +134,7 @@ function AdminComplaints() {
     const draft = drafts[complaintId];
     if (
       ["resolved", "rejected"].includes(draft?.status) &&
-      !draft.resolutionOutcome?.trim()
+      !draft.resolutionOutcome?.trim() && !draft.verdict
     ) {
       setError("Add a resolution outcome before closing this complaint.");
       return;
@@ -98,13 +143,37 @@ function AdminComplaints() {
     try {
       setSavingId(complaintId);
       setError("");
-      await updateComplaintStatus(complaintId, drafts[complaintId]);
-      await loadComplaints(statusFilter);
+      const data = await updateComplaintStatus(complaintId, drafts[complaintId]);
+      dirtyDrafts.current.delete(complaintId);
+      setStatusCounts((current) => {
+        const previous = complaints.find((item) => item._id === complaintId)?.status;
+        if (!previous || previous === data.complaint.status) return current;
+        return { ...current, [previous]: Math.max(0, (current[previous] || 0) - 1), [data.complaint.status]: (current[data.complaint.status] || 0) + 1 };
+      });
+      setComplaints((current) => current.map((item) => item._id === complaintId ? { ...item, ...data.complaint } : item));
+      setDrafts((current) => ({ ...current, [complaintId]: { status: data.complaint.status, assignedTo: data.complaint.assignedTo?._id || "", adminNote: data.complaint.adminNote || "", resolutionOutcome: data.complaint.resolutionOutcome || "", verdict: data.complaint.verdict || "" } }));
+      setFeedback("Verdict and case status saved.");
+      refreshWorkspaceState();
     } catch (err) {
       setError(err.response?.data?.message || "Could not update complaint.");
     } finally {
       setSavingId(null);
     }
+  };
+
+  const enforce = async (complaint, action) => {
+    const settings = enforcement[complaint._id] || {};
+    const target = settings.userId || complaint.againstUser?._id || complaint.complainant?._id;
+    if (!target || !settings.reason?.trim()) { setError("Choose a participant and provide an enforcement reason."); return; }
+    try {
+      setSavingId(complaint._id);
+      const data = await enforceComplaint(complaint._id, { action, userId: target, reason: settings.reason });
+      setFeedback(data.message);
+      setError("");
+      setEnforcement((current) => ({ ...current, [complaint._id]: { ...settings, reason: "" } }));
+      refreshWorkspaceState();
+    } catch (err) { setError(err.response?.data?.message || "Could not apply enforcement."); }
+    finally { setSavingId(null); }
   };
 
   return (
@@ -114,8 +183,8 @@ function AdminComplaints() {
           <span className="cp-eyebrow">Admin panel</span>
           <h1><T>{disputes ? "Dispute Center" : "Complaint Management"}</T></h1>
           <p>
-            Review cases against a 24-hour resolution target, assign an admin,
-            and record the outcome.
+            Triage cases by priority, review immutable evidence, mediate privately,
+            and record official verdicts.
           </p>
         </div>
         <button type="button" className="cp-refresh" onClick={() => loadComplaints(statusFilter)}>
@@ -132,12 +201,13 @@ function AdminComplaints() {
             className={`cp-filter ${statusFilter === filter ? "cp-filter-active" : ""}`}
             onClick={() => changeFilter(filter)}
           >
-            {filter ? statusLabels[filter] : "All"}
+            {filter ? statusLabels[filter] : "All"} {statusCounts[filter] !== undefined || filter === "" ? `(${filter ? statusCounts[filter] : Object.values(statusCounts).reduce((sum, count) => sum + count, 0)})` : ""}
           </button>
         ))}
       </div>
 
       {error && <p className="cp-alert cp-alert-error">{error}</p>}
+      {feedback && <p className="cp-alert cp-alert-success" role="status">{feedback}</p>}
 
       {loading && <div className="cp-empty">Loading complaints...</div>}
 
@@ -153,6 +223,7 @@ function AdminComplaints() {
           complaints.map((complaint) => (
             <article
               key={complaint._id}
+              id={`complaint-${complaint._id}`}
               className={`cp-card cp-card-${complaint.status}`}
             >
               <div className="cp-card-top">
@@ -163,6 +234,7 @@ function AdminComplaints() {
                   {getStatusIcon(complaint.status)}
                   {statusLabels[complaint.status]}
                 </span>
+                <span className={`cp-priority cp-priority-${complaint.priority?.toLowerCase() || "standard"}`}>{complaint.priority || "STANDARD"}</span>
               </div>
               <h3>{complaint.subject}</h3>
               {!complaint.booking && <p className="cp-description">{complaint.description}</p>}
@@ -226,6 +298,9 @@ function AdminComplaints() {
                   Assigned to: {complaint.assignedTo?.name || "Unassigned"}
                 </span>
               </div>
+              <div className="cp-case-actions">
+                <button type="button" className="cp-button" onClick={() => setEvidenceCase(complaint)}><FileSearch size={16} />View evidence snapshot</button>
+              </div>
 
               {complaint.resolutionOutcome && (
                 <div className="cp-admin-note">
@@ -251,9 +326,10 @@ function AdminComplaints() {
               <div className="cp-admin-actions">
                 <select
                   value={drafts[complaint._id]?.status || complaint.status}
-                  onChange={(event) =>
-                    updateDraft(complaint._id, "status", event.target.value)
-                  }
+                  onChange={(event) => {
+                    updateDraft(complaint._id, "status", event.target.value);
+                    if (["open", "in-review"].includes(event.target.value)) updateDraft(complaint._id, "verdict", null);
+                  }}
                 >
                   {Object.entries(statusLabels).map(([value, label]) => (
                     <option key={value} value={value}>
@@ -261,6 +337,16 @@ function AdminComplaints() {
                     </option>
                   ))}
                 </select>
+                <label>Official verdict
+                  <select value={drafts[complaint._id]?.verdict || ""} onChange={(event) => {
+                    const verdict = event.target.value;
+                    updateDraft(complaint._id, "verdict", verdict || null);
+                    if (verdict) updateDraft(complaint._id, "status", verdict === "dismissed" ? "rejected" : "resolved");
+                  }}>
+                    <option value="">Select verdict</option>
+                    {Object.entries(verdictLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </label>
                 <select
                   aria-label="Complaint assignee"
                   value={drafts[complaint._id]?.assignedTo || ""}
@@ -280,7 +366,7 @@ function AdminComplaints() {
                 <textarea
                   rows={2}
                   maxLength={1000}
-                  placeholder="Timeline note (optional)"
+                  placeholder="Public timeline note (optional)"
                   value={drafts[complaint._id]?.adminNote || ""}
                   onChange={(event) =>
                     updateDraft(complaint._id, "adminNote", event.target.value)
@@ -309,6 +395,17 @@ function AdminComplaints() {
                   {savingId === complaint._id ? "Saving..." : "Save"}
                 </button>
               </div>
+              <div className="cp-enforcement">
+                <strong>Enforcement</strong>
+                <select aria-label="Enforcement participant" value={enforcement[complaint._id]?.userId || complaint.againstUser?._id || complaint.complainant?._id || ""} onChange={(event) => setEnforcement((current) => ({ ...current, [complaint._id]: { ...current[complaint._id], userId: event.target.value } }))}>
+                  {complaint.complainant && <option value={complaint.complainant._id}>{complaint.complainant.name} (Complainant)</option>}
+                  {complaint.againstUser && <option value={complaint.againstUser._id}>{complaint.againstUser.name} (Reported user)</option>}
+                </select>
+                <input aria-label="Enforcement reason" placeholder="Reason for warning or suspension" maxLength={1000} value={enforcement[complaint._id]?.reason || ""} onChange={(event) => setEnforcement((current) => ({ ...current, [complaint._id]: { ...current[complaint._id], reason: event.target.value } }))} />
+                <button type="button" className="cp-button" disabled={savingId === complaint._id} onClick={() => enforce(complaint, "warn")}>Issue formal warning</button>
+                <button type="button" className="cp-button cp-danger" disabled={savingId === complaint._id} onClick={() => enforce(complaint, "suspend")}>Suspend account</button>
+              </div>
+              <CaseThread complaint={complaint} admin onMessage={addMessage} onFeedback={setFeedback} />
             </article>
           ))}
       </div>
@@ -324,6 +421,7 @@ function AdminComplaints() {
           {loadingMore ? "Loading..." : "Load more complaints"}
         </button>
       )}
+      {evidenceCase && <EvidenceDrawer complaint={evidenceCase} onClose={() => setEvidenceCase(null)} />}
     </div>
   );
 }

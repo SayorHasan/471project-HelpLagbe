@@ -11,6 +11,7 @@ import {
   getAdminAuditLogs,
   updateProviderVerification,
   setProviderSuspension,
+  setUserSuspension,
   changeUserRole,
   downloadProviderVerificationDocument,
 } from "../controllers/adminController.js";
@@ -32,6 +33,7 @@ router.get("/bookings", requireAccess("users"), getAdminBookings);
 router.get("/audit-logs", requireAccess("audit"), getAdminAuditLogs);
 router.patch("/users/:userId/role", requireAccess("roles"), changeUserRole);
 router.patch("/providers/:providerId/suspension", requireAccess("providers"), setProviderSuspension);
+router.patch("/users/:userId/suspension", requireAccess("providers"), setUserSuspension);
 router.get(
   "/providers/:providerId/verification-document",
   requireAccess("providers"), downloadProviderVerificationDocument

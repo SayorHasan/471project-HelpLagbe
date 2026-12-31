@@ -41,5 +41,8 @@ export const updateProviderStatus = async (providerId, status, details = {}) => 
 export const setProviderSuspension = async (providerId, data) =>
   (await api.patch(`/admin/providers/${providerId}/suspension`, data)).data;
 
+export const setUserSuspension = async (userId, data) =>
+  (await api.patch(`/admin/users/${userId}/suspension`, data)).data;
+
 export const changeAdminUserRole = async (userId, data) =>
   (await api.patch(`/admin/users/${userId}/role`, data)).data;

@@ -1,5 +1,6 @@
 
 import axios from "axios";
+import { getDeviceId } from "../utils/deviceIdentity";
 
 const DEFAULT_API_URL = "http://localhost:3000/api";
 const configuredApiUrl = import.meta.env.VITE_API_URL?.trim() || DEFAULT_API_URL;
@@ -47,6 +48,9 @@ export const getCsrfToken = async () =>
 
 api.interceptors.request.use(
   async (config) => {
+    if (typeof window !== "undefined" && window.crypto) {
+      config.headers["X-Device-Id"] = getDeviceId();
+    }
     if (!["get", "head", "options"].includes(config.method?.toLowerCase())) {
       config.headers["X-CSRF-Token"] = await getCsrfToken();
     }

@@ -42,6 +42,7 @@ import { getUnreadMessageCount } from "../services/messageService";
 import { getSidebarCounts } from "../services/dashboardService";
 import UserAvatar from "../components/common/UserAvatar";
 import NotificationPopover from "./NotificationPopover";
+import { refreshWorkspaceState, subscribeToWorkspaceState } from "../utils/workspaceState";
 import "./dashboard.css";
 
 const navigation = {
@@ -98,6 +99,8 @@ const sidebarBadges = {
   "/provider/quotations": { key: "quotations", noun: "quotations needing attention" },
   "/provider/bookings": { key: "bookings", noun: "upcoming or in-progress bookings" },
   "/provider/complaints": { key: "complaints", noun: "open complaints" },
+  "/admin/providers": { key: "pendingVerifications", noun: "pending verifications" },
+  "/admin/complaints": { key: "complaints", noun: "open complaints" },
 };
 
 // Existing socket events that can change a count.
@@ -109,6 +112,7 @@ const sidebarCountEvents = [
   "complaint:updated",
   "new_job_available",
   "notification:new",
+  "admin:workspace-updated",
 ];
 
 const formatBadge = (count) => (count > 99 ? "99+" : count);
@@ -213,7 +217,7 @@ function DashboardLayout() {
   // burst of events causes one request) after socket events, reconnects and
   // page changes. No polling.
   useEffect(() => {
-    if (!["customer", "provider"].includes(user.role)) return undefined;
+    if (!["customer", "provider", "admin"].includes(user.role)) return undefined;
 
     let active = true;
     let version = 0;
@@ -231,16 +235,31 @@ function DashboardLayout() {
       clearTimeout(timer);
       timer = setTimeout(refreshCounts, 250);
     };
+    const handleWorkspaceEvent = () => {
+      if (user.role === "admin") refreshWorkspaceState();
+      else scheduleRefresh();
+    };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") handleWorkspaceEvent();
+    };
 
-    refreshCounts();
-    sidebarCountEvents.forEach((event) => socket?.on(event, scheduleRefresh));
-    socket?.on("connect", scheduleRefresh);
+    scheduleRefresh();
+    const unsubscribe = subscribeToWorkspaceState(scheduleRefresh);
+    sidebarCountEvents.forEach((event) => socket?.on(event, handleWorkspaceEvent));
+    socket?.on("connect", handleWorkspaceEvent);
+    socket?.io?.on("reconnect", handleWorkspaceEvent);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", handleWorkspaceEvent);
 
     return () => {
       active = false;
       clearTimeout(timer);
-      sidebarCountEvents.forEach((event) => socket?.off(event, scheduleRefresh));
-      socket?.off("connect", scheduleRefresh);
+      unsubscribe();
+      sidebarCountEvents.forEach((event) => socket?.off(event, handleWorkspaceEvent));
+      socket?.off("connect", handleWorkspaceEvent);
+      socket?.io?.off("reconnect", handleWorkspaceEvent);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", handleWorkspaceEvent);
     };
   }, [socket, user.role, workspaceVersion, location.pathname]);
 

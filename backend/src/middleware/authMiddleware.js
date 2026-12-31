@@ -53,7 +53,7 @@ const authenticateRequest = async (req, res, next, optional) => {
     if (optional) return next();
     return res.status(403).json({
       success: false,
-      message: "Your account has been deactivated.",
+      message: "Your account has been suspended. Contact support if you believe this is an error.",
     });
   }
 

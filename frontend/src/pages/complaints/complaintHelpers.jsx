@@ -2,10 +2,28 @@ import { CheckCircle2, Clock3, XCircle } from "lucide-react";
 
 export const categoryLabels = {
   service: "Service quality",
+  service_quality: "Service quality",
   cancellation: "Cancellation",
   behavior: "Inappropriate behaviour",
   other: "Other",
+  harassment: "Harassment",
+  safety: "Safety",
+  fraud: "Fraud",
+  payment: "Payment",
+  "no-show": "No-show",
+  no_show: "No-show",
 };
+
+export const verdictLabels = {
+  favor_complainant: "Resolved - Favor Complainant",
+  favor_reported: "Resolved - Favor Reported User",
+  mutual_settlement: "Mutual Settlement / Partial Refund",
+  formal_warning: "Formal Warning Issued",
+  account_suspended: "Account Suspended",
+  dismissed: "Dismissed - Unfounded",
+};
+
+export const priorityHours = { CRITICAL: 2, HIGH: 6, STANDARD: 24 };
 
 export const statusLabels = {
   open: "Open",

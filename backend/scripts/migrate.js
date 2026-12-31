@@ -3,6 +3,9 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import ServiceRequest from "../src/models/ServiceRequest.js";
+import User from "../src/models/User.js";
+import { normalizeEmail, normalizePhone } from "../src/utils/identitySignals.js";
+import { activateSuspendedIdentities } from "../src/utils/suspendedIdentities.js";
 
 const requestsWithoutIdFilter = {
   $or: [
@@ -39,11 +42,27 @@ const migrate = async () => {
     backfilledRequestIds += result.modifiedCount;
   }
 
+  let backfilledIdentities = 0;
+  for await (const user of User.find({
+    $or: [{ normalizedEmail: { $exists: false } }, { normalizedPhone: { $exists: false } }],
+  }).select("email phone role isActive +normalizedEmail +normalizedPhone +registrationIp +lastLoginIp +deviceId +deviceIds").lean().cursor()) {
+    const normalizedEmail = normalizeEmail(user.email);
+    const normalizedPhone = normalizePhone(user.phone);
+    const result = await User.updateOne({ _id: user._id }, {
+      $set: { normalizedEmail, normalizedPhone },
+    });
+    backfilledIdentities += result.modifiedCount;
+    if (!user.isActive && ["customer", "provider"].includes(user.role)) {
+      await activateSuspendedIdentities({ ...user, normalizedEmail, normalizedPhone });
+    }
+  }
+
   console.log(JSON.stringify({
     type: "migration.complete",
     openedRequests: openedRequests.modifiedCount,
     completedRequests: completedRequests.modifiedCount,
     backfilledRequestIds,
+    backfilledIdentities,
   }));
 };
 

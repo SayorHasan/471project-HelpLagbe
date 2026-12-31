@@ -10,7 +10,10 @@ import User from "../models/User.js";
 import { paginationMetadata, parsePagination } from "../utils/pagination.js";
 import { writeAdminAuditLog } from "../utils/adminAudit.js";
 import { createAdministrativeNotifications } from "../utils/administrativeNotifications.js";
-import { disconnectUserSockets } from "../realtime.js";
+import { getAdminQueueCounts } from "../utils/sidebarCounts.js";
+import { disconnectUserSockets, emitToRooms } from "../realtime.js";
+import { normalizePhone } from "../utils/identitySignals.js";
+import { activateSuspendedIdentities, deactivateSuspendedIdentities } from "../utils/suspendedIdentities.js";
 
 const verificationDocumentDirectory = path.resolve(
   process.cwd(),
@@ -35,6 +38,8 @@ const SUSPENSION_REASON_CODES = [
 const isValidReason = (reason) =>
   typeof reason === "string" && reason.trim().length > 0 && reason.trim().length <= 1000;
 
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const disconnectTargetSockets = (userId) => {
   try {
     disconnectUserSockets(userId);
@@ -46,14 +51,22 @@ const disconnectTargetSockets = (userId) => {
   }
 };
 
+const notifyAdminWorkspace = () => {
+  try {
+    emitToRooms(["role:admin"], "admin:workspace-updated", {});
+  } catch (error) {
+    console.error("Admin workspace realtime update failed.", error.message);
+  }
+};
+
 export const getDashboardSummary = async (req, res) => {
   try {
     const [
       totalUsers,
       verifiedProviders,
-      pendingVerifications,
       activeRequests,
       completedBookings,
+      adminQueueCounts,
     ] = await Promise.all([
       User.countDocuments({}),
       User.countDocuments({
@@ -61,13 +74,9 @@ export const getDashboardSummary = async (req, res) => {
         providerVerification: "approved",
         isActive: true,
       }),
-      User.countDocuments({
-        role: "provider",
-        providerVerification: "pending",
-        isActive: true,
-      }),
       ServiceRequest.countDocuments({ status: "active" }),
       Booking.countDocuments({ status: "completed" }),
+      getAdminQueueCounts(),
     ]);
 
     return res.status(200).json({
@@ -75,9 +84,10 @@ export const getDashboardSummary = async (req, res) => {
       summary: {
         totalUsers,
         verifiedProviders,
-        pendingVerifications,
+        pendingVerifications: adminQueueCounts.pendingVerifications,
         activeRequests,
         completedBookings,
+        openComplaints: adminQueueCounts.complaints,
       },
     });
   } catch (error) {
@@ -144,10 +154,50 @@ export const getAdminUsers = async (req, res) => {
       }
       filter.role = req.query.role;
     }
+    if (req.query.verification !== undefined) {
+      if (!["pending", "approved", "rejected"].includes(req.query.verification)) {
+        return res.status(400).json({
+          success: false,
+          message: "Verification must be pending, approved, or rejected.",
+        });
+      }
+      if (req.query.role !== undefined && req.query.role !== "provider") {
+        return res.status(400).json({
+          success: false,
+          message: "Verification filters are only available for providers.",
+        });
+      }
+      filter.role = "provider";
+      filter.providerVerification = req.query.verification;
+      if (req.query.verification === "approved") filter.isActive = true;
+    }
+    if (req.query.status !== undefined) {
+      if (!["", "active", "suspended", "flagged"].includes(req.query.status)) {
+        return res.status(400).json({ success: false, message: "Invalid account status." });
+      }
+      if (req.query.status === "active") filter.isActive = true;
+      if (req.query.status === "suspended") filter.isActive = false;
+      if (req.query.status === "flagged") filter.riskFlagged = true;
+    }
+    const search = req.query.search ?? req.query.q;
+    if (search !== undefined && typeof search !== "string") {
+      return res.status(400).json({ success: false, message: "Search must be text." });
+    }
+    if (typeof search === "string" && search.trim()) {
+      const text = search.trim().slice(0, 100);
+      const regex = new RegExp(escapeRegex(text), "i");
+      const phone = normalizePhone(text);
+      filter.$or = [
+        { name: regex }, { email: regex }, { phone: regex },
+        { registrationIp: regex }, { lastLoginIp: regex },
+        ...(/^[+\d\s().-]+$/.test(text) && phone.length >= 3
+          ? [{ normalizedPhone: new RegExp(escapeRegex(phone)) }] : []),
+      ];
+    }
 
     const [users, total] = await Promise.all([
       User.find(filter)
-        .select("name email phone role adminLevel isActive providerVerification createdAt")
+        .select("name email phone role adminLevel isActive providerVerification createdAt riskFlagged riskReason riskFlaggedAt underReview underReviewReason warningCount +registrationIp +lastLoginIp")
         .sort({ createdAt: -1, _id: -1 })
         .skip(pagination.skip)
         .limit(pagination.limit)
@@ -452,6 +502,8 @@ export const updateProviderVerification = async (req, res) => {
       disconnectTargetSockets(provider._id);
     }
 
+    notifyAdminWorkspace();
+
     return res.status(200).json({
       success: true,
       message: `Provider ${status} successfully.`,
@@ -466,22 +518,16 @@ export const updateProviderVerification = async (req, res) => {
   }
 };
 
-export const setProviderSuspension = async (req, res) => {
-  try {
-    const { providerId } = req.params;
-    const { suspended, reasonCode, reason: submittedReason } = req.body || {};
-
-    if (!mongoose.isValidObjectId(providerId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid provider ID.",
-      });
+export const applyUserSuspension = async ({ userId, suspended, reasonCode, reason: submittedReason, actorId, appealReview = false, providerOnly = false }) => {
+    const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
+    if (!mongoose.isValidObjectId(userId)) {
+      fail(400, "Invalid user ID.");
+    }
+    if (new mongoose.Types.ObjectId(userId).equals(actorId)) {
+      fail(403, "You cannot suspend your own account.");
     }
     if (typeof suspended !== "boolean") {
-      return res.status(400).json({
-        success: false,
-        message: "Suspended must be a boolean value.",
-      });
+      fail(400, "Suspended must be a boolean value.");
     }
 
     const reason = typeof submittedReason === "string"
@@ -489,43 +535,38 @@ export const setProviderSuspension = async (req, res) => {
       : "";
     if (
       suspended &&
-      (!SUSPENSION_REASON_CODES.includes(reasonCode) || !isValidReason(reason))
+      ((reasonCode !== undefined && !SUSPENSION_REASON_CODES.includes(reasonCode)) || !isValidReason(reason))
     ) {
-      return res.status(400).json({
-        success: false,
-        message: "Choose a suspension reason and provide details.",
-      });
+      fail(400, "Choose a suspension reason and provide details.");
+    }
+    if (!suspended && reason && !isValidReason(reason)) {
+      fail(400, "Reason cannot exceed 1000 characters.");
     }
 
-    const currentProvider = await User.findOne({
-      _id: providerId,
-      role: "provider",
-    }).select("name isActive");
-    if (!currentProvider) {
-      return res.status(404).json({
-        success: false,
-        message: "Provider not found.",
-      });
+    const currentUser = await User.findOne({
+      _id: userId,
+      role: providerOnly ? "provider" : { $in: ["customer", "provider"] },
+    }).select("name email phone isActive role +normalizedEmail +normalizedPhone +registrationIp +lastLoginIp +deviceId +deviceIds");
+    if (!currentUser) {
+      fail(404, "Customer or provider not found.");
     }
-    if (currentProvider.isActive === !suspended) {
-      return res.status(409).json({
-        success: false,
-        message: suspended
-          ? "Provider is already suspended."
-          : "Provider is already active.",
-      });
+    if (currentUser.isActive === !suspended) {
+      fail(409, suspended
+          ? "User is already suspended."
+          : "User is already active.");
     }
 
     const action = suspended ? "suspended" : "reactivated";
     const actionReason = suspended
       ? reason
-      : reason || "Provider access restored by an administrator.";
-    const provider = await User.findOneAndUpdate(
+      : reason || "Account access restored by an administrator.";
+    const category = suspended ? (reasonCode || "other") : "";
+    const user = await User.findOneAndUpdate(
       {
-        _id: providerId,
-        role: "provider",
-        ...(req.appealReview && { "appeal.submittedAt": { $exists: true }, "appeal.decision": null }),
-        isActive: currentProvider.isActive,
+        _id: userId,
+        role: currentUser.role,
+        isActive: currentUser.isActive,
+        ...(appealReview && { "appeal.submittedAt": { $exists: true }, "appeal.decision": null }),
       },
       {
         $set: { isActive: !suspended },
@@ -534,58 +575,80 @@ export const setProviderSuspension = async (req, res) => {
         $push: {
           lifecycleHistory: {
             action,
-            reasonCode: suspended ? reasonCode : "",
+            reasonCode: category,
             reason: actionReason,
-            actorId: req.user._id,
+            actorId,
           },
         },
       },
       { returnDocument: "after", runValidators: true }
-    ).select("name email role isActive tokenVersion lifecycleHistory");
+    ).select("name email phone role isActive tokenVersion lifecycleHistory providerVerification riskFlagged riskReason riskFlaggedAt +registrationIp +lastLoginIp");
 
-    if (!provider) {
-      return res.status(409).json({
-        success: false,
-        message: "Provider account status changed before this action completed.",
-      });
+    if (!user) {
+      fail(409, "User account status changed before this action completed.");
     }
 
+    try {
+      if (suspended) await activateSuspendedIdentities(currentUser);
+      else await deactivateSuspendedIdentities(user._id);
+    } catch (error) {
+      await User.updateOne({ _id: user._id, isActive: !suspended }, {
+        $set: { isActive: suspended },
+        $inc: { tokenVersion: -1 },
+      });
+      throw error;
+    }
+    if (suspended) disconnectTargetSockets(user._id);
+
     await writeAdminAuditLog({
-      actorId: req.user._id,
-      action: `provider.${action}`,
-      targetType: "provider",
-      targetId: provider._id,
+      actorId,
+      action: `${user.role}.${action}`,
+      targetType: user.role,
+      targetId: user._id,
       reason: actionReason,
-      metadata: { reasonCode: suspended ? reasonCode : null },
+      metadata: { reasonCode: suspended ? category : null },
     });
 
     await createAdministrativeNotifications([{
-      recipientId: provider._id,
-      type: suspended ? "provider-suspended" : "provider-reactivated",
-      title: suspended ? "Provider account suspended" : "Provider account reactivated",
+      recipientId: user._id,
+      type: `${user.role}-${action}`,
+      title: suspended
+        ? user.role === "provider" ? "Provider account suspended" : "Account suspended"
+        : user.role === "provider" ? "Provider account reactivated" : "Account reactivated",
       message: suspended
-        ? `Your provider account was suspended (${reasonCode}): ${reason}`
-        : "Your provider account has been reactivated.",
-      targetPath: "/provider/dashboard",
+        ? `Your ${user.role === "provider" ? "provider account" : "account"} was suspended (${category}): ${reason}`
+        : `Your ${user.role === "provider" ? "provider account" : "account"} has been reactivated.`,
+      targetPath: `/${user.role}/dashboard`,
     }]);
-    if (suspended) disconnectTargetSockets(provider._id);
-    else await syncProviderOpportunities(provider._id);
+    if (!suspended && user.role === "provider") await syncProviderOpportunities(user._id);
+    notifyAdminWorkspace();
 
-    return res.status(200).json({
+    return {
       success: true,
       message: suspended
-        ? "Provider suspended successfully."
-        : "Provider reactivated successfully.",
-      provider,
-    });
+        ? user.role === "provider" ? "Provider suspended successfully." : "Customer suspended successfully."
+        : user.role === "provider" ? "Provider reactivated successfully." : "Customer reactivated successfully.",
+      user,
+      ...(user.role === "provider" ? { provider: user } : {}),
+    };
+};
+
+export const setProviderSuspension = async (req, res) => {
+  try {
+    const userId = req.params.userId || req.params.providerId;
+    const result = await applyUserSuspension({ ...req.body, userId, actorId: req.user._id, appealReview: !!req.appealReview, providerOnly: !!req.params.providerId });
+    return res.status(200).json(result);
   } catch (error) {
-    console.error("Set provider suspension error:", error);
+    if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+    console.error("Set user suspension error:", error);
     return res.status(500).json({
       success: false,
-      message: "Failed to update provider suspension.",
+      message: "Failed to update user suspension.",
     });
   }
 };
+
+export const setUserSuspension = setProviderSuspension;
 
 export const changeUserRole = async (req, res) => {
   try {
@@ -669,6 +732,7 @@ export const changeUserRole = async (req, res) => {
       metadata: { from: currentUser.role, to: role },
     });
     disconnectTargetSockets(updatedUser._id);
+    notifyAdminWorkspace();
 
     return res.status(200).json({
       success: true,

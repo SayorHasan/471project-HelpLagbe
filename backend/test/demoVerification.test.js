@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import SuspendedIdentity from "../src/models/SuspendedIdentity.js";
 import User from "../src/models/User.js";
 import { register, login } from "../src/controllers/authController.js";
 import { ACCESS_COOKIE_NAME, CSRF_COOKIE_NAME } from "../src/utils/authCookies.js";
@@ -25,6 +26,7 @@ test("email verification is skipped only with the exact demo toggle", async t =>
   // Force the normal account email path to log a delivery failure without a network call.
   process.env.FRONTEND_URL = "invalid origin";
   const logged = t.mock.method(console,"error", () => {});
+  t.mock.method(SuspendedIdentity, "find", () => ({select: () => ({lean: async () => []})}));
   const users = new Map();
   t.mock.method(User,"findOne",({email}) => {
     const result = Promise.resolve(users.get(email));
