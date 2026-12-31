@@ -1,14 +1,8 @@
-<<<<<<< HEAD
 import { Link } from "react-router-dom";
-import { useAuth } from "../../context/useAuth";
 import { hasAccess } from "../../utils/adminAccess";
 import { T } from "../../Language";
-import { useCallback, useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
-=======
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
->>>>>>> 777ea14 (admin fix)
 import {
   changeAdminUserRole,
   getAdminBookings,
@@ -39,7 +33,6 @@ const SUSPENSION_REASON_LABELS = {
 function AdminQueues() {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const { user: admin } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const isBookings = pathname.endsWith("/bookings");
   const filter = searchParams.get(isBookings ? "status" : "role") || "";
@@ -272,14 +265,6 @@ function AdminQueues() {
                 </tr>
               ) : (
                 <tr>
-<<<<<<< HEAD
-                  <th><T>Name</T></th>
-                  <th><T>Email</T></th>
-                  <th><T>Role</T></th>
-                  <th><T>Account status</T></th>
-                  <th><T>Joined</T></th>
-                  <th><T>Admin actions</T></th>
-=======
                   <th>Name</th>
                   <th>Email</th>
                   <th>Phone</th>
@@ -288,7 +273,6 @@ function AdminQueues() {
                   <th>Account status</th>
                   <th>Joined</th>
                   <th>Admin actions</th>
->>>>>>> 777ea14 (admin fix)
                 </tr>
               )}
             </thead>
@@ -306,17 +290,13 @@ function AdminQueues() {
                   <tr key={item._id}>
                     <td><Link to={"/admin/people/"+item._id}>{item.name}</Link></td>
                     <td>{item.email}</td>
-<<<<<<< HEAD
-                    <td>{item.role === "admin" ? (item.adminLevel || "super")+" admin" : item.role}</td>
-=======
                     <td>{item.phone || "—"}</td>
                     <td>
                       {item.registrationIp && <div>Registration: {item.registrationIp}</div>}
                       {item.lastLoginIp && <div>Last login: {item.lastLoginIp}</div>}
                       {!item.registrationIp && !item.lastLoginIp && "—"}
                     </td>
-                    <td>{item.role}</td>
->>>>>>> 777ea14 (admin fix)
+                    <td>{item.role === "admin" ? (item.adminLevel || "super")+" admin" : item.role}</td>
                     <td>
                       {item.isActive ? "Active" : "Suspended"}
                       {item.role === "provider" && item.providerVerification
@@ -334,15 +314,9 @@ function AdminQueues() {
                         onClick={() => openAction("role", item)}
                         disabled={savingAction}
                       >
-<<<<<<< HEAD
                         <T>Change role</T>
                       </button>}
-                      {hasAccess(user,"providers") && item.role === "provider" &&
-=======
-                        Change role
-                      </button>
-                      {["customer", "provider"].includes(item.role) && item._id !== (admin.id || admin._id) &&
->>>>>>> 777ea14 (admin fix)
+                      {hasAccess(user,"providers") && ["customer", "provider"].includes(item.role) &&
                         (item.isActive ? (
                           <button
                             type="button"
@@ -357,11 +331,7 @@ function AdminQueues() {
                             onClick={() => unsuspendUser(item)}
                             disabled={savingAction}
                           >
-<<<<<<< HEAD
                             <T>Reactivate</T>
-=======
-                            Unsuspend
->>>>>>> 777ea14 (admin fix)
                           </button>
                         ))}
                     </td>

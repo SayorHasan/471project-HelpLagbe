@@ -20,12 +20,9 @@ const paymentView = (booking) => ({
   cashConfirmedAt: booking.cashConfirmedAt || null,
   paymentPaidAt: booking.paymentPaidAt || null,
   paymentAmount: booking.paymentAmount ?? null,
-<<<<<<< HEAD
   localChannel: booking.localChannel,
-=======
   hasActiveDispute: Boolean(booking.hasActiveDispute),
   payoutStatus: booking.payoutStatus || "available",
->>>>>>> 777ea14 (admin fix)
 });
 
 async function loadBooking(req, res) {

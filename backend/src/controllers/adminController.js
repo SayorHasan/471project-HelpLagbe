@@ -197,11 +197,7 @@ export const getAdminUsers = async (req, res) => {
 
     const [users, total] = await Promise.all([
       User.find(filter)
-<<<<<<< HEAD
-        .select("name email phone role adminLevel isActive providerVerification createdAt")
-=======
-        .select("name email phone role isActive providerVerification createdAt riskFlagged riskReason riskFlaggedAt underReview underReviewReason warningCount +registrationIp +lastLoginIp")
->>>>>>> 777ea14 (admin fix)
+        .select("name email phone role adminLevel isActive providerVerification createdAt riskFlagged riskReason riskFlaggedAt underReview underReviewReason warningCount +registrationIp +lastLoginIp")
         .sort({ createdAt: -1, _id: -1 })
         .skip(pagination.skip)
         .limit(pagination.limit)
@@ -522,7 +518,7 @@ export const updateProviderVerification = async (req, res) => {
   }
 };
 
-export const applyUserSuspension = async ({ userId, suspended, reasonCode, reason: submittedReason, actorId }) => {
+export const applyUserSuspension = async ({ userId, suspended, reasonCode, reason: submittedReason, actorId, appealReview = false, providerOnly = false }) => {
     const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
     if (!mongoose.isValidObjectId(userId)) {
       fail(400, "Invalid user ID.");
@@ -549,7 +545,7 @@ export const applyUserSuspension = async ({ userId, suspended, reasonCode, reaso
 
     const currentUser = await User.findOne({
       _id: userId,
-      role: { $in: ["customer", "provider"] },
+      role: providerOnly ? "provider" : { $in: ["customer", "provider"] },
     }).select("name email phone isActive role +normalizedEmail +normalizedPhone +registrationIp +lastLoginIp +deviceId +deviceIds");
     if (!currentUser) {
       fail(404, "Customer or provider not found.");
@@ -567,16 +563,10 @@ export const applyUserSuspension = async ({ userId, suspended, reasonCode, reaso
     const category = suspended ? (reasonCode || "other") : "";
     const user = await User.findOneAndUpdate(
       {
-<<<<<<< HEAD
-        _id: providerId,
-        role: "provider",
-        ...(req.appealReview && { "appeal.submittedAt": { $exists: true }, "appeal.decision": null }),
-        isActive: currentProvider.isActive,
-=======
         _id: userId,
         role: currentUser.role,
         isActive: currentUser.isActive,
->>>>>>> 777ea14 (admin fix)
+        ...(appealReview && { "appeal.submittedAt": { $exists: true }, "appeal.decision": null }),
       },
       {
         $set: { isActive: !suspended },
@@ -630,12 +620,8 @@ export const applyUserSuspension = async ({ userId, suspended, reasonCode, reaso
         : `Your ${user.role === "provider" ? "provider account" : "account"} has been reactivated.`,
       targetPath: `/${user.role}/dashboard`,
     }]);
-<<<<<<< HEAD
-    if (suspended) disconnectTargetSockets(provider._id);
-    else await syncProviderOpportunities(provider._id);
-=======
+    if (!suspended && user.role === "provider") await syncProviderOpportunities(user._id);
     notifyAdminWorkspace();
->>>>>>> 777ea14 (admin fix)
 
     return {
       success: true,
@@ -650,7 +636,7 @@ export const applyUserSuspension = async ({ userId, suspended, reasonCode, reaso
 export const setProviderSuspension = async (req, res) => {
   try {
     const userId = req.params.userId || req.params.providerId;
-    const result = await applyUserSuspension({ ...req.body, userId, actorId: req.user._id });
+    const result = await applyUserSuspension({ ...req.body, userId, actorId: req.user._id, appealReview: !!req.appealReview, providerOnly: !!req.params.providerId });
     return res.status(200).json(result);
   } catch (error) {
     if (error.status) return res.status(error.status).json({ success: false, message: error.message });

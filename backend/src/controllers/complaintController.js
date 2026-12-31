@@ -39,7 +39,6 @@ const presentComplaint = (complaint, user) => {
   return { ...result, sla: getComplaintSla(result) };
 };
 
-<<<<<<< HEAD
 async function notifyOtherParty(complaint,actor) {
   if (!complaint.booking || !complaint.againstUser) return;
   const filedByActor = String(complaint.complainant)===String(actor._id);
@@ -53,7 +52,6 @@ async function notifyOtherParty(complaint,actor) {
     }]);
   } catch { console.warn("Dispute participant notification unavailable."); }
 }
-=======
 const attachment = (file) => ({
   storedName: file.filename, originalName: file.originalname, mimeType: file.mimetype, size: file.size,
 });
@@ -78,7 +76,6 @@ const getStatusCounts = async (filter) => {
   const groups = await Complaint.aggregate([{ $match: filter }, { $group: { _id: "$status", count: { $sum: 1 } } }]);
   return Object.fromEntries(groups.map((group) => [group._id, group.count]));
 };
->>>>>>> 777ea14 (admin fix)
 
 export const createComplaint = async (req, res) => {
   let complaint;
@@ -162,15 +159,11 @@ export const createComplaint = async (req, res) => {
     if (booking) await syncBookingDispute(booking._id, [booking.customer, booking.provider]);
     if (againstUser) await flagRepeatOffender(againstUser);
     emitComplaintChanged(complaint);
-<<<<<<< HEAD
-    await notifyOtherParty(complaint,req.user);
-=======
     if (againstUser) {
       await notifyCase(complaint, "complaint-opened", "A support case has been opened",
         `A support case has been opened regarding Booking #${booking._id}. You can view the summary and reply in Complaints.`,
         [{ id: againstUser, role: reportedRole(complaint) }]);
     }
->>>>>>> 777ea14 (admin fix)
     try {
       await notifyAllAdmins({
         type: "admin-new-complaint",

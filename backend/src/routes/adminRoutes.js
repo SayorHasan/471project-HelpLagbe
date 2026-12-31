@@ -27,22 +27,13 @@ router.use(protect, authorizeRoles("admin"));
 
 router.use("/desk",desk);
 router.get("/dashboard-summary", getDashboardSummary);
-<<<<<<< HEAD
 router.get("/providers/pending", requireAccess("providers"), getPendingProviders);
 router.get("/users", requireAccess("users"), getAdminUsers);
 router.get("/bookings", requireAccess("users"), getAdminBookings);
 router.get("/audit-logs", requireAccess("audit"), getAdminAuditLogs);
 router.patch("/users/:userId/role", requireAccess("roles"), changeUserRole);
 router.patch("/providers/:providerId/suspension", requireAccess("providers"), setProviderSuspension);
-=======
-router.get("/providers/pending", getPendingProviders);
-router.get("/users", getAdminUsers);
-router.get("/bookings", getAdminBookings);
-router.get("/audit-logs", getAdminAuditLogs);
-router.patch("/users/:userId/role", changeUserRole);
-router.patch("/users/:userId/suspension", setUserSuspension);
-router.patch("/providers/:providerId/suspension", setProviderSuspension);
->>>>>>> 777ea14 (admin fix)
+router.patch("/users/:userId/suspension", requireAccess("providers"), setUserSuspension);
 router.get(
   "/providers/:providerId/verification-document",
   requireAccess("providers"), downloadProviderVerificationDocument

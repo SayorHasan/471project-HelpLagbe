@@ -137,12 +137,8 @@ function Providers() {
       setProcessingId(providerId);
       setError("");
 
-<<<<<<< HEAD
       await updateProviderStatus(providerId, status, { checks: checks[providerId] });
-=======
-      await updateProviderStatus(providerId, status);
       refreshWorkspaceState();
->>>>>>> 777ea14 (admin fix)
 
       setProviders((currentProviders) =>
         currentProviders.filter(

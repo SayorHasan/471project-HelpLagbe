@@ -382,16 +382,6 @@ export const login = async (req, res) => {
       });
     }
 
-<<<<<<< HEAD
-=======
-    if (!user.isActive) {
-      return res.status(403).json({
-        success: false,
-        message: "Your account has been suspended. Contact support if you believe this is an error.",
-      });
-    }
-
->>>>>>> 777ea14 (admin fix)
     const isPasswordValid = await bcrypt.compare(
       password,
       user.password
@@ -427,7 +417,6 @@ export const login = async (req, res) => {
       });
     }
 
-<<<<<<< HEAD
     if (!Number.isInteger(user.tokenVersion) || user.tokenVersion < 0) {
       await User.updateOne(
         { _id: user._id },
@@ -436,8 +425,6 @@ export const login = async (req, res) => {
       user.tokenVersion = 0;
     }
 
-    const csrfToken = startSession(req, res, user);
-=======
     const ip = getRequestIp(req);
     const device = getDeviceId(req);
     if (ip || device) {
@@ -452,7 +439,6 @@ export const login = async (req, res) => {
       });
     }
     const csrfToken = await startSession(req, res, user);
->>>>>>> 777ea14 (admin fix)
 
     return res.status(200).json({
       success: true,

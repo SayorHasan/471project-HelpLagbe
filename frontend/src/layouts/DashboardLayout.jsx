@@ -41,11 +41,8 @@ import { getCurrentUser } from "../services/authService";
 import { getUnreadMessageCount } from "../services/messageService";
 import { getSidebarCounts } from "../services/dashboardService";
 import UserAvatar from "../components/common/UserAvatar";
-<<<<<<< HEAD
 import NotificationPopover from "./NotificationPopover";
-=======
 import { refreshWorkspaceState, subscribeToWorkspaceState } from "../utils/workspaceState";
->>>>>>> 777ea14 (admin fix)
 import "./dashboard.css";
 
 const navigation = {
@@ -246,11 +243,6 @@ function DashboardLayout() {
       if (document.visibilityState === "visible") handleWorkspaceEvent();
     };
 
-<<<<<<< HEAD
-    refreshCounts();
-    sidebarCountEvents.forEach((event) => socket?.on(event, scheduleRefresh));
-    socket?.on("connect", scheduleRefresh);
-=======
     scheduleRefresh();
     const unsubscribe = subscribeToWorkspaceState(scheduleRefresh);
     sidebarCountEvents.forEach((event) => socket?.on(event, handleWorkspaceEvent));
@@ -258,7 +250,6 @@ function DashboardLayout() {
     socket?.io?.on("reconnect", handleWorkspaceEvent);
     document.addEventListener("visibilitychange", refreshWhenVisible);
     window.addEventListener("focus", handleWorkspaceEvent);
->>>>>>> 777ea14 (admin fix)
 
     return () => {
       active = false;

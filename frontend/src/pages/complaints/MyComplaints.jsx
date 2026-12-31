@@ -1,11 +1,6 @@
-<<<<<<< HEAD
-import { useRealtimeSocket } from "../../context/useRealtimeSocket";
 import api from "../../services/api";
 import { T } from "../../Language";
-import { useEffect, useRef, useState } from "react";
-=======
 import { useCallback, useEffect, useRef, useState } from "react";
->>>>>>> 777ea14 (admin fix)
 import { useSearchParams } from "react-router-dom";
 import {
   CalendarDays,
@@ -23,7 +18,7 @@ import { getComplaintBookings } from "../../services/historyService";
 import BookingSelector from "./BookingSelector";
 import { useAuth } from "../../context/useAuth";
 import { useRealtimeSocket } from "../../context/useRealtimeSocket";
-import { refreshWorkspaceState, subscribeToWorkspaceState } from "../../utils/workspaceState";
+import { subscribeToWorkspaceState } from "../../utils/workspaceState";
 import { CaseThread, EvidenceButton } from "./CaseTools";
 import {
   categoryLabels,
@@ -40,14 +35,7 @@ const emptyForm = {
   description: "",
 };
 
-<<<<<<< HEAD
 const pageSize = 20;
-=======
-function MyComplaints() {
-  const { user } = useAuth();
-  const socket = useRealtimeSocket();
-  const [searchParams] = useSearchParams();
->>>>>>> 777ea14 (admin fix)
 
 function MyComplaints() {
   const { user, refreshWorkspaceState } = useAuth();
@@ -75,19 +63,21 @@ function MyComplaints() {
   const submitLock = useRef(false);
   const feedback = useRef(null);
   const [error, setError] = useState("");
-<<<<<<< HEAD
   const [submittedId, setSubmittedId] = useState("");
 
   useEffect(() => {
     if (submittedId || error) feedback.current?.scrollIntoView({ block: "nearest" });
   }, [submittedId, error]);
 
-  const loadComplaints = async (page = 1, isActive = () => true) => {
+  const [files,setFiles] = useState([]);
+  const [statusCounts,setStatusCounts] = useState({});
+  const loadComplaints = useCallback(async (page = 1, isActive = () => true) => {
     const append = page > 1;
     if (append) setLoadingMore(true);
     try {
       const data = await getMyComplaints({ page, limit: pageSize });
       if (!isActive()) return;
+      if (data.statusCounts) setStatusCounts(data.statusCounts);
       setCases((current) => {
         // A POST can finish before the initial GET, or shift a page boundary.
         const byId = new Map(current.items.map((item) => [item._id, item]));
@@ -108,39 +98,13 @@ function MyComplaints() {
       );
     } finally {
       if (isActive()) setLoadingMore(false);
-=======
-  const [success, setSuccess] = useState("");
-  const [files, setFiles] = useState([]);
-  const [statusCounts, setStatusCounts] = useState({});
-  const requestVersion = useRef(0);
-
-  const loadComplaints = useCallback(async (page = 1, append = false) => {
-    const version = ++requestVersion.current;
-    if (append) setLoadingMore(true);
-    try {
-      const data = await getMyComplaints({ page, limit: 20 });
-      if (version !== requestVersion.current) return;
-      setComplaints((current) =>
-        append ? [...current, ...data.complaints] : data.complaints
-      );
-      setPagination({
-        page: data.page,
-        total: data.total,
-        totalPages: data.totalPages,
-      });
-      if (data.statusCounts) setStatusCounts(data.statusCounts);
-    } catch (loadError) {
-      if (version === requestVersion.current) setError(loadError.response?.data?.message || "Could not load complaints.");
-    } finally {
-      if (version === requestVersion.current) setLoadingMore(false);
->>>>>>> 777ea14 (admin fix)
     }
   }, []);
 
   useEffect(() => {
-    const caseId = searchParams.get("case");
+    const caseId = params.get("case");
     if (caseId && complaints.some((complaint) => complaint._id === caseId)) document.getElementById(`complaint-${caseId}`)?.scrollIntoView({ block: "start" });
-  }, [complaints, searchParams]);
+  }, [complaints, params]);
 
   useEffect(() => {
     let active = true;
@@ -156,37 +120,17 @@ function MyComplaints() {
       await complaints;
     };
     loadPage();
-<<<<<<< HEAD
     return () => { active = false; };
-  }, []);
+  }, [loadComplaints]);
 
   useEffect(()=>{
     let active = true;
     const refreshCase = () => loadComplaints(1,()=>active);
+    const unsubscribe = subscribeToWorkspaceState(refreshCase);
+    socket?.on("complaint:message",refreshCase);
     socket?.on("complaint:updated",refreshCase);
-    return ()=>{active=false; socket?.off("complaint:updated",refreshCase);};
-  },[socket]);
-=======
-  }, [loadComplaints]);
-
-  const addMessage = useCallback((id, message) => {
-    setComplaints((current) => current.map((complaint) => complaint._id === id &&
-      !complaint.messages?.some((entry) => entry._id === message._id)
-      ? { ...complaint, messages: [...(complaint.messages || []), message] } : complaint));
-  }, []);
-
-  useEffect(() => {
-    const changed = () => { loadComplaints(); };
-    const message = (payload) => {
-      if (payload?.message) addMessage(payload.complaintId, payload.message);
-      refreshWorkspaceState();
-    };
-    const unsubscribe = subscribeToWorkspaceState(changed);
-    socket?.on("complaint:updated", changed);
-    socket?.on("complaint:message", message);
-    return () => { unsubscribe(); socket?.off("complaint:updated", changed); socket?.off("complaint:message", message); };
-  }, [addMessage, loadComplaints, socket]);
->>>>>>> 777ea14 (admin fix)
+    return ()=>{active=false; unsubscribe(); socket?.off("complaint:message",refreshCase); socket?.off("complaint:updated",refreshCase);};
+  },[socket,loadComplaints]);
 
   const handleChange = (event) => {
     setForm({ ...form, [event.target.name]: event.target.value });
@@ -206,8 +150,15 @@ function MyComplaints() {
     submitLock.current = true;
     setIsSubmitting(true);
     try {
-<<<<<<< HEAD
-      const { complaint } = await createComplaint({ ...form, bookingId });
+      const fields = { ...form, bookingId };
+      const payload = files.length ? new FormData() : fields;
+      if (files.length) {
+        Object.entries(fields).forEach(([key,value])=>payload.append(key,value));
+        files.forEach(file=>payload.append("evidence",file));
+      }
+      const { complaint } = await createComplaint(payload);
+      setFiles([]);
+      setStatusCounts(counts=>({...counts, open:(counts.open || 0)+1}));
       const counterpart = user.role === "provider" ? selectedBooking?.customer : selectedBooking?.provider;
       const created = {
         ...complaint,
@@ -225,24 +176,6 @@ function MyComplaints() {
       setSubmittedId(created._id);
       setForm(emptyForm);
       if (bookingId) selectBooking("");
-=======
-      setSubmitting(true);
-      let data = form;
-      if (files.length) {
-        data = new FormData();
-        Object.entries(form).forEach(([key, value]) => data.append(key, value));
-        files.forEach((file) => data.append("evidence", file));
-      }
-      const result = await createComplaint(data);
-      setComplaints((current) => [result.complaint, ...current.filter((item) => item._id !== result.complaint._id)]);
-      setPagination((current) => ({ ...current, total: current.total + 1 }));
-      setStatusCounts((current) => ({ ...current, open: (current.open || 0) + 1 }));
-      setSuccess(
-        `Your complaint was submitted with a ${priorityHours[result.complaint.priority] || 24}-hour resolution target.`
-      );
-      setForm(emptyForm);
-      setFiles([]);
->>>>>>> 777ea14 (admin fix)
       refreshWorkspaceState();
     } catch (err) {
       setError(err.response?.data?.message || "Could not submit complaint.");
@@ -291,15 +224,9 @@ function MyComplaints() {
           />
 
           <label>
-<<<<<<< HEAD
             <T>Type of complaint</T>
             <select name="category" value={form.category} onChange={handleChange} disabled={isSubmitting}>
               {Object.entries(categoryLabels).map(([value, label]) => (
-=======
-            Type of complaint
-            <select name="category" value={form.category} onChange={handleChange}>
-              {Object.entries(categoryLabels).filter(([value]) => !["service_quality", "no_show"].includes(value)).map(([value, label]) => (
->>>>>>> 777ea14 (admin fix)
                 <option key={value} value={value}>
                   {label}
                 </option>
@@ -331,12 +258,12 @@ function MyComplaints() {
               placeholder="What happened? Include dates and details."
             />
           </label>
-          <label>Evidence (optional, up to 5 files)<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(event) => setFiles([...event.target.files].slice(0, 5))} /></label>
+          <label>Evidence (optional, up to 5 files)<input key={submittedId || "evidence"} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(event) => setFiles([...event.target.files].slice(0, 5))} /></label>
 
           {error && <p ref={feedback} role="alert" className="cp-alert cp-alert-error">{error}</p>}
           {submittedId && (
             <p ref={feedback} role="status" className="cp-alert cp-alert-success">
-              Your complaint has been submitted. Our support team will review it within 24 hours.
+              Your complaint has been submitted. Resolution target · {priorityHours[complaints.find(item=>item._id===submittedId)?.priority] || 24} hours.
             </p>
           )}
 
@@ -364,12 +291,8 @@ function MyComplaints() {
 
           <div className="cp-list">
             {complaints.map((complaint) => (
-<<<<<<< HEAD
-              <ComplaintCard key={complaint._id} complaint={complaint} update={statements=>
+              <ComplaintCard key={complaint._id} complaint={complaint} onMessage={()=>loadComplaints()} update={statements=>
                 setCases(prev=>({...prev,items:prev.items.map(item=>item._id===complaint._id ? {...item,statements} : item)}))}/>
-=======
-              <ComplaintCard key={complaint._id} complaint={complaint} user={user} onMessage={addMessage} />
->>>>>>> 777ea14 (admin fix)
             ))}
           </div>
           {complaints.length < total && (
@@ -388,8 +311,9 @@ function MyComplaints() {
   );
 }
 
-<<<<<<< HEAD
-function ComplaintCard({ complaint, update }) {
+function ComplaintCard({ complaint, update, onMessage }) {
+  const {user} = useAuth();
+  const reported = (complaint.againstUser?._id || complaint.againstUser) === (user.id || user._id);
   const [text,setText] = useState("");
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
@@ -403,10 +327,6 @@ function ComplaintCard({ complaint, update }) {
     } catch(e) { setError(e.response?.data?.message || "Failed to save your statement."); }
     finally {setBusy(false);}
   }
-=======
-function ComplaintCard({ complaint, user, onMessage }) {
-  const reported = (complaint.againstUser?._id || complaint.againstUser) === (user.id || user._id);
->>>>>>> 777ea14 (admin fix)
   return (
     <article id={`complaint-${complaint._id}`} className={`cp-card cp-card-${complaint.status}`}>
       <div className="cp-card-top">

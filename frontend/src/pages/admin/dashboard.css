@@ -92,7 +92,6 @@
 .market-admin .ma-card, .market-admin .ma-metrics > *, .market-admin .ops > details {
   border-radius:var(--card-radius); box-shadow:var(--shadow-ambient); background:var(--bg-surface);
 }
-<<<<<<< HEAD
 .market-admin .ma-performance > .ma-card:first-child { justify-content:space-between; }
 .market-admin .ma-performance .ma-growth { background:var(--bg-canvas); padding:16px; border-radius:12px; }
 .market-admin .ma-performance .ma-queue { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr)); gap:10px; }
@@ -112,7 +111,7 @@
   .market-admin .ma-actions :is(button,a) { flex:auto; }
   .market-admin .ma-metrics > :last-child { padding-right:32px; flex-wrap:wrap; }
   .market-admin .desk-search a { width:100%; }
-=======
+}
 
 .admin-dashboard .admin-stat-card,
 .admin-dashboard .admin-empty-state,
@@ -386,5 +385,4 @@
   .admin-dashboard .admin-category-manager .admin-section-heading {
     flex-direction: column;
   }
->>>>>>> 777ea14 (admin fix)
 }

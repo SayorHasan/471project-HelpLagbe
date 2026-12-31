@@ -1,13 +1,7 @@
-<<<<<<< HEAD
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { T } from "../../Language";
-import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Inbox, RefreshCw, Save, ShieldAlert } from "lucide-react";
-=======
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { CalendarDays, FileSearch, Inbox, RefreshCw, Save, ShieldAlert } from "lucide-react";
->>>>>>> 777ea14 (admin fix)
 
 import {
   getAllComplaints,
@@ -31,14 +25,10 @@ const filters = ["", "open", "in-review", "resolved", "rejected"];
 
 function AdminComplaints() {
   const { user } = useAuth();
-<<<<<<< HEAD
   const [params, setParams] = useSearchParams();
   const disputes = useLocation().pathname === "/admin/disputes";
   const complaintId = params.get("complaintId");
-=======
   const socket = useRealtimeSocket();
-  const [searchParams] = useSearchParams();
->>>>>>> 777ea14 (admin fix)
   const currentAdminId = user.id || user._id;
   const [complaints, setComplaints] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 });
@@ -59,12 +49,8 @@ function AdminComplaints() {
     const version = ++requestVersion.current;
     try {
       if (append) setLoadingMore(true);
-<<<<<<< HEAD
       const data = await getAllComplaints(complaintId ? "" : filter, { page, limit: 20, complaintId, disputes });
-=======
-      const data = await getAllComplaints(filter, { page, limit: 20 });
       if (version !== requestVersion.current) return;
->>>>>>> 777ea14 (admin fix)
       setComplaints((current) =>
         append ? [...current, ...data.complaints] : data.complaints
       );
@@ -127,9 +113,9 @@ function AdminComplaints() {
   }, [feedback]);
 
   useEffect(() => {
-    const caseId = searchParams.get("case");
+    const caseId = params.get("case");
     if (caseId && complaints.some((complaint) => complaint._id === caseId)) document.getElementById(`complaint-${caseId}`)?.scrollIntoView({ block: "start" });
-  }, [complaints, searchParams]);
+  }, [complaints, params]);
 
   const changeFilter = (filter) => {
     setLoading(true);

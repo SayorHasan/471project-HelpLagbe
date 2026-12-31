@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import User from "../src/models/User.js";
 import SuspendedIdentity from "../src/models/SuspendedIdentity.js";
 import { login, register } from "../src/controllers/authController.js";
-import { isEmailVerificationSkipped } from "../src/utils/emailVerificationPolicy.js";
+import { skipEmailVerification as isEmailVerificationSkipped } from "../src/utils/emailVerification.js";
 
 const createResponse = () => ({
   statusCode: 200,
