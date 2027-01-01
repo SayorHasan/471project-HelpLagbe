@@ -24,6 +24,10 @@ const adminNotificationActions = {
     path: "/admin/providers",
     actionLabel: "Review provider",
   },
+  "admin-suspension-appeal": {
+    path: "/admin/dashboard",
+    actionLabel: "Review suspension appeal",
+  },
   "admin-verification-reminder": {
     path: "/admin/providers",
     actionLabel: "Review provider",

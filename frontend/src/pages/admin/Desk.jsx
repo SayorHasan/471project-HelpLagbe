@@ -222,7 +222,19 @@ function AttentionList({kind,rows}) {
     <Group title={queues[kind]} items={rows}>{item=>{
       if(kind==="unmatched") return <Request item={item}/>;
       if(kind==="overdue") return <Case item={item}/>;
-      if(["verification","appeals","flagged"].includes(kind)) return <>
+      if(kind==="appeals") {
+        const suspension = item.lastSuspension?.action === "suspended" ? item.lastSuspension : null;
+        const category = item.appeal?.suspensionReasonCode || suspension?.reasonCode || "other";
+        const reason = item.appeal?.suspensionReason || suspension?.reason || "No reason recorded.";
+        return <>
+          <Link to={person(item._id)}>{item.name} · {item.role === "provider" ? <T>Provider</T> : <T>Customer</T>}</Link>
+          <span>{item.email} · {category.replaceAll("_"," ")}</span>
+          <p><b><T>Suspension reason</T>:</b> {reason}</p>
+          <p><b><T>Appeal</T>:</b> {item.appeal?.message}</p>
+          <When value={item.appeal?.submittedAt}/>
+        </>;
+      }
+      if(["verification","flagged"].includes(kind)) return <>
         <Link to={person(item._id)}>{item.name || item._id}</Link>
         <p>{item.count ? item.count+" cancellations" : item.email}</p><When value={item.appeal?.submittedAt || item.createdAt}/>
       </>;

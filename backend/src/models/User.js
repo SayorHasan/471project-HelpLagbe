@@ -160,7 +160,12 @@ const userSchema = new mongoose.Schema(
     },
 
     appeal: { type: new mongoose.Schema({
-      message: String, submittedAt: Date, decision: String, decidedAt: Date,
+      message: String,
+      submittedAt: Date,
+      decision: String,
+      decidedAt: Date,
+      suspensionReasonCode: String,
+      suspensionReason: String,
     }, { _id: false }), select: false },
     isActive: {
       type: Boolean,

@@ -5,8 +5,9 @@ import { createAdministrativeNotifications } from "./administrativeNotifications
 export const notifyAllAdmins = async (
   alert,
   {
+    permission = alert.targetPath === "/admin/providers" ? "providers" : "cases",
     findAdmins = () =>
-      User.find(eligibleAdmins(alert.targetPath === "/admin/providers" ? "providers" : "cases")).select("_id").lean(),
+      User.find(eligibleAdmins(permission)).select("_id").lean(),
     saveNotifications = createAdministrativeNotifications,
   } = {}
 ) => {

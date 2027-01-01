@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import mongoose from "mongoose";
+import User from "../src/models/User.js";
 import Notification from "../src/models/Notification.js";
 import { notifyAllAdmins } from "../src/utils/adminAlerts.js";
+import { eligibleAdmins } from "../src/utils/adminAccess.js";
 
 test("admin alert notification types validate without request references", async () => {
   const types = [
     "admin-new-complaint",
     "admin-new-provider",
+    "admin-suspension-appeal",
     "admin-complaint-reminder",
     "admin-verification-reminder",
   ];
@@ -24,6 +27,33 @@ test("admin alert notification types validate without request references", async
     await assert.doesNotReject(() => notification.validate());
     assert.equal(notification.requestId, null);
   }
+});
+
+test("suspension appeal alerts target admins who can review provider suspensions", async (t) => {
+  const adminId = new mongoose.Types.ObjectId();
+  let filter;
+  t.mock.method(User, "find", (query) => {
+    filter = query;
+    return { select: () => ({ lean: async () => [{ _id: adminId }] }) };
+  });
+  let savedEntries;
+
+  await notifyAllAdmins({
+    type: "admin-suspension-appeal",
+    title: "Suspension appeal submitted",
+    message: "Review this appeal.",
+    targetPath: "/admin/dashboard",
+  }, {
+    permission: "providers",
+    saveNotifications: async (entries) => {
+      savedEntries = entries;
+      return entries;
+    },
+  });
+
+  assert.deepEqual(filter, eligibleAdmins("providers"));
+  assert.equal(savedEntries[0].recipientId, adminId);
+  assert.equal(savedEntries[0].type, "admin-suspension-appeal");
 });
 
 test("notifyAllAdmins creates one notification entry for each active admin", async () => {

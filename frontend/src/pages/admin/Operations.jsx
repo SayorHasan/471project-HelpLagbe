@@ -15,6 +15,14 @@ import { taka } from "../../components/workspaceFormat";
 import { When } from "../../components/WorkspaceTools";
 import "./operations.css";
 
+const suspensionCategoryLabels = {
+  policy_violation: "Policy violation",
+  safety_concern: "Safety concern",
+  fraud_or_misrepresentation: "Fraud or misrepresentation",
+  repeated_complaints: "Repeated complaints",
+  other: "Other",
+};
+
 function Ledger({ refreshVersion }) {
   const [query,setQuery] = useState({ page:1, q:"" });
   const [rows,setRows] = useState(null);
@@ -180,8 +188,13 @@ export default function Operations({ refreshVersion, pending }) {
     <section className="ma-card">
       <div className="ma-title"><h3><T>Suspension appeals</T></h3><span className="ma-pill">{appeals.length} listed</span></div>
       {!appeals.length && <p>No appeals awaiting a decision.</p>}
-      {appeals.map(a => <article key={a._id}><Link to={"/admin/people/" + a._id}>{a.name} →</Link> · <When value={a.appeal.submittedAt} />
-        <p>{a.appeal.message}</p><form onSubmit={e => {
+      {appeals.map(a => <article key={a._id}>
+        <Link to={"/admin/people/" + a._id}>{a.name} · {a.role === "provider" ? <T>Provider</T> : <T>Customer</T>} →</Link>
+        <p>{a.email} · <When value={a.appeal.submittedAt} /></p>
+        <p><strong><T>Suspension category</T>:</strong> <T>{suspensionCategoryLabels[a.appeal.suspensionReasonCode] || a.appeal.suspensionReasonCode || "Other"}</T></p>
+        <p><strong><T>Suspension reason</T>:</strong> {a.appeal.suspensionReason || "No reason recorded."}</p>
+        <p><strong><T>Why access should be restored</T>:</strong> {a.appeal.message}</p>
+        <form onSubmit={e => {
           e.preventDefault();
           if (!e.nativeEvent.submitter) return;
           const approve = e.nativeEvent.submitter.value === "approve";

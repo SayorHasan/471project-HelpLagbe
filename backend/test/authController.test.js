@@ -100,7 +100,10 @@ test("login explicitly reports suspension for customers and providers", async (t
     await login({ body: { email: "user@example.com", password }, headers: {} }, response);
     assert.equal(response.code, 403);
     assert.match(response.body.message, /account has been suspended/i);
-    assert.equal(response.body.code, currentRole === "provider" ? "PROVIDER_SUSPENDED" : "INACTIVE");
+    assert.equal(
+      response.body.code,
+      currentRole === "provider" ? "PROVIDER_SUSPENDED" : "CUSTOMER_SUSPENDED"
+    );
   }
 });
 

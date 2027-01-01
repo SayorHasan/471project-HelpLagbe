@@ -177,7 +177,11 @@ function queues(now,hours) {
     ],jobs],
     refunds:["finance",Booking,[{$match:{"refund.status":{$in:["requested","approved"]}}}],jobs+" refund.status"],
     withdrawals:["finance",Booking,[{$match:{"payout.status":"requested"}}],jobs],
-    appeals:["providers",User,[{$match:{role:"provider",isActive:false,"appeal.submittedAt":{$exists:true},"appeal.decision":null}}],person+" appeal.submittedAt"],
+    appeals:["providers",User,[
+      {$match:{role:{$in:["customer","provider"]},isActive:false,"appeal.submittedAt":{$exists:true},"appeal.decision":null}},
+      {$set:{lastSuspension:{$arrayElemAt:[{$filter:{input:{$ifNull:["$lifecycleHistory",[]]},as:"entry",
+        cond:{$in:["$$entry.action",["suspended","reactivated"]]}}},-1]}}},
+    ],person+" appeal.message appeal.submittedAt appeal.suspensionReasonCode appeal.suspensionReason lastSuspension.action lastSuspension.reasonCode lastSuspension.reason"],
     flagged:["users",Booking,[
       {$match:{status:"cancelled",cancelledAt:{$gte:new Date(+now-30*86400000)},cancelledBy:{$ne:null}}},
       {$group:{_id:"$cancelledBy",count:{$sum:1},createdAt:{$max:"$cancelledAt"}}},

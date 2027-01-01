@@ -51,7 +51,11 @@ function Login() {
         navigate(dashboardPaths[data.user.role] || "/");
       }
     } catch (loginError) {
-      setAppeal(loginError.response?.data?.code === "PROVIDER_SUSPENDED" ? "" : null);
+      setAppeal(
+        ["PROVIDER_SUSPENDED", "CUSTOMER_SUSPENDED"].includes(
+          loginError.response?.data?.code
+        ) ? "" : null
+      );
       if (loginError.response?.data?.code === "EMAIL_NOT_VERIFIED") {
         setUnverifiedEmail(email.trim());
       }

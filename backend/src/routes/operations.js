@@ -12,9 +12,129 @@ import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
 import { loginLimiter } from "../middleware/rateLimiters.js";
 import { writeAdminAuditLog } from "../utils/adminAudit.js";
 import { Config, invalidateCatalogue, refreshCatalogue } from "../services/catalogue.js";
-import { setProviderSuspension } from "../controllers/adminController.js";
+import { setUserSuspension } from "../controllers/adminController.js";
+import { notifyAllAdmins } from "../utils/adminAlerts.js";
+import { emitToRooms } from "../realtime.js";
 
 const router = Router();
+const suspensionReasonLabels = {
+  policy_violation: "Policy violation",
+  safety_concern: "Safety concern",
+  fraud_or_misrepresentation: "Fraud or misrepresentation",
+  repeated_complaints: "Repeated complaints",
+  other: "Other",
+};
+
+const latestSuspension = (account) =>
+  [...(account.lifecycleHistory || [])]
+    .reverse()
+    .find((entry) => ["suspended", "reactivated"].includes(entry.action));
+
+const presentAppealContext = (account) => {
+  const suspension = latestSuspension(account);
+  return {
+    ...account,
+    appeal: {
+      ...account.appeal,
+      suspensionReasonCode: account.appeal.suspensionReasonCode ||
+        (suspension?.action === "suspended" ? suspension.reasonCode : null) ||
+        "other",
+      suspensionReason: account.appeal.suspensionReason ||
+        (suspension?.action === "suspended" ? suspension.reason : null) ||
+        "No suspension reason was recorded.",
+    },
+  };
+};
+
+export const submitSuspensionAppeal = async (
+  req,
+  res,
+  { notifyAdmins = notifyAllAdmins, notifyWorkspace = emitToRooms } = {}
+) => {
+  const { email, password, message } = req.body || {};
+  if (![email, password, message].every(
+    (value) => typeof value === "string" && value.trim() && value.length <= 1000
+  )) {
+    return res.status(400).json({
+      message: "Enter login details and up to 1,000 characters.",
+    });
+  }
+
+  const account = await User.findOne({
+    email: email.trim().toLowerCase(),
+    role: { $in: ["customer", "provider"] },
+    isActive: false,
+  }).select("+password +appeal");
+  if (!account || !await bcrypt.compare(password, account.password)) {
+    return res.sendStatus(401);
+  }
+
+  const suspension = latestSuspension(account);
+  const suspensionReasonCode = suspension?.action === "suspended"
+    ? suspension.reasonCode || "other"
+    : "other";
+  const suspensionReason = suspension?.action === "suspended"
+    ? suspension.reason || "No suspension reason was recorded."
+    : "No suspension reason was recorded.";
+  const appeal = {
+    message: message.trim(),
+    submittedAt: new Date(),
+    suspensionReasonCode,
+    suspensionReason,
+  };
+  const result = await User.updateOne(
+    { _id: account._id, isActive: false, appeal: null },
+    { $set: { appeal } }
+  );
+  if (!result.modifiedCount) {
+    return res.status(409).json({
+      message: "An appeal was already submitted for this suspension.",
+    });
+  }
+
+  const notificationMessage =
+    `${account.name} (${account.role}, ${account.email}) appealed. ` +
+    `Suspension: ${suspensionReasonLabels[suspensionReasonCode] || suspensionReasonCode}. ` +
+    `Reason: ${suspensionReason}. Appeal: ${appeal.message}`;
+  let notifications;
+  try {
+    notifications = await notifyAdmins({
+      type: "admin-suspension-appeal",
+      title: "Suspension appeal submitted",
+      message: notificationMessage.slice(0, 2000),
+      targetPath: "/admin/dashboard",
+    }, { permission: "providers" });
+  } catch (error) {
+    console.error("Suspension appeal saved, but admin notification failed.", {
+      userId: account._id.toString(),
+      error: error.message,
+    });
+    return res.status(503).json({
+      message: "Your appeal was saved, but admins could not be notified. Please contact support.",
+    });
+  }
+
+  if (!notifications.length) {
+    console.error("Suspension appeal saved without an eligible admin recipient.", {
+      userId: account._id.toString(),
+    });
+    return res.status(503).json({
+      message: "Your appeal was saved, but no eligible admin could be notified. Please contact support.",
+    });
+  }
+
+  try {
+    notifyWorkspace(["role:admin"], "admin:workspace-updated", {});
+  } catch (error) {
+    console.error("Admin workspace refresh failed after a suspension appeal.", {
+      userId: account._id.toString(),
+      error: error.message,
+    });
+  }
+
+  return res.json({ message: "Appeal sent for admin review." });
+};
+
 router.get("/catalogue", async (_, res) => {
   const config = await refreshCatalogue();
   res.set("Cache-Control", "no-store").json({
@@ -25,17 +145,7 @@ router.get("/catalogue", async (_, res) => {
   });
 });
 
-router.post("/appeal", loginLimiter, async (req, res) => {
-  const { email, password, message } = req.body || {};
-  if (![email,password,message].every(v => typeof v === "string" && v.trim() && v.length <= 1000))
-    return res.status(400).json({ message: "Enter login details and up to 1,000 characters." });
-  const provider = await User.findOne({ email: email.trim().toLowerCase(), role: "provider", isActive: false }).select("+password");
-  if (!provider || !await bcrypt.compare(password, provider.password)) return res.sendStatus(401);
-  const result = await User.updateOne({ _id: provider._id, isActive: false, appeal: null },
-    { $set: { appeal: { message: message.trim(), submittedAt: new Date() } } });
-  if (!result.modifiedCount) return res.status(409).json({ message: "An appeal was already submitted for this suspension." });
-  res.json({ message: "Appeal sent for admin review." });
-});
+router.post("/appeal", loginLimiter, (req, res) => submitSuspensionAppeal(req, res));
 
 router.use(protect, authorizeRoles("admin"), rateLimit({ windowMs:60000, limit:90, keyGenerator:req => String(req.user._id) }));
 const audit = (req, action, targetId, reason) => writeAdminAuditLog({
@@ -65,17 +175,17 @@ router.patch("/controls", requireAccess("controls"), async (req, res) => {
   res.json(await refreshCatalogue());
 });
 
-router.patch("/appeals/:providerId", requireAccess("providers"), async (req, res) => {
+router.patch("/appeals/:userId", requireAccess("providers"), async (req, res) => {
   const { reason, approve } = req.body || {};
-  const id = req.params.providerId;
+  const id = req.params.userId;
   if (!mongoose.isObjectIdOrHexString(id) || typeof reason !== "string" || reason.trim().length < 10 ||
       reason.length > 500 || typeof approve !== "boolean") return res.status(400).json({ message: "Provide a reason of 10–500 characters." });
-  const filter = { _id: id, role: "provider", isActive: false, "appeal.submittedAt": { $exists: true }, "appeal.decision": null };
+  const filter = { _id: id, role: { $in: ["customer", "provider"] }, isActive: false, "appeal.submittedAt": { $exists: true }, "appeal.decision": null };
   if (approve) {
     if (!await User.exists(filter)) return res.sendStatus(409);
     req.body = { suspended: false, reason };
     req.appealReview = true;
-    return setProviderSuspension(req,res);
+    return setUserSuspension(req,res);
   }
   const result = await User.updateOne(filter, { $set: { "appeal.decision": reason.trim(), "appeal.decidedAt": new Date() } });
   if (!result.modifiedCount) return res.sendStatus(409);
@@ -101,8 +211,8 @@ router.get("/dashboard", async (req,res) => {
         refunded:{ $sum:{ $cond:[{ $eq:["$refund.status","refunded"] },{ $ifNull:["$paymentAmount","$agreedPrice"] },0] } },
         commission:{ $sum:{ $ifNull:["$payout.commission",0] } } } }]),
     Complaint.find({ status:{ $in:["open","in-review"] } }).sort({slaDueAt:1}).limit(10).select("subject slaDueAt status").lean(),
-    User.find({ isActive:false, role:"provider", "appeal.submittedAt":{ $exists:true }, "appeal.decision":null })
-      .select("name +appeal").sort({"appeal.submittedAt":1}).limit(20).lean(),
+    User.find({ isActive:false, role:{ $in:["customer","provider"] }, "appeal.submittedAt":{ $exists:true }, "appeal.decision":null })
+      .select("name email role lifecycleHistory +appeal").sort({"appeal.submittedAt":1}).limit(20).lean(),
     Booking.aggregate([{ $match:{ status:"cancelled", cancelledAt:{ $gte:since }, cancelledBy:{ $ne:null } } },
       { $group:{ _id:"$cancelledBy", count:{ $sum:1 } } }, { $match:{ count:{ $gte:3 } } }, { $sort:{count:-1} }, { $limit:20 },
       { $lookup:{ from:User.collection.name, localField:"_id", foreignField:"_id", as:"person" } },
@@ -113,7 +223,7 @@ router.get("/dashboard", async (req,res) => {
   res.json({ growth, demand, popular, cancellations, coverage,
     money: can(req.user,"finance") ? money[0] || {} : null,
     deadlines: can(req.user,"cases") ? deadlines : [],
-    appeals: can(req.user,"providers") ? appeals : [],
+    appeals: can(req.user,"providers") ? appeals.map(presentAppealContext) : [],
     flags: can(req.user,"users") ? flags : [],
     config: can(req.user,"controls") ? await refreshCatalogue() : null });
 });

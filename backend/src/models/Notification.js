@@ -33,6 +33,7 @@ const notificationSchema = new mongoose.Schema(
         "complaint-message",
         "admin-new-complaint",
         "admin-new-provider",
+        "admin-suspension-appeal",
         "admin-complaint-reminder",
         "admin-verification-reminder",
       ],
