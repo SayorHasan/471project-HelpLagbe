@@ -18,6 +18,10 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+.activity-status-tabs--bookings {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
 .activity-status-tabs--provider-bookings {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
@@ -103,4 +107,28 @@
 @media (max-width: 760px) {
   .dashboard-layout .activity-status-tabs { position: static; margin-block: 16px; }
   .activity-status-tab { min-height: 44px; max-width: 78vw; }
+}
+
+@media (max-width: 560px) {
+  .activity-status-tabs--bookings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+  }
+
+  .activity-status-tabs--bookings .activity-status-tab {
+    min-width: 0;
+    max-width: none;
+    gap: 5px;
+    padding-inline: 6px;
+  }
+
+  .activity-status-tabs--bookings .activity-status-tab span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .activity-status-tabs--bookings .activity-status-tab:last-child {
+    grid-column: 1 / -1;
+  }
 }

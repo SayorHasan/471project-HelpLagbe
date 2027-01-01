@@ -1,5 +1,5 @@
 import { BookingFilters } from "../../components/WorkspaceTools";
-import { matchesBooking, taka } from "../../components/workspaceFormat";
+import { customerBookingCount, customerBookingFilters, filterCustomerBookings, taka } from "../../components/workspaceFormat";
 import { T } from "../../Language";
  
 import { useCallback, useEffect, useState } from "react";
@@ -20,6 +20,7 @@ import {
   BriefcaseBusiness,
   AlertCircle,
   ShieldCheck,
+  ClipboardList,
 } from "lucide-react";
  
 import {
@@ -34,6 +35,8 @@ import "../activity-status-tabs.css";
 import "./my-bookings.css";
  
 const loadCustomerBookingData = () => getCustomerBookings();
+const statusIcons = { upcoming: CalendarDays, "in-progress": Clock3, completed: CheckCircle2, cancelled: XCircle, all: ClipboardList };
+const statusTabLabels = { upcoming: "Upcoming", "in-progress": "In Progress", completed: "Completed", cancelled: "Cancelled", all: "All" };
 
 function MyBookings() {
   const socket = useRealtimeSocket();
@@ -166,50 +169,13 @@ function MyBookings() {
     return `booking-status status-${status}`;
   };
  
-  const bookingCounts = {
-    upcoming: bookings.filter((booking) => booking.status === "confirmed").length,
-    "in-progress": bookings.filter((booking) => booking.status === "in-progress").length,
-    completed: bookings.filter((booking) => booking.status === "completed").length,
-    cancelled: bookings.filter((booking) => booking.status === "cancelled").length,
-  };
-
-  const filteredBookings = bookings.filter(job => matchesBooking(job, filters))
-    .filter((booking) => {
-      switch (activeFilter) {
-        case "upcoming":
-          return booking.status === "confirmed";
-        case "in-progress":
-          return booking.status === "in-progress";
-        case "completed":
-          return booking.status === "completed";
-        case "cancelled":
-          return booking.status === "cancelled";
-        default:
-          return false;
-      }
-    })
-    .sort((bookingA, bookingB) => {
-      const startA = new Date(bookingA.startTime).getTime();
-      const startB = new Date(bookingB.startTime).getTime();
-      if (!Number.isFinite(startA)) return 1;
-      if (!Number.isFinite(startB)) return -1;
-
-      if (activeFilter === "completed" || activeFilter === "cancelled") {
-        return startB - startA;
-      }
-      return startA - startB;
-    });
+  const filteredBookings = filterCustomerBookings(bookings, filters, activeFilter);
  
   const handleFilterChange = (filter) => {
     setActiveFilter(filter);
   };
  
-  const filterLabels = {
-    upcoming: "Upcoming",
-    "in-progress": "In Progress",
-    completed: "Completed Bookings",
-    cancelled: "Cancelled Bookings",
-  };
+  const activeFilterLabel = customerBookingFilters.find(filter => filter.id === activeFilter).label;
  
   return (
     <div className="my-bookings-page">
@@ -252,24 +218,22 @@ function MyBookings() {
         className="activity-status-tabs activity-status-tabs--bookings"
         aria-label="Filter bookings by status"
       >
-        {[
-          { id: "upcoming", label: "Upcoming", icon: CalendarDays },
-          { id: "in-progress", label: "In Progress", icon: Clock3 },
-          { id: "completed", label: "Completed", icon: CheckCircle2 },
-          { id: "cancelled", label: "Cancelled", icon: XCircle },
-        ].map(({ id, label, icon: Icon }) => (
-          <button
-            type="button"
-            aria-pressed={activeFilter === id}
-            className={`activity-status-tab ${activeFilter === id ? "is-active" : ""}`}
-            key={id}
-            onClick={() => handleFilterChange(id)}
-          >
-            <Icon size={16} />
-            <span><T>{label}</T></span>
-            <strong>{loading ? "—" : bookingCounts[id]}</strong>
-          </button>
-        ))}
+        {customerBookingFilters.map(({ id }) => {
+          const Icon = statusIcons[id];
+          return (
+            <button
+              type="button"
+              aria-pressed={activeFilter === id}
+              className={`activity-status-tab ${activeFilter === id ? "is-active" : ""}`}
+              key={id}
+              onClick={() => handleFilterChange(id)}
+            >
+              <Icon size={16} />
+              <span><T>{statusTabLabels[id]}</T></span>
+              <strong>{loading ? "—" : customerBookingCount(bookings, id)}</strong>
+            </button>
+          );
+        })}
       </nav>
  
       {/* Booking history */}
@@ -284,7 +248,7 @@ function MyBookings() {
             <h2><T>Booking History</T></h2>
  
             <p>
-              {`Showing ${filterLabels[activeFilter].toLowerCase()}.`}
+              {`Showing ${activeFilterLabel.toLowerCase()}.`}
             </p>
           </div>
  
@@ -338,7 +302,7 @@ function MyBookings() {
           <div className="bookings-message">
             <BriefcaseBusiness size={35} />
  
-            <h3>No {filterLabels[activeFilter].toLowerCase()} <T>found</T></h3>
+            <h3>No {activeFilterLabel.toLowerCase()} <T>found</T></h3>
  
             <p>
               Try another status or reset your search and date filters.

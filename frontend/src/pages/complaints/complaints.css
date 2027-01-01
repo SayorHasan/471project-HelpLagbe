@@ -442,6 +442,8 @@
   margin: 0 auto;
   padding: 0 0 36px;
   color: var(--ink-primary);
+  container-name: complaints-page;
+  container-type: inline-size;
 }
 
 .cp-hero {
@@ -558,6 +560,7 @@
 
 .cp-card {
   border-left-width: 3px;
+  min-width: 0;
   transition:
     border-color 160ms ease,
     box-shadow 160ms ease,
@@ -691,8 +694,51 @@
   align-self: stretch;
 }
 
+.cp-list-section,
+.cp-list,
+.cp-thread {
+  min-width: 0;
+}
+
+.cp-card-top {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.cp-chip,
+.cp-status,
+.cp-priority {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.cp-chip {
+  overflow-wrap: anywhere;
+}
+
+.cp-thread label {
+  min-width: 0;
+}
+
+.cp-thread :is(textarea, input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
 @media (max-width: 760px) {
   .cp-admin-actions {
     grid-template-columns: 1fr;
+  }
+}
+
+@container complaints-page (max-width: 820px) {
+  .cp-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cp-form-card {
+    position: static;
   }
 }
