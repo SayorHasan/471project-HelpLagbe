@@ -32,7 +32,11 @@ export default function Visit({ booking, customer, refresh, early, now }) {
     } finally { setBusy(false); }
   }
 
-  return <section className={customer ? "visit-panel customer-kit customer-visit" : "visit-panel"}>
+  return <section className={[
+    "visit-panel",
+    customer && "customer-kit customer-visit",
+    done && "visit-completed",
+  ].filter(Boolean).join(" ")}>
     <strong>{date(booking.startTime)} (Dhaka)</strong>
     {waiting && <>
       <b><T>{arrivedAt ? (customer ? "Provider has arrived" : "Arrived") : onTheWayAt ? (customer ? "Provider on the way" : "On the way") : "Booking confirmed"}</T></b>
