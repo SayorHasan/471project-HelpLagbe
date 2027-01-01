@@ -13,6 +13,7 @@ import AuthContext from "./authContextInstance";
 
 const getAuthErrorMessage = (error) =>
   error?.response?.data?.message ||
+  (error?.code === "ERR_NETWORK" && "Could not reach HelpLagbe. Check your connection and try again.") ||
   error?.message ||
   "Authentication request failed.";
 
