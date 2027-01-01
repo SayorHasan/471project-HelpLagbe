@@ -22,6 +22,10 @@ const emitComplaintChanged = (complaint) => {
       "complaint:updated",
       { complaintId: complaint._id.toString(), status: complaint.status }
     );
+  } catch (error) {
+    console.error("Complaint realtime update failed.", error.message);
+  }
+  try {
     emitToRooms(["role:admin"], "complaint:updated", {
       complaintId: complaint._id.toString(),
       status: complaint.status,
@@ -72,6 +76,10 @@ const notifyCase = async (complaint, type, title, message, recipients) => {
   })));
 };
 const reportedRole = (complaint) => complaint.complainantRole === "provider" ? "customer" : "provider";
+const participantId = (participant) => participant?._id?.toString() || participant?.toString();
+const enforcementTypes = { warn: "formal_warning", suspend: "account_suspended", lift: "suspension_lifted" };
+const enforcementLabels = { warn: "Formal warning issued", suspend: "Account suspended", lift: "Suspension lifted" };
+const enforcementAction = (action) => ["unsuspend", "reactivate", "lift_suspension"].includes(action) ? "lift" : action;
 const getStatusCounts = async (filter) => {
   const groups = await Complaint.aggregate([{ $match: filter }, { $group: { _id: "$status", count: { $sum: 1 } } }]);
   return Object.fromEntries(groups.map((group) => [group._id, group.count]));
@@ -285,8 +293,8 @@ export const getAllComplaints = async (req, res) => {
 
     const [complaints, total] = await Promise.all([
       Complaint.find(filter)
-        .populate("complainant", "name email phone role")
-        .populate("againstUser", "name email phone role")
+        .populate("complainant", "name email phone role isActive warningCount")
+        .populate("againstUser", "name email phone role isActive warningCount")
         .populate("booking", "jobTitle jobCategory startTime status")
         .populate("handledBy", "name")
         .populate("assignedTo", "name role")
@@ -562,6 +570,24 @@ const loadCase = async (req, res) => {
   return complaint;
 };
 
+export const getMyComplaint = async (req, res) => {
+  try {
+    const complaint = await loadCase(req, res);
+    if (!complaint) return;
+    await complaint.populate([
+      { path: "booking", select: "jobTitle jobCategory startTime status" },
+      { path: "againstUser", select: "name role" },
+      { path: "assignedTo", select: "name role" },
+      { path: "timeline.actorId", select: "name role" },
+      { path: "messages.sender", select: "name role" },
+    ]);
+    return res.status(200).json({ success: true, complaint: presentComplaint(complaint, req.user) });
+  } catch (error) {
+    console.error("Get complaint error:", error);
+    return res.status(500).json({ success: false, message: "Failed to load complaint." });
+  }
+};
+
 export const getComplaintMessages = async (req, res) => {
   try {
     const complaint = await loadCase(req, res);
@@ -659,31 +685,39 @@ export const enforceComplaint = async (req, res) => {
     const complaint = await loadCase(req, res);
     if (!complaint) return;
     if (req.user.role !== "admin") return res.status(403).json({ success: false, message: "Only admins can enforce a case." });
-    const { action, userId, reason: rawReason } = req.body || {};
+    const { userId, reason: rawReason } = req.body || {};
+    const action = enforcementAction(req.body?.action);
     const reason = typeof rawReason === "string" ? rawReason.trim() : "";
-    if (!["warn", "suspend"].includes(action) || !reason || reason.length > 1000) {
+    if (typeof action !== "string" || !Object.hasOwn(enforcementTypes, action) || !reason || reason.length > 1000) {
       return res.status(400).json({ success: false, message: "Choose an action and provide a reason (up to 1000 characters)." });
     }
     const target = [complaint.complainant, complaint.againstUser].filter(Boolean)
-      .find((value) => value.toString() === userId);
+      .find((value) => participantId(value) === userId);
     if (!target) return res.status(400).json({ success: false, message: "Choose a participant in this case." });
+    const targetId = participantId(target);
     let user;
-    if (action === "suspend") {
-      ({ user } = await applyUserSuspension({ userId: target, suspended: true, reason, reasonCode: "other", actorId: req.user._id }));
+    if (action === "suspend" || action === "lift") {
+      ({ user } = await applyUserSuspension({ userId: targetId, suspended: action === "suspend", reason, reasonCode: "other", actorId: req.user._id }));
     } else {
-      user = await User.findOneAndUpdate({ _id: target }, {
+      user = await User.findOneAndUpdate({ _id: targetId, role: { $in: ["customer", "provider"] } }, {
         $inc: { warningCount: 1 },
-        $push: { lifecycleHistory: { action: "warned", reason, actorId: req.user._id } },
-      }, { returnDocument: "after" }).select("name role warningCount isActive");
+        $push: { lifecycleHistory: { action: "warned", reason, actorId: req.user._id, metadata: { complaintId: complaint._id } } },
+      }, { returnDocument: "after", runValidators: true }).select("name role warningCount isActive");
       if (!user) return res.status(404).json({ success: false, message: "User not found." });
-      await notifyCase(complaint, "complaint-updated", "Formal warning issued",
-        `A formal warning was issued regarding your support case: ${reason}`,
-        [{ id: target, role: target.toString() === complaint.complainant.toString() ? complaint.complainantRole : reportedRole(complaint) }]);
     }
+    const enforcement = {
+      _id: new mongoose.Types.ObjectId(), target: targetId, action, type: enforcementTypes[action],
+      reason, actorId: req.user._id, createdAt: new Date(),
+    };
+    await Complaint.updateOne({ _id: complaint._id }, { $push: { enforcements: enforcement } });
     await writeAdminAuditLog({ actorId: req.user._id, action: `complaint.${action}`, targetType: "complaint",
-      targetId: complaint._id, reason, metadata: { userId: target } });
+      targetId: complaint._id, reason, metadata: { userId: targetId } });
+    const targetRole = targetId === participantId(complaint.complainant) ? complaint.complainantRole : reportedRole(complaint);
+    await notifyCase(complaint, "complaint-updated", enforcementLabels[action],
+      `${enforcementLabels[action]} regarding your support case: ${reason}`,
+      [{ id: targetId, role: targetRole }]);
     emitComplaintChanged(complaint);
-    return res.status(200).json({ success: true, user, message: action === "warn" ? "Formal warning issued." : "Account suspended." });
+    return res.status(200).json({ success: true, user, enforcement, message: `${enforcementLabels[action]}.` });
   } catch (error) {
     if (error.status) return res.status(error.status).json({ success: false, message: error.message });
     console.error("Complaint enforcement error:", error);

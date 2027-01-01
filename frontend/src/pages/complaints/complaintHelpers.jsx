@@ -23,6 +23,12 @@ export const verdictLabels = {
   dismissed: "Dismissed - Unfounded",
 };
 
+export const enforcementLabels = {
+  formal_warning: "Formal warning",
+  account_suspended: "Account suspended",
+  suspension_lifted: "Suspension lifted",
+};
+
 export const priorityHours = { CRITICAL: 2, HIGH: 6, STANDARD: 24 };
 
 export const statusLabels = {

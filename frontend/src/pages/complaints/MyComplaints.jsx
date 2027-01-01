@@ -13,6 +13,7 @@ import {
 import {
   createComplaint,
   getMyComplaints,
+  getMyComplaint,
 } from "../../services/complaintService";
 import { getComplaintBookings } from "../../services/historyService";
 import BookingSelector from "./BookingSelector";
@@ -26,6 +27,7 @@ import {
   getStatusIcon,
   statusLabels,
   priorityHours,
+  enforcementLabels,
 } from "./complaintHelpers";
 import "./complaints.css";
 
@@ -48,6 +50,7 @@ function MyComplaints() {
   const [bookingError, setBookingError] = useState("");
   const [params, setParams] = useSearchParams();
   const bookingId = params.get("bookingId") || "";
+  const caseId = params.get("case");
   const selectedBooking = bookings?.find((item) => item._id === bookingId);
   const selectBooking = (id) => {
     const next = new URLSearchParams(params);
@@ -64,6 +67,23 @@ function MyComplaints() {
   const feedback = useRef(null);
   const [error, setError] = useState("");
   const [submittedId, setSubmittedId] = useState("");
+  const visibleCases = useRef(new Set());
+  const listRequestVersion = useRef(0);
+  const mergeComplaint = useCallback((complaint) => {
+    if (!complaint?._id) return;
+    setCases((current) => {
+      const exists = current.items.some((item) => item._id === complaint._id);
+      return {
+        ...current,
+        items: exists ? current.items.map((item) => item._id === complaint._id ? { ...item, ...complaint } : item) : [complaint, ...current.items],
+        total: Math.max(current.total, current.items.length + (exists ? 0 : 1)),
+      };
+    });
+  }, []);
+
+  useEffect(() => {
+    visibleCases.current = new Set(complaints.map((complaint) => complaint._id));
+  }, [complaints]);
 
   useEffect(() => {
     if (submittedId || error) feedback.current?.scrollIntoView({ block: "nearest" });
@@ -72,11 +92,12 @@ function MyComplaints() {
   const [files,setFiles] = useState([]);
   const [statusCounts,setStatusCounts] = useState({});
   const loadComplaints = useCallback(async (page = 1, isActive = () => true) => {
+    const version = ++listRequestVersion.current;
     const append = page > 1;
     if (append) setLoadingMore(true);
     try {
       const data = await getMyComplaints({ page, limit: pageSize });
-      if (!isActive()) return;
+      if (!isActive() || version !== listRequestVersion.current) return;
       if (data.statusCounts) setStatusCounts(data.statusCounts);
       setCases((current) => {
         // A POST can finish before the initial GET, or shift a page boundary.
@@ -86,25 +107,32 @@ function MyComplaints() {
         const localOnly = append ? 0 : items.length - data.complaints.length;
         return {
           items,
-          page: data.page,
+          page: append ? data.page : Math.max(current.page, data.page),
           total: Math.max(current.total, data.total + localOnly, items.length),
         };
       });
       setListError("");
     } catch (loadError) {
-      if (!isActive()) return;
+      if (!isActive() || version !== listRequestVersion.current) return;
       setListError(
         loadError.response?.data?.message || "Could not load complaints."
       );
     } finally {
-      if (isActive()) setLoadingMore(false);
+      if (isActive() && version === listRequestVersion.current) setLoadingMore(false);
     }
   }, []);
 
   useEffect(() => {
-    const caseId = params.get("case");
     if (caseId && complaints.some((complaint) => complaint._id === caseId)) document.getElementById(`complaint-${caseId}`)?.scrollIntoView({ block: "start" });
-  }, [complaints, params]);
+  }, [complaints, caseId]);
+
+  useEffect(() => {
+    if (!caseId) return undefined;
+    let active = true;
+    getMyComplaint(caseId).then((data) => { if (active) mergeComplaint(data.complaint); })
+      .catch((err) => { if (active) setListError(err.response?.data?.message || "Could not load this complaint."); });
+    return () => { active = false; };
+  }, [caseId, mergeComplaint]);
 
   useEffect(() => {
     let active = true;
@@ -125,12 +153,19 @@ function MyComplaints() {
 
   useEffect(()=>{
     let active = true;
-    const refreshCase = () => loadComplaints(1,()=>active);
+    const refreshCase = (payload) => {
+      const id = payload?.complaintId;
+      if (id && (id === caseId || visibleCases.current.has(id))) {
+        getMyComplaint(id).then((data) => { if (active) mergeComplaint(data.complaint); })
+          .catch((err) => { if (active) setListError(err.response?.data?.message || "Could not refresh this complaint."); });
+      }
+      loadComplaints(1,()=>active);
+    };
     const unsubscribe = subscribeToWorkspaceState(refreshCase);
     socket?.on("complaint:message",refreshCase);
     socket?.on("complaint:updated",refreshCase);
     return ()=>{active=false; unsubscribe(); socket?.off("complaint:message",refreshCase); socket?.off("complaint:updated",refreshCase);};
-  },[socket,loadComplaints]);
+  },[socket,loadComplaints,caseId,mergeComplaint]);
 
   const handleChange = (event) => {
     setForm({ ...form, [event.target.name]: event.target.value });
@@ -369,6 +404,15 @@ function ComplaintCard({ complaint, update, onMessage }) {
           <strong>Admin response:</strong> {complaint.adminNote}
         </div>
       )}
+      <div aria-live="polite">
+        {complaint.enforcements?.map((entry) => (
+          <section key={entry._id || entry.createdAt} className={`cp-enforcement-notice ${entry.action === "lift" ? "cp-enforcement-lifted" : ""}`}>
+            <strong>{enforcementLabels[entry.type] || entry.type}</strong>
+            <small>{formatDate(entry.createdAt)}</small>
+            <p>{entry.reason}</p>
+          </section>
+        ))}
+      </div>
       {complaint.resolutionOutcome && (
         <div className="cp-admin-note">
           <strong>Resolution outcome:</strong> {complaint.resolutionOutcome}

@@ -46,6 +46,15 @@ const snapshotSchema = new mongoose.Schema({
   digest: { type: String, required: true },
 }, { _id: false });
 
+const enforcementSchema = new mongoose.Schema({
+  target: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  action: { type: String, enum: ["warn", "suspend", "lift"], required: true },
+  type: { type: String, enum: ["formal_warning", "account_suspended", "suspension_lifted"], required: true },
+  reason: { type: String, trim: true, maxlength: 1000, required: true },
+  actorId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  createdAt: { type: Date, default: Date.now, immutable: true },
+});
+
 const complaintSchema = new mongoose.Schema(
   {
     complainant: {
@@ -77,6 +86,7 @@ const complaintSchema = new mongoose.Schema(
     evidenceSnapshot: { type: snapshotSchema, default: undefined, immutable: true },
     evidence: { type: [attachmentSchema], default: [] },
     messages: { type: [caseMessageSchema], default: [] },
+    enforcements: { type: [enforcementSchema], default: [] },
     verdict: { type: String, enum: ["favor_complainant", "favor_reported", "mutual_settlement", "formal_warning", "account_suspended", "dismissed"], default: null },
     subject: {
       type: String,

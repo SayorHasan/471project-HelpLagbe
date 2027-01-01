@@ -77,6 +77,9 @@ export const presentCase = (complaint, user) => {
   if (user?.role !== "admin") {
     delete result.evidenceSnapshot;
     if (caseRole(complaint, user) !== "complainant") delete result.evidence;
+    result.enforcements = (complaint.enforcements || []).filter((entry) =>
+      id(entry.target) === id(user?._id || user?.id)
+    );
   }
   result.messages = visibleMessages(complaint, user);
   return result;

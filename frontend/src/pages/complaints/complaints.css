@@ -392,6 +392,12 @@
 .cp-case-actions, .cp-enforcement { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .cp-enforcement { padding-top: 12px; border-top: 1px solid var(--border-hairline); }
 .cp-enforcement input, .cp-enforcement select, .cp-thread select, .cp-thread textarea, .cp-thread input { padding: 8px; border: 1px solid var(--border-hairline); border-radius: 8px; background: #fff; color: var(--ink-primary); }
+.cp-enforcement-notice { display: grid; gap: 4px; margin: 6px 0; padding: 10px 12px; border: 1px solid #fecaca; border-radius: 10px; background: #fef2f2; color: #991b1b; }
+.cp-enforcement-notice p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cp-enforcement-notice small { color: inherit; }
+.cp-enforcement-lifted { border-color: #a7f3d0; background: #ecfdf5; color: #047857; }
+.cp-enforcement-history { display: grid; gap: 6px; }
+.cp-enforcement-history p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cp-danger { background: #b91c1c; }
 .cp-danger:hover { background: #991b1b; }
 .cp-thread { padding-top: 12px; border-top: 1px solid var(--border-hairline); }

@@ -561,11 +561,14 @@ export const applyUserSuspension = async ({ userId, suspended, reasonCode, reaso
       ? reason
       : reason || "Account access restored by an administrator.";
     const category = suspended ? (reasonCode || "other") : "";
+    const actionAt = new Date();
+    // Older accounts can omit isActive entirely; treat a missing field as active.
+    const statusFilter = currentUser.isActive === false ? false : { $ne: false };
     const user = await User.findOneAndUpdate(
       {
         _id: userId,
         role: currentUser.role,
-        isActive: currentUser.isActive,
+        isActive: statusFilter,
         ...(appealReview && { "appeal.submittedAt": { $exists: true }, "appeal.decision": null }),
       },
       {
@@ -578,11 +581,12 @@ export const applyUserSuspension = async ({ userId, suspended, reasonCode, reaso
             reasonCode: category,
             reason: actionReason,
             actorId,
+            createdAt: actionAt,
           },
         },
       },
       { returnDocument: "after", runValidators: true }
-    ).select("name email phone role isActive tokenVersion lifecycleHistory providerVerification riskFlagged riskReason riskFlaggedAt +registrationIp +lastLoginIp");
+    ).select("name email phone role isActive warningCount tokenVersion lifecycleHistory providerVerification riskFlagged riskReason riskFlaggedAt +registrationIp +lastLoginIp");
 
     if (!user) {
       fail(409, "User account status changed before this action completed.");
@@ -595,10 +599,10 @@ export const applyUserSuspension = async ({ userId, suspended, reasonCode, reaso
       await User.updateOne({ _id: user._id, isActive: !suspended }, {
         $set: { isActive: suspended },
         $inc: { tokenVersion: -1 },
+        $pull: { lifecycleHistory: { action, actorId, reason: actionReason, createdAt: actionAt } },
       });
       throw error;
     }
-    if (suspended) disconnectTargetSockets(user._id);
 
     await writeAdminAuditLog({
       actorId,
@@ -620,6 +624,7 @@ export const applyUserSuspension = async ({ userId, suspended, reasonCode, reaso
         : `Your ${user.role === "provider" ? "provider account" : "account"} has been reactivated.`,
       targetPath: `/${user.role}/dashboard`,
     }]);
+    if (suspended) disconnectTargetSockets(user._id);
     if (!suspended && user.role === "provider") await syncProviderOpportunities(user._id);
     notifyAdminWorkspace();
 

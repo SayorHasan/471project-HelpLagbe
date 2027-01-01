@@ -398,7 +398,7 @@ export const login = async (req, res) => {
       return res.status(403).json({
         success: false,
         code: user.role === "provider" ? "PROVIDER_SUSPENDED" : "INACTIVE",
-        message: user.appeal?.decision || "Your account has been deactivated",
+        message: user.appeal?.decision || (user.role === "admin" ? "Your account has been deactivated" : "Your account has been suspended. Contact support if you believe this is an error."),
       });
     }
 

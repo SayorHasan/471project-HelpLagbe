@@ -5,6 +5,7 @@ import {
   addStatement,
   createComplaint,
   getMyComplaints,
+  getMyComplaint,
   getAllComplaints,
   updateComplaintStatus,
   getComplaintMessages,
@@ -22,6 +23,7 @@ router.post("/", authorizeRoles("customer", "provider"), uploadComplaintEvidence
 
 router.post("/:complaintId/statements", authorizeRoles("customer", "provider"), addStatement);
 router.get("/me", authorizeRoles("customer", "provider"), getMyComplaints);
+router.get("/:complaintId", authorizeRoles("customer", "provider"), getMyComplaint);
 
 router.get("/", authorizeRoles("admin"), getAllComplaints);
 router.get("/:complaintId/messages", getComplaintMessages);

@@ -11,6 +11,9 @@ export const getMyComplaints = async (params = {}) => {
   return response.data;
 };
 
+export const getMyComplaint = async (complaintId) =>
+  (await api.get(`/complaints/${complaintId}`)).data;
+
 export const getAllComplaints = async (status = "", params = {}) => {
   const response = await api.get("/complaints", {
     params: { counts: true, ...params, ...(status ? { status } : {}) },

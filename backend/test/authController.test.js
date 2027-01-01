@@ -89,6 +89,21 @@ test("login accepts legacy accounts without verification or token version fields
   }
 });
 
+test("login explicitly reports suspension for customers and providers", async (t) => {
+  const password = "suspended-account-password";
+  const hash = await bcrypt.hash(password, 4);
+  let role = "customer";
+  t.mock.method(User, "findOne", () => ({ select: async () => ({ role, isActive: false, password: hash }) }));
+  for (const currentRole of ["customer", "provider"]) {
+    role = currentRole;
+    const response = { status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
+    await login({ body: { email: "user@example.com", password }, headers: {} }, response);
+    assert.equal(response.code, 403);
+    assert.match(response.body.message, /account has been suspended/i);
+    assert.equal(response.body.code, currentRole === "provider" ? "PROVIDER_SUSPENDED" : "INACTIVE");
+  }
+});
+
 test("email verification marks the account verified and consumes the token", async () => {
   const originalFindOne = User.findOne;
   const token = createAccountToken();

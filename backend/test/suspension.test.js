@@ -94,7 +94,7 @@ test("admins can suspend and unsuspend customers and providers, retain reasons, 
     registrationIp: "1.2.3.4", deviceIds: ["device-1"],
   }) }));
   t.mock.method(User, "findOneAndUpdate", (filter, update) => ({ select: async () => {
-    assert.equal(filter.isActive, active);
+    assert.deepEqual(filter.isActive, active ? { $ne: false } : false);
     active = update.$set.isActive;
     assert.equal(update.$inc.tokenVersion, 1);
     assert.equal(update.$push.lifecycleHistory.actorId, adminId);
