@@ -2,12 +2,9 @@
 import axios from "axios";
 import { getDeviceId } from "../utils/deviceIdentity";
 
-const DEFAULT_API_URL = "http://localhost:3000/api";
-const configuredApiUrl = import.meta.env.VITE_API_URL?.trim() || DEFAULT_API_URL;
-const apiOrigin = configuredApiUrl
-  .replace(/(?:\/api)+\/?$/i, "")
-  .replace(/\/+$/, "");
-export const API_URL = `${apiOrigin}/api`;
+import { apiBase, readSession } from "./apiBase";
+
+export const API_URL = apiBase(import.meta.env.VITE_API_URL, window.location.hostname);
 let csrfToken = "";
 let csrfRequest = null;
 
@@ -25,8 +22,7 @@ const api = axios.create({
 
 export const getSessionBootstrap = async () => {
   if (!csrfRequest) {
-    csrfRequest = api
-      .get("/auth/csrf")
+    csrfRequest = readSession(() => api.get("/auth/csrf"))
       .then((response) => {
         const token = response.data?.csrfToken;
         if (typeof token !== "string" || !token) {
