@@ -74,6 +74,14 @@ html[data-theme=dark] :is(.hl-passport,.hl-revisit) :is(.hl-tag,h2 svg) {color:#
 .hl-recent {margin-block:16px}
 .hl-recent .hl-row a {display:inline-flex;align-items:center;min-height:40px;border:1px solid var(--border-hairline);border-radius:24px;padding:8px 14px;color:var(--ink-primary)}
 .visit-panel .hl-panel,.hl-instant {padding:16px;background:var(--bg-canvas);box-shadow:none;border-radius:12px;gap:12px}
+.visit-panel.visit-completed > .hl-panel {
+  padding:12px 0 0;
+  border:0;
+  border-top:1px solid var(--border-hairline);
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
 .hl-charges[open] summary {margin-bottom:8px}
 .hl-charges[open] p {margin-top:10px}
 .hl-charges summary::marker {color:var(--accent-primary)}
